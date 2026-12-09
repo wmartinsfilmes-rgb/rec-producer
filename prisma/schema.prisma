@@ -188,6 +188,8 @@ model Employee {
   userId         String?        @unique
   user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   clients        Client[]
+  quotes         Quote[]        @relation("QuoteSeller")
+  sales          Sale[]         @relation("SaleSeller")
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
@@ -229,6 +231,9 @@ model Client {
   owner        Employee?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   contacts     Contact[]
   interactions Interaction[]
+  quotes       Quote[]
+  sales        Sale[]
+  contracts    Contract[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime?
@@ -277,4 +282,143 @@ model Interaction {
 
   @@index([clientId, occurredAt])
   @@map("interactions")
+}
+
+// ---------- Comercial ----------
+// Valores em centavos (Int). Quantidades com 2 casas (Decimal).
+
+enum CatalogKind {
+  SERVICO
+  PRODUTO
+}
+
+model CatalogItem {
+  id          String      @id @default(cuid())
+  kind        CatalogKind @default(SERVICO)
+  name        String
+  description String?
+  unit        String      @default("un") // ex.: vídeo, hora, diária
+  unitPrice   Int // centavos
+  active      Boolean     @default(true)
+  quoteItems  QuoteItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  @@index([name])
+  @@map("catalog_items")
+}
+
+enum QuoteStatus {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  CANCELADO
+}
+
+model Quote {
+  id           String      @id @default(cuid())
+  number       Int         @unique @default(autoincrement())
+  clientId     String
+  client       Client      @relation(fields: [clientId], references: [id])
+  title        String
+  status       QuoteStatus @default(RASCUNHO)
+  issueDate    DateTime    @db.Date
+  validUntil   DateTime?   @db.Date
+  subtotal     Int         @default(0)
+  discount     Int         @default(0)
+  total        Int         @default(0)
+  paymentTerms String?
+  notes        String?
+  sellerId     String?
+  seller       Employee?   @relation("QuoteSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  items        QuoteItem[]
+  sale         Sale?
+  sentAt       DateTime?
+  decidedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+
+  @@index([clientId])
+  @@index([status])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id            String       @id @default(cuid())
+  quoteId       String
+  quote         Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  catalogItemId String?
+  catalogItem   CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  description   String
+  unit          String       @default("un")
+  quantity      Decimal      @db.Decimal(10, 2)
+  unitPrice     Int
+  total         Int
+  position      Int          @default(0)
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+enum SaleStatus {
+  ATIVA
+  CANCELADA
+}
+
+model Sale {
+  id            String     @id @default(cuid())
+  number        Int        @unique @default(autoincrement())
+  clientId      String
+  client        Client     @relation(fields: [clientId], references: [id])
+  quoteId       String?    @unique
+  quote         Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  description   String
+  saleDate      DateTime   @db.Date
+  total         Int
+  paymentMethod String?
+  paymentTerms  String?
+  status        SaleStatus @default(ATIVA)
+  notes         String?
+  sellerId      String?
+  seller        Employee?  @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  contracts     Contract[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  @@index([clientId])
+  @@index([saleDate])
+  @@map("sales")
+}
+
+enum ContractStatus {
+  RASCUNHO
+  VIGENTE
+  ENCERRADO
+  CANCELADO
+}
+
+model Contract {
+  id        String         @id @default(cuid())
+  number    Int            @unique @default(autoincrement())
+  clientId  String
+  client    Client         @relation(fields: [clientId], references: [id])
+  saleId    String?
+  sale      Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  title     String
+  startDate DateTime?      @db.Date
+  endDate   DateTime?      @db.Date
+  value     Int?
+  status    ContractStatus @default(RASCUNHO)
+  fileUrl   String? // link do documento assinado (ex.: Google Drive)
+  notes     String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  deletedAt DateTime?
+
+  @@index([clientId])
+  @@map("contracts")
 }

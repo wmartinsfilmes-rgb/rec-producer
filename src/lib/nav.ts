@@ -8,7 +8,11 @@ export const NAV: NavGroup[] = [
   { items: [{ href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" }] },
   {
     label: "Comercial",
-    items: [{ href: "/clientes", label: "Clientes", icon: "contact", module: "clientes", action: "ver" }],
+    items: [
+      { href: "/clientes", label: "Clientes", icon: "contact", module: "clientes", action: "ver" },
+      // Orçamentos, vendas e contratos entram aqui quando suas telas ficarem prontas.
+      { href: "/comercial/catalogo", label: "Serviços e produtos", icon: "package", module: "comercial", action: "ver" },
+    ],
   },
   {
     label: "Administrativo",

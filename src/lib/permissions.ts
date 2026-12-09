@@ -15,7 +15,7 @@ export const MODULES = {
   dashboard: { label: "Dashboard", ready: true },
   financeiro: { label: "Financeiro", ready: false },
   clientes: { label: "Clientes (CRM)", ready: true },
-  comercial: { label: "Comercial", ready: false },
+  comercial: { label: "Comercial", ready: true },
   marketing: { label: "Marketing", ready: false },
   producao: { label: "Produção", ready: false },
   administrativo: { label: "Administrativo", ready: true },
