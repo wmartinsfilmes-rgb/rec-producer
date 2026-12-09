@@ -42,4 +42,5 @@ pnpm exec playwright test
 1. Fundação (login, convite, recuperação de senha, perfis, permissões, registro de atividades, layout) — pronta
 2. Administrativo: pessoas (funcionários e departamentos) — pronta
 3. Clientes (cadastro PF/PJ, contatos, histórico de relacionamento) — pronta
-4. Financeiro · 5. Comercial · 6. Produção · 7. Administrativo: rotina · 8. Marketing · 9. Integrações · 10. Relatórios e lançamento
+4. Financeiro (visão por ano e mês, lançamentos, parcelas, custos por trabalho, contas a pagar/receber, importação da planilha .xlsx) — pronta
+5. Comercial · 6. Produção · 7. Administrativo: rotina · 8. Marketing · 9. Integrações · 10. Relatórios e lançamento

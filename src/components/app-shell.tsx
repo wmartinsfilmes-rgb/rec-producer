@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Building2, Contact, FileSignature, FileText, Handshake, History, Package, IdCard, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, CalendarRange, FileSpreadsheet, Landmark, Building2, Contact, FileSignature, FileText, Handshake, History, Package, IdCard, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { NavGroup } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 
-const ICONS = { "layout-dashboard": LayoutDashboard, users: Users, shield: Shield, history: History, "user-cog": UserCog, "id-card": IdCard, building: Building2, contact: Contact, "file-text": FileText, handshake: Handshake, "file-signature": FileSignature, package: Package };
+const ICONS = { "layout-dashboard": LayoutDashboard, users: Users, shield: Shield, history: History, "user-cog": UserCog, "id-card": IdCard, building: Building2, contact: Contact, "file-text": FileText, handshake: Handshake, "file-signature": FileSignature, package: Package, "calendar-range": CalendarRange, "arrow-down-circle": ArrowDownCircle, "arrow-up-circle": ArrowUpCircle, landmark: Landmark, "file-spreadsheet": FileSpreadsheet };
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");

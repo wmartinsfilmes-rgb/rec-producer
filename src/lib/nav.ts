@@ -15,6 +15,16 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Financeiro",
+    items: [
+      { href: "/financeiro", label: "Visão por ano e mês", icon: "calendar-range", module: "financeiro", action: "ver" },
+      { href: "/financeiro/a-receber", label: "Contas a receber", icon: "arrow-down-circle", module: "financeiro", action: "ver" },
+      { href: "/financeiro/a-pagar", label: "Contas a pagar", icon: "arrow-up-circle", module: "financeiro", action: "ver" },
+      { href: "/financeiro/contas", label: "Contas e categorias", icon: "landmark", module: "financeiro", action: "ver" },
+      { href: "/financeiro/importar", label: "Importar planilha", icon: "file-spreadsheet", module: "financeiro", action: "criar" },
+    ],
+  },
+  {
     label: "Administrativo",
     items: [
       { href: "/administrativo/funcionarios", label: "Funcionários", icon: "id-card", module: "administrativo", action: "ver" },

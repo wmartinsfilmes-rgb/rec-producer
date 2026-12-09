@@ -31,7 +31,7 @@ export function ActionForm({
         onSubmit={(e) => {
           e.preventDefault();
           if (confirmMessage && !confirm(confirmMessage)) return;
-          const data = new FormData(e.currentTarget);
+          const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
           startTransition(() => action(data));
         }}
       >

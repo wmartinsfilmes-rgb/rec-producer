@@ -28,6 +28,7 @@ model User {
   activities    ActivityLog[]
   employee      Employee?
   interactions  Interaction[]
+  imports       ImportBatch[]
 
   @@map("users")
 }
@@ -234,6 +235,7 @@ model Client {
   quotes       Quote[]
   sales        Sale[]
   contracts    Contract[]
+  entries      FinancialEntry[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime?
@@ -385,6 +387,7 @@ model Sale {
   sellerId      String?
   seller        Employee?  @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
   contracts     Contract[]
+  entries       FinancialEntry[]
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   deletedAt     DateTime?
@@ -421,4 +424,93 @@ model Contract {
 
   @@index([clientId])
   @@map("contracts")
+}
+
+// ---------- Financeiro ----------
+// Organizado por competência (ano e mês), como a planilha de controle. Valores em centavos.
+
+enum EntryType {
+  RECEITA
+  DESPESA
+}
+
+model FinancialAccount {
+  id             String           @id @default(cuid())
+  name           String // ex.: C6, Bradesco PJ, Asaas
+  bank           String?
+  initialBalance Int              @default(0)
+  active         Boolean          @default(true)
+  entries        FinancialEntry[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+
+  @@map("financial_accounts")
+}
+
+model FinancialCategory {
+  id        String           @id @default(cuid())
+  name      String
+  type      EntryType
+  active    Boolean          @default(true)
+  entries   FinancialEntry[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  deletedAt DateTime?
+
+  @@map("financial_categories")
+}
+
+model ImportBatch {
+  id        String           @id @default(cuid())
+  fileName  String
+  fileHash  String
+  rows      Int
+  userId    String?
+  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  entries   FinancialEntry[]
+  createdAt DateTime         @default(now())
+  undoneAt  DateTime?
+
+  @@index([fileHash])
+  @@map("import_batches")
+}
+
+model FinancialEntry {
+  id                 String             @id @default(cuid())
+  type               EntryType
+  description        String
+  counterparty       String? // fornecedor ou pagador quando não é um cliente cadastrado
+  clientId           String?
+  client             Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  amount             Int // centavos, sempre positivo
+  competenceYear     Int
+  competenceMonth    Int // 1 a 12
+  dueDate            DateTime?          @db.Date // vencimento
+  paidAt             DateTime?          @db.Date // pago/recebido em; vazio = em aberto
+  accountId          String?
+  account            FinancialAccount?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  category           FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  invoiceIssued      Boolean? // nota fiscal emitida (vazio = não informado)
+  installmentNumber  Int?
+  installmentTotal   Int?
+  installmentGroupId String?
+  parentId           String? // despesa ligada a uma receita (custo do trabalho)
+  parent             FinancialEntry?    @relation("EntryCosts", fields: [parentId], references: [id], onDelete: SetNull)
+  costs              FinancialEntry[]   @relation("EntryCosts")
+  saleId             String?
+  sale               Sale?              @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  importBatchId      String?
+  importBatch        ImportBatch?       @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  notes              String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  @@index([competenceYear, competenceMonth])
+  @@index([type, paidAt, dueDate])
+  @@index([clientId])
+  @@index([installmentGroupId])
+  @@map("financial_entries")
 }
