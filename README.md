@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# REC Producer
 
-## Getting Started
+ERP da produtora REC Producer: financeiro, clientes, comercial, marketing, produção e administrativo.
+Destino: https://ap.recproducer.com.br
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL · Prisma 7 · Better Auth · Vitest · Playwright
+
+## Rodar localmente
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env          # preencha DATABASE_URL e BETTER_AUTH_SECRET
+pnpm prisma migrate dev
+pnpm criar-admin --nome "Nome Completo" --email pessoa@empresa.com.br
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sem `RESEND_API_KEY`, em desenvolvimento os e-mails (convites e links de senha) aparecem no terminal.
+O primeiro administrador define a senha em `/esqueci-senha`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Testes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm test        # regras (Vitest)
+pnpm typecheck
+# ponta a ponta: servidor com MAIL_TRANSPORT=console AUTH_SIGNIN_LIMIT=100, log em /tmp/next.log
+pnpm exec playwright test
+```
 
-## Learn More
+## Implantação (Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Importe o repositório na Vercel, região `gru1` (São Paulo).
+2. Crie o banco Postgres (Neon ou Supabase, São Paulo) e configure as variáveis do `.env.example`.
+3. Comando de build: `pnpm db:migrate && pnpm build`.
+4. Domínio: adicione `ap.recproducer.com.br` no projeto e crie o CNAME indicado pela Vercel no DNS.
+5. Rode `pnpm criar-admin` uma vez apontando para o banco de produção.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Fases
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Fundação (login, convite, recuperação de senha, perfis, permissões, registro de atividades, layout) — **esta entrega**
+2. Administrativo: pessoas · 3. Clientes · 4. Financeiro · 5. Comercial · 6. Produção · 7. Administrativo: rotina · 8. Marketing · 9. Integrações · 10. Relatórios e lançamento

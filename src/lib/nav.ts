@@ -1,0 +1,18 @@
+import type { Action, ModuleKey } from "./permissions";
+
+export type NavItem = { href: string; label: string; icon: string; module?: ModuleKey; action?: Action };
+export type NavGroup = { label?: string; items: NavItem[] };
+
+// Só entram no menu as telas que já existem. Cada módulo novo é acrescentado aqui.
+export const NAV: NavGroup[] = [
+  { items: [{ href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" }] },
+  {
+    label: "Configurações",
+    items: [
+      { href: "/configuracoes/usuarios", label: "Usuários", icon: "users", module: "configuracoes", action: "ver" },
+      { href: "/configuracoes/perfis", label: "Perfis e permissões", icon: "shield", module: "configuracoes", action: "ver" },
+      { href: "/configuracoes/atividades", label: "Registro de atividades", icon: "history", module: "configuracoes", action: "ver" },
+      { href: "/configuracoes/meu-perfil", label: "Meu perfil e senha", icon: "user-cog" },
+    ],
+  },
+];

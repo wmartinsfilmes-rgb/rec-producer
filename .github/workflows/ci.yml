@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: rec
+          POSTGRES_PASSWORD: rec
+          POSTGRES_DB: rec_producer
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://rec:rec@localhost:5432/rec_producer?schema=public
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      MAIL_TRANSPORT: console
+      AUTH_SIGNIN_LIMIT: "100"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma migrate deploy
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm criar-admin --nome "Admin CI" --email admin@teste.local
+      - name: E2E
+        run: |
+          pnpm start > /tmp/next.log 2>&1 &
+          npx wait-on http://localhost:3000/entrar
+          pnpm exec playwright test --reporter=line
