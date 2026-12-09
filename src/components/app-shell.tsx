@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -50,10 +51,9 @@ export function AppShell({
 
   const sidebar = (
     <nav className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2 px-4">
-        <div className="flex size-8 items-center justify-center rounded-lg bg-brand-600 text-[11px] font-bold text-white">REC</div>
-        <span className="font-semibold">REC Producer</span>
-      </div>
+      <Link href="/" className="flex h-14 items-center px-5" aria-label="REC Producer, ir para o Dashboard">
+        <Image src="/brand/logo-horizontal-branco.png" alt="REC Producer" width={900} height={131} priority className="h-6 w-auto" />
+      </Link>
       <div className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         {nav.map((group, i) => (
           <div key={i}>
