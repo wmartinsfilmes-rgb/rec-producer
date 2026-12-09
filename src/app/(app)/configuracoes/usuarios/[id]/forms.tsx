@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { resendInvite, updateUser, updateUserPermissions } from "../../actions";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form-bits";
@@ -35,13 +35,23 @@ export function EditUserForm({ user, roles, disabled, isSelf }: { user: { id: st
   );
 }
 
-export function ResendInviteForm({ userId }: { userId: string }) {
+export function ResendInviteForm({ userId, mail }: { userId: string; mail: boolean }) {
   const [state, action, actionPending] = useActionState(resendInvite, undefined);
+  const [copied, setCopied] = useState<string | null>(null);
   return (
     <ActionForm action={action} pending={actionPending} className="space-y-3">
       <FormMessage state={state} />
+      {state?.link && (
+        <div className="space-y-2">
+          <Input readOnly value={state.link} aria-label="Link de acesso" onFocus={(e) => e.currentTarget.select()} />
+          <button type="button" className="text-sm font-medium text-brand-700 underline"
+            onClick={() => navigator.clipboard.writeText(state.link!).then(() => setCopied(state.link!))}>
+            {copied === state.link ? "Copiado!" : "Copiar link"}
+          </button>
+        </div>
+      )}
       <input type="hidden" name="id" value={userId} />
-      <SubmitButton variant="secondary" pendingText="Enviando…">Enviar link de senha</SubmitButton>
+      <SubmitButton variant="secondary" pendingText={mail ? "Enviando…" : "Gerando…"}>{mail ? "Enviar link de senha" : "Gerar link de acesso"}</SubmitButton>
     </ActionForm>
   );
 }

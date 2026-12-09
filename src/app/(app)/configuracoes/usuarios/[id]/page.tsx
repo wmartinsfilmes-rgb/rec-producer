@@ -1,3 +1,4 @@
+import { mailEnabled } from "@/lib/mail";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ACTIONS, MODULE_KEYS, MODULES, ACTION_LABELS } from "@/lib/permissions";
@@ -29,6 +30,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
     <>
       <PageHeader title={user.name} description={user.email} />
       {convite === "enviado" && <div className="mb-4"><Alert tone="success">Convite enviado para {user.email}.</Alert></div>}
+      {convite === "link" && <div className="mb-4"><Alert tone="success">Usuário criado. Clique em “Gerar link de acesso” e envie o link para a pessoa criar a senha.</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-6">
@@ -45,8 +47,8 @@ export default async function UserPage({ params, searchParams }: { params: Promi
           {canEdit && (
             <Card className="p-6">
               <h2 className="mb-1 font-semibold">Acesso</h2>
-              <p className="mb-4 text-sm text-zinc-500">Envia um link para o usuário criar ou trocar a senha.</p>
-              <ResendInviteForm userId={user.id} />
+              <p className="mb-4 text-sm text-zinc-500">{mailEnabled() ? "Envia um link para o usuário criar ou trocar a senha." : "Gera um link para o usuário criar ou trocar a senha. Você envia por WhatsApp ou como preferir."}</p>
+              <ResendInviteForm userId={user.id} mail={mailEnabled()} />
             </Card>
           )}
           <Card className="p-6">

@@ -6,7 +6,7 @@ import { inviteUser } from "../../actions";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form-bits";
 
-export function InviteForm({ roles }: { roles: { id: string; name: string }[] }) {
+export function InviteForm({ roles, mail }: { roles: { id: string; name: string }[]; mail: boolean }) {
   const [state, action, actionPending] = useActionState(inviteUser, undefined);
   return (
     <ActionForm action={action} pending={actionPending} className="space-y-4">
@@ -24,7 +24,7 @@ export function InviteForm({ roles }: { roles: { id: string; name: string }[] })
         </Select>
       </Field>
       <div className="flex gap-2 pt-2">
-        <SubmitButton pendingText="Enviando convite…">Enviar convite</SubmitButton>
+        <SubmitButton pendingText={mail ? "Enviando convite…" : "Criando…"}>{mail ? "Enviar convite" : "Criar usuário"}</SubmitButton>
         <Link href="/configuracoes/usuarios" className="inline-flex h-9 items-center px-3 text-sm text-zinc-600 hover:underline">Cancelar</Link>
       </div>
     </ActionForm>

@@ -17,7 +17,7 @@ pnpm criar-admin --nome "Nome Completo" --email pessoa@empresa.com.br
 pnpm dev
 ```
 
-Sem `RESEND_API_KEY`, em desenvolvimento os e-mails (convites e links de senha) aparecem no terminal.
+O e-mail (Resend) é opcional. Sem `RESEND_API_KEY` e `MAIL_FROM`, o administrador gera um link de acesso em Configurações > Usuários e envia para a pessoa (vale 72 horas, uso único). Em desenvolvimento, os e-mails aparecem no terminal. A instalação (`/instalacao`) cria o primeiro administrador já com senha.
 O primeiro administrador define a senha em `/esqueci-senha`.
 
 ## Testes

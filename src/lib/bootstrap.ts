@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { auth } from "./auth";
 import { db } from "./db";
 import { allPermissions } from "./permissions";
@@ -16,9 +16,10 @@ export function tokenMatches(given: string) {
   return expected.length >= 16 && a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function createFirstAdmin(name: string, email: string) {
+/** Cria o primeiro administrador já com a senha escolhida na instalação (não depende de e-mail). */
+export async function createFirstAdmin(name: string, email: string, password: string) {
   const ctx = await auth.$context;
-  const hash = await ctx.password.hash(randomBytes(32).toString("base64url"));
+  const hash = await ctx.password.hash(password);
   await db.$transaction(async (tx) => {
     if ((await tx.user.count()) > 0) throw new Error("O sistema já foi instalado.");
     const role =
@@ -29,6 +30,4 @@ export async function createFirstAdmin(name: string, email: string) {
     await tx.account.create({ data: { userId: user.id, accountId: user.id, providerId: "credential", password: hash } });
     await tx.activityLog.create({ data: { action: "create", entity: "Usuario", entityId: user.id, summary: `Administrador ${name} criado na instalação` } });
   });
-  const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-  await auth.api.requestPasswordReset({ body: { email, redirectTo: `${base}/redefinir-senha` } });
 }

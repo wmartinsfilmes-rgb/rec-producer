@@ -3,16 +3,17 @@ import "server-only";
 type Mail = { to: string; subject: string; html: string; text: string };
 
 /**
- * Envia e-mail pelo Resend quando RESEND_API_KEY está definido.
- * Em desenvolvimento (ou com MAIL_TRANSPORT=console, usado nos testes), imprime o e-mail no terminal.
+ * O e-mail é opcional. Sem RESEND_API_KEY e MAIL_FROM, convites e redefinições de senha
+ * viram um link que o administrador copia e envia (WhatsApp etc.).
+ * MAIL_TRANSPORT=console (testes) imprime o e-mail no terminal.
  */
+export const mailEnabled = () => process.env.MAIL_TRANSPORT === "console" || (!!process.env.RESEND_API_KEY && !!process.env.MAIL_FROM);
+
 export async function sendMail(mail: Mail) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.MAIL_FROM;
   if (process.env.MAIL_TRANSPORT === "console" || !key || !from) {
-    if (process.env.MAIL_TRANSPORT !== "console" && process.env.NODE_ENV === "production") {
-      throw new Error("RESEND_API_KEY e MAIL_FROM precisam estar configurados para enviar e-mails.");
-    }
+    if (process.env.MAIL_TRANSPORT !== "console" && process.env.NODE_ENV === "production") return; // e-mail desligado
     console.info(`\n[e-mail de desenvolvimento] Para: ${mail.to}\nAssunto: ${mail.subject}\n${mail.text}\n`);
     return;
   }

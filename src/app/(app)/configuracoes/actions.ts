@@ -4,14 +4,14 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { appUrl, createAccessLink } from "@/lib/access-link";
 import { auth } from "@/lib/auth";
+import { mailEnabled } from "@/lib/mail";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { ACTIONS, MODULE_KEYS, isAction, isModuleKey } from "@/lib/permissions";
 import { ForbiddenError, assertPermission, requireUser } from "@/lib/session";
-
-const appUrl = () => process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
 async function sendInvite(email: string) {
   await auth.api.requestPasswordReset({ body: { email, redirectTo: `${appUrl()}/redefinir-senha` } });
@@ -50,9 +50,9 @@ export async function inviteUser(_: FormState, formData: FormData): Promise<Form
       await audit({ userId: me.id, action: "invite", entity: "Usuario", entityId: u.id, summary: `Convidou ${name} (${email})`, after: { name, email, roleId } }, tx);
       return u;
     });
-    await sendInvite(email);
+    if (mailEnabled()) await sendInvite(email);
     revalidatePath("/configuracoes/usuarios");
-    redirect(`/configuracoes/usuarios/${user.id}?convite=enviado`);
+    redirect(`/configuracoes/usuarios/${user.id}?convite=${mailEnabled() ? "enviado" : "link"}`);
   });
 }
 
@@ -91,6 +91,11 @@ export async function resendInvite(_: FormState, formData: FormData): Promise<Fo
     const user = await db.user.findUnique({ where: { id: String(formData.get("id")) } });
     if (!user) return { message: "Usuário não encontrado." };
     if (!user.active) return { message: "Ative o usuário antes de enviar o link." };
+    if (!mailEnabled()) {
+      const link = await createAccessLink(user.id);
+      await audit({ userId: me.id, action: "password", entity: "Usuario", entityId: user.id, summary: `Gerou link de acesso para ${user.email}` });
+      return { ok: true, message: "Link gerado. Copie e envie para a pessoa. Ele vale por 72 horas e funciona uma vez só.", link };
+    }
     await sendInvite(user.email);
     await audit({ userId: me.id, action: "password", entity: "Usuario", entityId: user.id, summary: `Enviou link de senha para ${user.email}` });
     return { ok: true, message: `Link enviado para ${user.email}.` };
