@@ -9,6 +9,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Migrations usam a conexão direta (no Supabase, a "Session pooler", porta 5432).
+    url: process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"],
   },
 });

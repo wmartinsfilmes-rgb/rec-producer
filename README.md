@@ -32,7 +32,7 @@ pnpm exec playwright test
 ## Implantação (Vercel)
 
 1. Importe o repositório na Vercel, região `gru1` (São Paulo).
-2. Crie o banco Postgres (Neon ou Supabase, São Paulo) e configure as variáveis do `.env.example`.
+2. Crie o projeto no Supabase na região São Paulo. Em Connect, copie a string do Transaction pooler para `DATABASE_URL` e a do Session pooler para `DIRECT_URL`. Configure essas e as demais variáveis do `.env.example` na Vercel.
 3. Comando de build: `pnpm db:migrate && pnpm build`.
 4. Domínio: adicione `ap.recproducer.com.br` no projeto e crie o CNAME indicado pela Vercel no DNS.
 5. Rode `pnpm criar-admin` uma vez apontando para o banco de produção.
