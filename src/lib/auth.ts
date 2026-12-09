@@ -7,6 +7,8 @@ import { sendMail, escapeHtml } from "./mail";
 
 export const auth = betterAuth({
   appName: "REC Producer",
+  // Sem BETTER_AUTH_URL (ex.: versão de demonstração), usa o endereço da Vercel.
+  baseURL: process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined),
   // Aceita também os endereços *.vercel.app do projeto (antes do domínio próprio estar no ar).
   trustedOrigins: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
     .filter((h): h is string => !!h)
