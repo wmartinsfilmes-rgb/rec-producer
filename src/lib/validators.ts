@@ -61,3 +61,26 @@ export const optionalEmail = z.preprocess(
 export const toDateInput = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 const dateFmt = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
 export const formatDate = (d: Date | null | undefined) => (d ? dateFmt.format(d) : "");
+
+export function isValidCnpj(value: string) {
+  const c = onlyDigits(value);
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const calc = (len: number) => {
+    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const sum = weights.reduce((acc, w, i) => acc + w * Number(c[i]), 0);
+    const r = sum % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return calc(12) === Number(c[12]) && calc(13) === Number(c[13]);
+}
+
+export const formatCnpj = (v: string) => onlyDigits(v).replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+export const formatDocument = (v: string | null | undefined) => (!v ? "" : v.length === 14 ? formatCnpj(v) : formatCpf(v));
+export const formatCep = (v: string | null | undefined) => (v ? onlyDigits(v).replace(/(\d{5})(\d{3})/, "$1-$2") : "");
+
+export const optionalCep = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.string().transform(onlyDigits).refine((d) => d.length === 8, "CEP com 8 dígitos.").optional(),
+);
+
+export const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"] as const;

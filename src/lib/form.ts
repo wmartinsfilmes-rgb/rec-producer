@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> } | undefined;
+/** nonce muda a cada sucesso: use como `key` para limpar formulários de inclusão. */
+export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string>; nonce?: number } | undefined;
 
 export function zodErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

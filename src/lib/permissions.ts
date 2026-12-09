@@ -14,7 +14,7 @@ export const ACTION_LABELS: Record<Action, string> = {
 export const MODULES = {
   dashboard: { label: "Dashboard", ready: true },
   financeiro: { label: "Financeiro", ready: false },
-  clientes: { label: "Clientes (CRM)", ready: false },
+  clientes: { label: "Clientes (CRM)", ready: true },
   comercial: { label: "Comercial", ready: false },
   marketing: { label: "Marketing", ready: false },
   producao: { label: "Produção", ready: false },

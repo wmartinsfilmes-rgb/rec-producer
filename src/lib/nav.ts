@@ -7,6 +7,10 @@ export type NavGroup = { label?: string; items: NavItem[] };
 export const NAV: NavGroup[] = [
   { items: [{ href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" }] },
   {
+    label: "Comercial",
+    items: [{ href: "/clientes", label: "Clientes", icon: "contact", module: "clientes", action: "ver" }],
+  },
+  {
     label: "Administrativo",
     items: [
       { href: "/administrativo/funcionarios", label: "Funcionários", icon: "id-card", module: "administrativo", action: "ver" },

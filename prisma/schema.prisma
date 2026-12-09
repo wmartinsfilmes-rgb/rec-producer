@@ -27,6 +27,7 @@ model User {
   permissions   UserPermission[]
   activities    ActivityLog[]
   employee      Employee?
+  interactions  Interaction[]
 
   @@map("users")
 }
@@ -186,6 +187,7 @@ model Employee {
   managedDepartment Department? @relation("DepartmentManager")
   userId         String?        @unique
   user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clients        Client[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
@@ -193,4 +195,86 @@ model Employee {
   @@index([departmentId])
   @@index([status])
   @@map("employees")
+}
+
+// ---------- Clientes (CRM) ----------
+
+enum ClientType {
+  PF
+  PJ
+}
+
+model Client {
+  id           String        @id @default(cuid())
+  type         ClientType    @default(PJ)
+  name         String // nome (PF) ou razão social (PJ)
+  tradeName    String? // nome fantasia
+  document     String? // CPF ou CNPJ, só dígitos; único entre não excluídos (índice parcial)
+  email        String?
+  phone        String?
+  whatsapp     String?
+  website      String?
+  instagram    String?
+  zipCode      String?
+  street       String?
+  number       String?
+  complement   String?
+  district     String?
+  city         String?
+  state        String? // UF
+  source       String? // origem do cliente
+  notes        String?
+  active       Boolean       @default(true)
+  ownerId      String? // funcionário responsável pelo relacionamento
+  owner        Employee?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts     Contact[]
+  interactions Interaction[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  @@index([name])
+  @@index([active])
+  @@map("clients")
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  email     String?
+  phone     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+  @@map("contacts")
+}
+
+enum InteractionType {
+  LIGACAO
+  REUNIAO
+  EMAIL
+  WHATSAPP
+  VISITA
+  OUTRO
+}
+
+model Interaction {
+  id         String          @id @default(cuid())
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type       InteractionType
+  occurredAt DateTime
+  summary    String
+  authorId   String?
+  author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([clientId, occurredAt])
+  @@map("interactions")
 }

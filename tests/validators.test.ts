@@ -34,3 +34,18 @@ describe("datas", () => {
     expect(optionalDate.safeParse("09/12/2026").success).toBe(false);
   });
 });
+
+import { formatCnpj, isValidCnpj, optionalCep } from "../src/lib/validators";
+
+describe("CNPJ e CEP", () => {
+  it("valida CNPJ", () => {
+    expect(isValidCnpj("11.222.333/0001-81")).toBe(true);
+    expect(isValidCnpj("11.222.333/0001-80")).toBe(false);
+    expect(isValidCnpj("00.000.000/0000-00")).toBe(false);
+    expect(formatCnpj("11222333000181")).toBe("11.222.333/0001-81");
+  });
+  it("valida CEP", () => {
+    expect(optionalCep.parse("86700-000")).toBe("86700000");
+    expect(optionalCep.safeParse("8670").success).toBe(false);
+  });
+});
