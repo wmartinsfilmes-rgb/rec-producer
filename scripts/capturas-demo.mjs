@@ -42,6 +42,14 @@ await go("/clientes"); await shot("clientes", "Lista de clientes com filtros", "
 await p.getByRole("link", { name: "Padaria Exemplo" }).first().click(); await shot("cliente", "Ficha do cliente: contatos e histórico", "Clientes");
 await go("/clientes/novo"); await shot("cliente-novo", "Novo cliente (PF ou PJ)", "Clientes");
 
+await go("/comercial/orcamentos"); await shot("orcamentos", "Orçamentos", "Comercial");
+await p.locator("tbody a").filter({ hasText: "Construtora" }).first().click(); await shot("orcamento", "Orçamento: itens, totais, aprovação", "Comercial");
+const qid = p.url().split("/").pop();
+await go(`/imprimir/orcamento/${qid}`); await shot("orcamento-impressao", "Orçamento para imprimir ou salvar em PDF", "Comercial");
+await go("/comercial/orcamentos/novo"); await p.getByLabel("Do catálogo").first().selectOption({ index: 1 }); await shot("orcamento-novo", "Novo orçamento com itens do catálogo", "Comercial");
+await go("/comercial/vendas"); await shot("vendas", "Vendas", "Comercial");
+await p.locator("tbody a").first().click(); await shot("venda", "Venda: parcelas a receber e contratos", "Comercial");
+await go("/comercial/contratos"); await shot("contratos", "Contratos", "Comercial");
 await go("/comercial/catalogo"); await shot("catalogo", "Serviços e produtos", "Comercial");
 await go("/comercial/catalogo/novo"); await shot("catalogo-novo", "Novo serviço ou produto", "Comercial");
 

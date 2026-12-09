@@ -35,7 +35,7 @@ pnpm exec playwright test
 2. Crie o projeto no Supabase na região São Paulo. Em Connect, copie a string do Transaction pooler para `DATABASE_URL` e a do Session pooler para `DIRECT_URL`. Configure essas e as demais variáveis do `.env.example` na Vercel.
 3. Comando de build: `pnpm db:migrate && pnpm build`.
 4. Domínio: adicione `ap.recproducer.com.br` no projeto e crie o CNAME indicado pela Vercel no DNS.
-5. Rode `pnpm criar-admin` uma vez apontando para o banco de produção.
+5. Abra `/instalacao`, informe o `SETUP_TOKEN` e crie o primeiro administrador com a senha dele.
 
 ## Fases
 
@@ -43,4 +43,5 @@ pnpm exec playwright test
 2. Administrativo: pessoas (funcionários e departamentos) — pronta
 3. Clientes (cadastro PF/PJ, contatos, histórico de relacionamento) — pronta
 4. Financeiro (visão por ano e mês, lançamentos, parcelas, custos por trabalho, contas a pagar/receber, importação da planilha .xlsx) — pronta
-5. Comercial · 6. Produção · 7. Administrativo: rotina · 8. Marketing · 9. Integrações · 10. Relatórios e lançamento
+5. Comercial (catálogo, orçamentos com impressão/PDF, vendas com parcelas a receber, contratos) — pronta
+6. Produção · 7. Administrativo: rotina · 8. Marketing · 9. Integrações · 10. Relatórios e lançamento

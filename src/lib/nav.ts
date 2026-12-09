@@ -10,7 +10,9 @@ export const NAV: NavGroup[] = [
     label: "Comercial",
     items: [
       { href: "/clientes", label: "Clientes", icon: "contact", module: "clientes", action: "ver" },
-      // Orçamentos, vendas e contratos entram aqui quando suas telas ficarem prontas.
+      { href: "/comercial/orcamentos", label: "Orçamentos", icon: "file-text", module: "comercial", action: "ver" },
+      { href: "/comercial/vendas", label: "Vendas", icon: "handshake", module: "comercial", action: "ver" },
+      { href: "/comercial/contratos", label: "Contratos", icon: "file-signature", module: "comercial", action: "ver" },
       { href: "/comercial/catalogo", label: "Serviços e produtos", icon: "package", module: "comercial", action: "ver" },
     ],
   },

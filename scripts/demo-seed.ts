@@ -68,6 +68,20 @@ async function main() {
   for (const [name, unit, price] of [["Vídeo institucional", "vídeo", 450000], ["Reels para Instagram", "vídeo", 60000], ["Cobertura de evento", "diária", 250000], ["Fotografia de produto", "hora", 35000], ["Captação com drone", "diária", 120000]] as const)
     await db.catalogItem.create({ data: { name, unit, unitPrice: price, description: "Item de exemplo" } });
 
+  const items = await db.catalogItem.findMany({ orderBy: { name: "asc" } });
+  const mkQuote = async (ci: number, title: string, status: "RASCUNHO" | "ENVIADO" | "APROVADO", picks: [number, number][], discount = 0) => {
+    const rows = picks.map(([idx, qty], position) => ({ catalogItemId: items[idx].id, description: items[idx].name, unit: items[idx].unit, quantity: qty, unitPrice: items[idx].unitPrice, total: qty * items[idx].unitPrice, position }));
+    const subtotal = rows.reduce((a, r) => a + r.total, 0);
+    return db.quote.create({
+      data: { clientId: clientIds[ci], title, status, issueDate: d(todayStr), validUntil: new Date(d(todayStr).getTime() + 15 * 86400_000), subtotal, discount, total: subtotal - discount, paymentTerms: "50% na aprovação e 50% na entrega (exemplo)", sellerId: empIds[3], items: { create: rows } },
+    });
+  };
+  await mkQuote(0, "Vídeos para redes sociais (exemplo)", "RASCUNHO", [[3, 4], [1, 1]]);
+  await mkQuote(1, "Vídeo institucional da obra (exemplo)", "ENVIADO", [[4, 1], [0, 1]], 20000);
+  const approved = await mkQuote(2, "Cobertura de evento (exemplo)", "APROVADO", [[2, 1], [0, 2]]);
+  const sale = await db.sale.create({ data: { clientId: clientIds[2], quoteId: approved.id, description: approved.title, saleDate: d(todayStr), total: approved.total, paymentMethod: "Pix", sellerId: empIds[3] } });
+  await db.contract.create({ data: { clientId: clientIds[2], saleId: sale.id, title: approved.title, status: "VIGENTE", startDate: d(todayStr), endDate: new Date(d(todayStr).getTime() + 90 * 86400_000), value: approved.total } });
+
   const acc: Record<string, string> = Object.fromEntries(await Promise.all(["Conta A (exemplo)", "Conta B (exemplo)", "Caixa"].map(async (n) => [n, (await db.financialAccount.create({ data: { name: n } })).id])));
   const catCost = (await db.financialCategory.create({ data: { name: "Custos de produção", type: "DESPESA" } })).id;
   const catFixed = (await db.financialCategory.create({ data: { name: "Despesas fixas", type: "DESPESA" } })).id;

@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +9,8 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
-import { lineTotal, parseBRL, parseQuantity, quoteTotals } from "@/lib/money";
+import { shiftDate, splitInstallments } from "@/lib/finance";
+import { formatBRL, lineTotal, parseBRL, parseQuantity, quoteTotals } from "@/lib/money";
 import { assertPermission } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
 
@@ -298,6 +300,7 @@ export async function cancelSale(_: FormState, formData: FormData): Promise<Form
     if (reason.length < 3) return { errors: { reason: "Informe o motivo do cancelamento." } };
     await db.$transaction(async (tx) => {
       await tx.sale.update({ where: { id: s.id }, data: { status: "CANCELADA", notes: [s.notes, `Cancelada: ${reason}`].filter(Boolean).join("\n") } });
+      await tx.financialEntry.updateMany({ where: { saleId: s.id, paidAt: null, deletedAt: null }, data: { deletedAt: new Date() } }); // parcelas em aberto saem do Financeiro
       await audit({ userId: me.id, action: "update", entity: "Venda", entityId: s.id, summary: `Cancelou a venda ${saleCode(s.number)}: ${reason}` }, tx);
     });
     revalidatePath(`/comercial/vendas/${s.id}`);
@@ -368,10 +371,54 @@ export async function deleteSale(_: FormState, formData: FormData): Promise<Form
     if (s.contracts.length) return { message: "Esta venda tem contrato ligado. Exclua ou desvincule o contrato primeiro." };
     await db.$transaction(async (tx) => {
       await tx.sale.update({ where: { id: s.id }, data: { deletedAt: new Date(), quoteId: null } });
+      await tx.financialEntry.updateMany({ where: { saleId: s.id, paidAt: null, deletedAt: null }, data: { deletedAt: new Date() } });
+      await tx.financialEntry.updateMany({ where: { saleId: s.id }, data: { saleId: null } }); // o que já foi recebido continua no Financeiro
       if (s.quoteId) await tx.quote.update({ where: { id: s.quoteId }, data: { status: "ENVIADO", decidedAt: null } });
       await audit({ userId: me.id, action: "delete", entity: "Venda", entityId: s.id, summary: `Excluiu a venda ${saleCode(s.number)}${s.quoteId ? " (o orçamento voltou para Enviado)" : ""}`, before: s }, tx);
     });
     revalidatePath("/comercial/vendas");
     redirect("/comercial/vendas");
+  });
+}
+
+// ---------------- Venda → contas a receber ----------------
+
+const receivablesSchema = z.object({
+  id: z.string().min(1),
+  installments: z.coerce.number().int().min(1, "Mínimo 1.").max(60, "Máximo 60."),
+  firstDue: requiredDate("Informe o primeiro vencimento."),
+  accountId: optionalId,
+});
+
+/** Gera as parcelas a receber da venda no Financeiro (uma por mês, a partir do 1º vencimento). */
+export async function createSaleReceivables(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "criar");
+    const parsed = receivablesSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { errors: zodErrors(parsed.error) };
+    const p = parsed.data;
+    const s = await db.sale.findFirst({ where: { id: p.id, deletedAt: null }, include: { entries: { where: { deletedAt: null } } } });
+    if (!s) return { message: "Venda não encontrada." };
+    if (s.status === "CANCELADA") return { message: "Venda cancelada não gera contas a receber." };
+    if (s.entries.length) return { message: "Esta venda já tem lançamentos no Financeiro." };
+    if (p.accountId && !(await db.financialAccount.findFirst({ where: { id: p.accountId, deletedAt: null } }))) return { errors: { accountId: "Conta não encontrada." } };
+    const parts = splitInstallments(s.total, p.installments);
+    const groupId = p.installments > 1 ? randomUUID() : null;
+    await db.$transaction(async (tx) => {
+      for (const [i, amount] of parts.entries()) {
+        const due = shiftDate(p.firstDue, i);
+        await tx.financialEntry.create({
+          data: {
+            type: "RECEITA", description: `${saleCode(s.number)} · ${s.description}${p.installments > 1 ? ` ${i + 1}/${p.installments}` : ""}`,
+            clientId: s.clientId, saleId: s.id, amount, competenceYear: due.getUTCFullYear(), competenceMonth: due.getUTCMonth() + 1, dueDate: due,
+            accountId: p.accountId ?? null, installmentNumber: groupId ? i + 1 : null, installmentTotal: groupId ? p.installments : null, installmentGroupId: groupId,
+          },
+        });
+      }
+      await audit({ userId: me.id, action: "create", entity: "Lancamento", entityId: s.id, summary: `Gerou ${p.installments} parcela(s) a receber da venda ${saleCode(s.number)} (${formatBRL(s.total)})` }, tx);
+    });
+    revalidatePath(`/comercial/vendas/${s.id}`);
+    revalidatePath("/financeiro", "layout");
+    return { ok: true, message: `${p.installments} parcela(s) lançada(s) em Contas a receber.` };
   });
 }

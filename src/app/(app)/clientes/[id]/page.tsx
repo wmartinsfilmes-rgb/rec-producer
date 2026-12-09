@@ -1,3 +1,4 @@
+import { ClientCommercial } from "@/components/commercial/client-commercial";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -109,6 +110,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </ol>
             )}
           </Card>
+          <ClientCommercial me={me} clientId={c.id} />
           <Card className="p-6">
             <h2 className="mb-3 font-semibold">Alterações no cadastro</h2>
             <ul className="space-y-2.5">
