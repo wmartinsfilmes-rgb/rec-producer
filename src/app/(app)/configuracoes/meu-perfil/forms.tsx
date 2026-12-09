@@ -4,18 +4,18 @@ import { useActionState, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { updateMyName } from "../actions";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { FormMessage, SubmitButton } from "@/components/form-bits";
+import { ActionForm, FormMessage, SubmitButton } from "@/components/form-bits";
 
 export function NameForm({ name }: { name: string }) {
-  const [state, action] = useActionState(updateMyName, undefined);
+  const [state, action, actionPending] = useActionState(updateMyName, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <ActionForm action={action} pending={actionPending} className="space-y-4">
       <FormMessage state={state} />
       <Field label="Nome completo" htmlFor="name" error={state?.errors?.name}>
         <Input id="name" name="name" defaultValue={name} required />
       </Field>
       <SubmitButton>Salvar</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { inviteUser } from "../../actions";
 import { Field, Input, Select } from "@/components/ui";
-import { FormMessage, SubmitButton } from "@/components/form-bits";
+import { ActionForm, FormMessage, SubmitButton } from "@/components/form-bits";
 
 export function InviteForm({ roles }: { roles: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(inviteUser, undefined);
+  const [state, action, actionPending] = useActionState(inviteUser, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <ActionForm action={action} pending={actionPending} className="space-y-4">
       <FormMessage state={state} />
       <Field label="Nome completo" htmlFor="name" error={state?.errors?.name}>
         <Input id="name" name="name" required maxLength={120} />
@@ -27,6 +27,6 @@ export function InviteForm({ roles }: { roles: { id: string; name: string }[] })
         <SubmitButton pendingText="Enviando convite…">Enviar convite</SubmitButton>
         <Link href="/configuracoes/usuarios" className="inline-flex h-9 items-center px-3 text-sm text-zinc-600 hover:underline">Cancelar</Link>
       </div>
-    </form>
+    </ActionForm>
   );
 }

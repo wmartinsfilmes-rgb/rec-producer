@@ -5,17 +5,17 @@ import { useActionState } from "react";
 import { deleteRole, saveRole } from "@/app/(app)/configuracoes/actions";
 import { ACTIONS, ACTION_LABELS, MODULES, MODULE_KEYS } from "@/lib/permissions";
 import { Field, Input, Textarea } from "./ui";
-import { FormMessage, SubmitButton } from "./form-bits";
+import { ActionForm, FormMessage, SubmitButton } from "./form-bits";
 
 type Role = { id: string; name: string; description: string | null; isSystem: boolean; permissions: string[] };
 
 export function RoleForm({ role, canSave, canDelete }: { role?: Role; canSave: boolean; canDelete: boolean }) {
-  const [state, action] = useActionState(saveRole, undefined);
-  const [delState, delAction] = useActionState(deleteRole, undefined);
+  const [state, action, actionPending] = useActionState(saveRole, undefined);
+  const [delState, delAction, delActionPending] = useActionState(deleteRole, undefined);
   const granted = new Set(role?.permissions ?? []);
   return (
     <div className="space-y-6">
-      <form action={action} className="space-y-6">
+      <ActionForm action={action} pending={actionPending} className="space-y-6">
         <FormMessage state={state} />
         {role && <input type="hidden" name="id" value={role.id} />}
         <fieldset disabled={!canSave} className="space-y-6">
@@ -71,17 +71,18 @@ export function RoleForm({ role, canSave, canDelete }: { role?: Role; canSave: b
             <Link href="/configuracoes/perfis" className="inline-flex h-9 items-center px-3 text-sm text-zinc-600 hover:underline">Voltar</Link>
           </div>
         )}
-      </form>
+      </ActionForm>
       {role && canDelete && !role.isSystem && (
-        <form
+        <ActionForm
           action={delAction}
-          onSubmit={(e) => { if (!confirm(`Excluir o perfil ${role.name}?`)) e.preventDefault(); }}
+          pending={delActionPending}
+          confirmMessage={`Excluir o perfil ${role.name}?`}
           className="space-y-3 border-t border-zinc-200 pt-6 dark:border-zinc-800"
         >
           <FormMessage state={delState} />
           <input type="hidden" name="id" value={role.id} />
           <SubmitButton variant="danger" pendingText="Excluindo…">Excluir perfil</SubmitButton>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

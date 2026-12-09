@@ -3,7 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 
 // Verificação otimista: sem cookie de sessão, vai para o login.
 // A verificação real (sessão válida, usuário ativo, permissões) acontece no servidor.
-const PUBLIC = ["/entrar", "/esqueci-senha", "/redefinir-senha", "/api/auth"];
+const PUBLIC = ["/entrar", "/esqueci-senha", "/redefinir-senha", "/instalacao", "/api/auth"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

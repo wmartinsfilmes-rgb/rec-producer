@@ -3,12 +3,12 @@
 import { useActionState } from "react";
 import { resendInvite, updateUser, updateUserPermissions } from "../../actions";
 import { Field, Input, Select } from "@/components/ui";
-import { FormMessage, SubmitButton } from "@/components/form-bits";
+import { ActionForm, FormMessage, SubmitButton } from "@/components/form-bits";
 
 export function EditUserForm({ user, roles, disabled, isSelf }: { user: { id: string; name: string; roleId: string; active: boolean }; roles: { id: string; name: string }[]; disabled: boolean; isSelf: boolean }) {
-  const [state, action] = useActionState(updateUser, undefined);
+  const [state, action, actionPending] = useActionState(updateUser, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <ActionForm action={action} pending={actionPending} className="space-y-4">
       <FormMessage state={state} />
       <input type="hidden" name="id" value={user.id} />
       <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2">
@@ -31,27 +31,27 @@ export function EditUserForm({ user, roles, disabled, isSelf }: { user: { id: st
         </Field>
       </fieldset>
       {!disabled && <SubmitButton>Salvar</SubmitButton>}
-    </form>
+    </ActionForm>
   );
 }
 
 export function ResendInviteForm({ userId }: { userId: string }) {
-  const [state, action] = useActionState(resendInvite, undefined);
+  const [state, action, actionPending] = useActionState(resendInvite, undefined);
   return (
-    <form action={action} className="space-y-3">
+    <ActionForm action={action} pending={actionPending} className="space-y-3">
       <FormMessage state={state} />
       <input type="hidden" name="id" value={userId} />
       <SubmitButton variant="secondary" pendingText="Enviando…">Enviar link de senha</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 
 type Matrix = { key: string; label: string; actions: { key: string; label: string; fromRole: boolean; override: "" | "allow" | "deny" }[] }[];
 
 export function UserPermissionsForm({ userId, matrix, disabled }: { userId: string; matrix: Matrix; disabled: boolean }) {
-  const [state, action] = useActionState(updateUserPermissions, undefined);
+  const [state, action, actionPending] = useActionState(updateUserPermissions, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <ActionForm action={action} pending={actionPending} className="space-y-4">
       <FormMessage state={state} />
       <input type="hidden" name="id" value={userId} />
       <fieldset disabled={disabled} className="overflow-x-auto">
@@ -86,6 +86,6 @@ export function UserPermissionsForm({ userId, matrix, disabled }: { userId: stri
         </table>
       </fieldset>
       {!disabled && <SubmitButton>Salvar permissões</SubmitButton>}
-    </form>
+    </ActionForm>
   );
 }

@@ -88,6 +88,7 @@ test("cria perfil, convida usuário, restringe e desativa", async ({ page, brows
   await page.getByLabel("Perfil").selectOption({ label: `Produção ${run}` });
   await page.getByRole("button", { name: "Enviar convite" }).click();
   await expect(page.getByText("Já existe um usuário com este e-mail.")).toBeVisible();
+  await expect(page.getByLabel("Nome completo")).toHaveValue("Outra Pessoa"); // não apaga o que foi digitado
 
   // Convidado define senha, entra e não vê Configurações
   const ctx = await browser.newContext();
