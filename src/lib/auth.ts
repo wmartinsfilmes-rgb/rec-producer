@@ -7,6 +7,10 @@ import { sendMail, escapeHtml } from "./mail";
 
 export const auth = betterAuth({
   appName: "REC Producer",
+  // Aceita também os endereços *.vercel.app do projeto (antes do domínio próprio estar no ar).
+  trustedOrigins: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter((h): h is string => !!h)
+    .map((h) => `https://${h}`),
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
