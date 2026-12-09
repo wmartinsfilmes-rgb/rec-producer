@@ -18,7 +18,7 @@ export const MODULES = {
   comercial: { label: "Comercial", ready: false },
   marketing: { label: "Marketing", ready: false },
   producao: { label: "Produção", ready: false },
-  administrativo: { label: "Administrativo", ready: false },
+  administrativo: { label: "Administrativo", ready: true },
   relatorios: { label: "Relatórios gerenciais", ready: false },
   configuracoes: { label: "Configurações", ready: true },
 } as const;

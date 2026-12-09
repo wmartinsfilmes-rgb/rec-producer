@@ -16,7 +16,11 @@ export function CommandPalette({ onClose, nav }: { onClose: () => void; nav: Nav
   const items = useMemo(() => {
     const all = nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
     const n = normalize(q);
-    return n ? all.filter((i) => normalize(`${i.group ?? ""} ${i.label}`).includes(n)) : all;
+    if (!n) return all;
+    // Primeiro o que bate no nome da tela, depois o que bate só no grupo.
+    const byLabel = all.filter((i) => normalize(i.label).includes(n));
+    const byGroup = all.filter((i) => !byLabel.includes(i) && normalize(i.group ?? "").includes(n));
+    return [...byLabel, ...byGroup];
   }, [nav, q]);
 
   const go = (href: string) => {

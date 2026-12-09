@@ -26,6 +26,7 @@ model User {
   accounts      Account[]
   permissions   UserPermission[]
   activities    ActivityLog[]
+  employee      Employee?
 
   @@map("users")
 }
@@ -134,4 +135,62 @@ model ActivityLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("activity_logs")
+}
+
+// ---------- Administrativo: pessoas ----------
+
+model Department {
+  id          String     @id @default(cuid())
+  name        String // único entre não excluídos (índice parcial na migration)
+  description String?
+  managerId   String?    @unique
+  manager     Employee?  @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  employees   Employee[] @relation("DepartmentEmployees")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+
+  @@map("departments")
+}
+
+enum EmploymentType {
+  CLT
+  PJ
+  ESTAGIO
+  FREELANCER
+  SOCIO
+}
+
+enum EmployeeStatus {
+  ATIVO
+  AFASTADO
+  DESLIGADO
+}
+
+model Employee {
+  id             String         @id @default(cuid())
+  name           String
+  cpf            String? // único entre não excluídos (índice parcial na migration)
+  email          String?
+  phone          String?
+  position       String? // cargo
+  employmentType EmploymentType @default(CLT)
+  status         EmployeeStatus @default(ATIVO)
+  hiredAt        DateTime?      @db.Date
+  terminatedAt   DateTime?      @db.Date
+  birthDate      DateTime?      @db.Date
+  address        String?
+  notes          String?
+  departmentId   String?
+  department     Department?    @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
+  managedDepartment Department? @relation("DepartmentManager")
+  userId         String?        @unique
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  @@index([departmentId])
+  @@index([status])
+  @@map("employees")
 }

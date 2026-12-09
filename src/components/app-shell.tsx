@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { History, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
+import { Building2, History, IdCard, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { NavGroup } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 
-const ICONS = { "layout-dashboard": LayoutDashboard, users: Users, shield: Shield, history: History, "user-cog": UserCog };
+const ICONS = { "layout-dashboard": LayoutDashboard, users: Users, shield: Shield, history: History, "user-cog": UserCog, "id-card": IdCard, building: Building2 };
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
