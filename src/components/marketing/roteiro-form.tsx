@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, formatDuracao, formatWordRange } from "@/lib/roteiro";
+import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
 import { ActionForm, FormMessage } from "../form-bits";
@@ -95,7 +95,23 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         {state?.errors?.title && <p className="mt-1 text-xs text-red-600">{state.errors.title}</p>}
       </Step>
 
-      <Step n={3} title="Detalhes" badges={<Pill tone="zinc">Opcional</Pill>}>
+      <Step n={3} title="Etapa do funil">
+        <p className="mb-3 text-sm">Para quem é este vídeo? O roteiro muda o objetivo e a chamada final conforme a etapa.</p>
+        <div role="radiogroup" aria-label="Etapa do funil" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {FUNIS.map((f) => (
+            <label key={f.key} className="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-4 has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50 dark:border-zinc-800 dark:has-[:checked]:border-zinc-200 dark:has-[:checked]:bg-zinc-800">
+              <input type="radio" name="funil" value={f.key} defaultChecked={f.key === "TOPO"} className="mt-1 size-4 accent-zinc-900" />
+              <span>
+                <span className="block font-medium">{f.label}</span>
+                <span className="block text-sm text-zinc-500">{f.description}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {state?.errors?.funil && <p className="mt-1 text-xs text-red-600">{state.errors.funil}</p>}
+      </Step>
+
+      <Step n={4} title="Detalhes" badges={<Pill tone="zinc">Opcional</Pill>}>
         <p className="mb-3 text-sm">Adicione informações específicas do tema com links do Instagram, PDFs ou notas de texto.</p>
         <div className="flex flex-wrap gap-2">
           {[
@@ -131,7 +147,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         )}
       </Step>
 
-      <Step n={4} title="Estruturas" badges={<><Pill tone="green">Novo</Pill><Pill tone="zinc">Opcional</Pill></>}>
+      <Step n={5} title="Estruturas" badges={<><Pill tone="green">Novo</Pill><Pill tone="zinc">Opcional</Pill></>}>
         <p className="mb-3 text-sm">Escolha as estruturas de roteiro que serão aplicadas na geração. A estrutura de retenção recomendada já vem ativada.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {ESTRUTURAS.map((e) => (

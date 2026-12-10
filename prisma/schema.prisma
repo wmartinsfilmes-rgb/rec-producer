@@ -766,6 +766,7 @@ model Roteiro {
   details     Json      @default("[]")
   structures  String[]
   durationSec Int
+  funnel      String    @default("TOPO") // TOPO, MEIO, FUNDO ou TODOS
   content     String
   model       String
   words       Int

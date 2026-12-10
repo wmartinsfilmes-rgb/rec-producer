@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { formatDuracao } from "@/lib/roteiro";
+import { formatDuracao, funilLabel } from "@/lib/roteiro";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
@@ -11,7 +11,7 @@ const nf = new Intl.NumberFormat("pt-BR");
 
 export default async function MetodoRecPage() {
   const me = await requirePermission("marketing", "ver");
-  const roteiros = await db.roteiro.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, durationSec: true, words: true, createdAt: true } });
+  const roteiros = await db.roteiro.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, durationSec: true, funnel: true, words: true, createdAt: true } });
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Método REC" description="Roteiros com as estruturas de retenção da REC e o Radar do que está viralizando."
@@ -24,7 +24,7 @@ export default async function MetodoRecPage() {
               <li key={r.id}>
                 <Link href={`/marketing/metodo-rec/roteiros/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900">
                   <span className="font-medium">{r.title}</span>
-                  <span className="text-sm text-zinc-500">{formatDuracao(r.durationSec)} · {nf.format(r.words)} palavras · {formatDateTime(r.createdAt)}</span>
+                  <span className="text-sm text-zinc-500">{funilLabel(r.funnel)} · {formatDuracao(r.durationSec)} · {nf.format(r.words)} palavras · {formatDateTime(r.createdAt)}</span>
                 </Link>
               </li>
             ))}

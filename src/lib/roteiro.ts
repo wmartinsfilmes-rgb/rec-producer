@@ -91,9 +91,39 @@ export function narrationOnly(script: string) {
     .trim();
 }
 
+/** Etapa do funil: muda o objetivo do roteiro e a chamada final. */
+export const FUNIS = [
+  {
+    key: "TOPO",
+    label: "Topo de funil",
+    description: "Atrair quem ainda não conhece a REC.",
+    instrucoes: "Vídeo de TOPO de funil: o público ainda não conhece a REC. Tema amplo e curioso, que eduque ou entretenha, sem vender. Chamada final leve: seguir o perfil, salvar ou compartilhar.",
+  },
+  {
+    key: "MEIO",
+    label: "Meio de funil",
+    description: "Gerar confiança em quem já acompanha.",
+    instrucoes: "Vídeo de MEIO de funil: o público já conhece e está considerando. Aprofunde o problema, mostre método, bastidores e autoridade. Chamada final: comentar, mandar mensagem ou pedir mais informações.",
+  },
+  {
+    key: "FUNDO",
+    label: "Fundo de funil",
+    description: "Levar quem está pronto a contratar.",
+    instrucoes: "Vídeo de FUNDO de funil: o público está pronto para decidir. Mostre resultados, responda objeções e deixe a oferta clara. Chamada final direta: pedir orçamento ou chamar a REC no WhatsApp.",
+  },
+  {
+    key: "TODOS",
+    label: "Todos",
+    description: "Um vídeo que passa pelas três etapas.",
+    instrucoes: "Vídeo que passa por TODAS as etapas do funil: abra atraindo quem ainda não conhece a REC com um tema amplo e curioso, no meio gere confiança com método, bastidores e autoridade, e feche levando quem está pronto a pedir orçamento ou chamar a REC no WhatsApp.",
+  },
+] as const;
+export type Funil = (typeof FUNIS)[number]["key"];
+export const funilLabel = (k: string) => FUNIS.find((f) => f.key === k)?.label ?? k;
+
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number };
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funil: Funil };
 
 export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR.
 Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
@@ -110,6 +140,7 @@ export function buildPrompt(input: RoteiroInput) {
   const lines = [
     `Tópico do vídeo: ${input.topic}`,
     `Título do vídeo: ${input.title}`,
+    `Etapa do funil: ${FUNIS.find((f) => f.key === input.funil)!.instrucoes}`,
     `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
   ];
   const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");

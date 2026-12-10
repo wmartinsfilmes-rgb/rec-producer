@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
 
 const MAX_PDF = 10 * 1024 * 1024;
@@ -37,6 +37,7 @@ const schema = z.object({
   topic: z.string().trim().min(5, "Descreva o tema do vídeo.").max(3000),
   title: z.string().trim().min(3, "Informe o título.").max(300),
   seconds: z.coerce.number().int().min(DURACAO_MIN).max(DURACAO_MAX).refine((n) => n % DURACAO_PASSO === 0),
+  funil: z.enum(FUNIS.map((f) => f.key) as ["TOPO", "MEIO", "FUNDO", "TODOS"], { message: "Escolha a etapa do funil." }),
   estruturas: z.array(z.enum(ESTRUTURAS.map((e) => e.key) as [string, ...string[]])),
   detalhes: z.array(detalheSchema).max(10, "No máximo 10 detalhes."),
 });
@@ -52,6 +53,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       topic: formData.get("topic"),
       title: formData.get("title"),
       seconds: formData.get("seconds"),
+      funil: formData.get("funil"),
       estruturas: formData.getAll("estruturas").map(String),
       detalhes: detalhesRaw,
     });
@@ -87,6 +89,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           details: detalhes,
           structures: input.estruturas,
           durationSec: input.seconds,
+          funnel: input.funil,
           content: result.text,
           model: result.model,
           words: countWords(narrationOnly(result.text)),
