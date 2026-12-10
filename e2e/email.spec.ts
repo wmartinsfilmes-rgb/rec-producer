@@ -14,9 +14,10 @@ test.skip(process.env.E2E_EMAIL === "1", "com a conta configurada o envio é dir
 test("e-mail: item no topo do menu, escreve com modelo e registra no histórico", async ({ page }) => {
   await loginAdmin(page);
 
-  // primeiro item do menu
-  const first = page.locator("nav a[href^=\"/\"]:not([aria-label])").first();
-  await expect(first).toHaveText(/E-mail/);
+  // logo abaixo do Dashboard no menu
+  const items = page.locator("nav a[href^=\"/\"]:not([aria-label])");
+  await expect(items.nth(0)).toHaveText(/Dashboard/);
+  await expect(items.nth(1)).toHaveText(/E-mail/);
 
   await page.goto("/clientes/novo");
   await page.getByLabel("Razão social").fill(CLIENTE);
