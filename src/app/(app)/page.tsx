@@ -39,7 +39,7 @@ export default async function DashboardPage() {
         <div aria-hidden className="grid-lines absolute inset-0" />
         <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/70">[resumo de {monthName} {year}]</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/70">Resumo de {monthName} {year}</p>
             <h1 className="mt-3 text-4xl font-medium tracking-tight">
               Olá, {firstName}.
               <br />
@@ -68,7 +68,7 @@ export default async function DashboardPage() {
           <div className="grid content-start gap-3">
             <Link href="/financeiro/a-receber?situacao=vencido" className={card}>
               <div className="flex items-center justify-between">
-                <p className="eyebrow">[a receber vencido]</p>
+                <p className="eyebrow">a receber vencido</p>
                 {od("RECEITA") && <span className="size-2 rounded-full bg-accent-500" aria-hidden />}
               </div>
               <p className="mt-3 text-2xl font-medium tracking-tight"><Money cents={od("RECEITA")?._sum.amount ?? 0} tone={od("RECEITA") ? "out" : undefined} /></p>
@@ -76,7 +76,7 @@ export default async function DashboardPage() {
             </Link>
             <Link href="/financeiro/a-pagar?situacao=vencido" className={card}>
               <div className="flex items-center justify-between">
-                <p className="eyebrow">[a pagar vencido]</p>
+                <p className="eyebrow">a pagar vencido</p>
                 {od("DESPESA") && <span className="size-2 rounded-full bg-accent-500" aria-hidden />}
               </div>
               <p className="mt-3 text-2xl font-medium tracking-tight"><Money cents={od("DESPESA")?._sum.amount ?? 0} tone={od("DESPESA") ? "out" : undefined} /></p>
@@ -87,7 +87,7 @@ export default async function DashboardPage() {
         <Card className={finance ? "p-6" : "p-6 lg:col-span-2"}>
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="eyebrow">[atividade]</p>
+              <p className="eyebrow">atividade</p>
               <h2 className="mt-1 text-lg font-medium tracking-tight">{seeAll ? "Atividade recente no sistema" : "Sua atividade recente"}</h2>
             </div>
             {seeAll && <Link href="/configuracoes/atividades" className="text-sm text-brand-600 hover:underline">Ver tudo</Link>}

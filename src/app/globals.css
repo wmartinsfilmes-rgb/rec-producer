@@ -43,7 +43,7 @@
 html { color-scheme: light dark; }
 body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100; }
 
-/* Rótulo técnico em monoespaçada, entre colchetes: [financeiro] */
+/* Rótulo técnico em monoespaçada, ex.: FINANCEIRO */
 .eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.08em] text-zinc-500; }
 
 /* Painel em degradê azul, com linhas finas de grade */

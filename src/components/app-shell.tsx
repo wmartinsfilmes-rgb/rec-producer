@@ -63,7 +63,7 @@ export function AppShell({
       <div className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
         {nav.map((group, i) => (
           <div key={i}>
-            {group.label && <p className="eyebrow mb-1.5 px-2.5 text-zinc-400">[{group.label}]</p>}
+            {group.label && <p className="eyebrow mb-1.5 px-2.5 font-bold text-zinc-700 dark:text-zinc-300">{group.label}</p>}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = ICONS[item.icon as keyof typeof ICONS] ?? LayoutDashboard;

@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </svg>
         <Image src="/brand/logo-horizontal-branco.png" alt="REC Producer" width={900} height={131} priority className="relative h-7 w-auto self-start" />
         <div className="relative max-w-md">
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/70">[sistema de gestão]</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/70">sistema de gestão</p>
           <h1 className="mt-4 text-5xl font-medium leading-[1.05] tracking-tight">
             Toda a produtora.
             <br />

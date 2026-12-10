@@ -94,13 +94,13 @@ export function PageHeader({
   title: string;
   description?: string;
   actions?: React.ReactNode;
-  /** Rótulo pequeno acima do título, em monoespaçada: [financeiro] */
+  /** Rótulo pequeno acima do título, em monoespaçada, ex.: FINANCEIRO */
   eyebrow?: string;
 }) {
   return (
     <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        {eyebrow && <p className="eyebrow mb-2">[{eyebrow}]</p>}
+        {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
         <h1 className="text-3xl font-medium tracking-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-zinc-500">{description}</p>}
       </div>
