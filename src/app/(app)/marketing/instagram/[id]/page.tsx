@@ -17,15 +17,17 @@ const NEXT: Record<string, { status: string; label: string } | undefined> = {
   AGENDADO: { status: "PUBLICADO", label: "Marcar como publicado" },
 };
 
-export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ voltar?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const { id } = await params;
-  const p = await db.socialPost.findFirst({ where: { id, deletedAt: null } });
+  const sp = await searchParams;
+  const back = sp.voltar?.startsWith("/marketing") ? sp.voltar : "/marketing/instagram";
+  const p = await db.socialPost.findFirst({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } });
   if (!p) notFound();
   const next = NEXT[p.status];
   return (
     <>
-      <div className="mb-2 text-sm"><Link href="/marketing/instagram" className="text-zinc-500 hover:underline">← Instagram</Link></div>
+      <div className="mb-2 text-sm"><Link href={back} className="text-zinc-500 hover:underline">← Voltar</Link></div>
       <PageHeader
         eyebrow="Marketing · Instagram"
         title={p.title}
@@ -36,9 +38,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </>
         }
       />
-      <Card className="p-5">
+      <Card className="p-5 lg:p-6">
         <PostForm
-          back="/marketing/instagram"
+          back={back}
+          media={p.media.map((m) => ({ id: m.id, kind: m.kind, fileName: m.fileName, url: `/api/marketing/midia/${m.id}` }))}
           clients={await marketingClients(p.clientId)}
           disabled={!can(me, "marketing", "editar")}
           values={{

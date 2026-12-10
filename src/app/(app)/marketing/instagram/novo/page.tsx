@@ -13,7 +13,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="Marketing · Instagram" title="Novo post" description="Planeje o conteúdo: da ideia até a publicação." />
-      <Card className="p-5">
+      <Card className="p-5 lg:p-6">
         <PostForm
           back={back}
           clients={await marketingClients()}

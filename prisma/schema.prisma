@@ -549,12 +549,30 @@ model SocialPost {
   comments    Int?
   reach       Int?
   notes       String?
+  media       PostMedia[]
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   deletedAt   DateTime?
 
   @@index([scheduledAt])
   @@map("social_posts")
+}
+
+/// Foto ou vídeo anexado a um post. O arquivo fica no armazenamento (storageKey), nunca no banco.
+model PostMedia {
+  id         String     @id @default(cuid())
+  postId     String
+  post       SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  kind       String // IMAGEM ou VIDEO
+  fileName   String
+  mimeType   String
+  size       Int
+  storageKey String     @unique
+  position   Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([postId, position])
+  @@map("post_media")
 }
 
 /// Modelo de mensagem de WhatsApp; {nome} vira o nome do contato.

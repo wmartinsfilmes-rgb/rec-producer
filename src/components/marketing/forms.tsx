@@ -2,65 +2,15 @@
 
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
-import { deleteTemplate, logWhatsapp, saveCampaign, savePost, saveTemplate } from "@/app/(app)/marketing/actions";
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PLATFORMS, CAMPAIGN_STATUS_LABELS, POST_FORMAT_LABELS, POST_STATUS_LABELS, fillTemplate, waLink } from "@/lib/marketing";
+import { deleteTemplate, logWhatsapp, saveCampaign, saveTemplate } from "@/app/(app)/marketing/actions";
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PLATFORMS, CAMPAIGN_STATUS_LABELS, fillTemplate, waLink } from "@/lib/marketing";
 import { Button, Field, Input, Select, Textarea } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
 type Opt = { id: string; name: string };
 
-export type PostValues = {
-  id?: string; title: string; format: string; status: string; scheduledAt: string; caption: string; clientId: string;
-  link: string; likes: string; comments: string; reach: string; notes: string;
-};
-
-export function PostForm({ values, clients, back, disabled }: { values: PostValues; clients: Opt[]; back: string; disabled?: boolean }) {
-  const [state, action, pending] = useActionState(savePost, undefined);
-  const e = state?.errors ?? {};
-  const [caption, setCaption] = useState(values.caption);
-  return (
-    <ActionForm action={action} pending={pending} className="space-y-4">
-      <FormMessage state={state} />
-      {values.id && <input type="hidden" name="id" value={values.id} />}
-      <input type="hidden" name="back" value={back} />
-      <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2"><Field label="Título do post" htmlFor="title" error={e.title}><Input id="title" name="title" defaultValue={values.title} required maxLength={160} placeholder="Ex.: Bastidores da gravação" /></Field></div>
-        <Field label="Formato" htmlFor="format" error={e.format}>
-          <Select id="format" name="format" defaultValue={values.format}>{Object.entries(POST_FORMAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </Field>
-        <Field label="Etapa" htmlFor="status" error={e.status}>
-          <Select id="status" name="status" defaultValue={values.status}>{Object.entries(POST_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </Field>
-        <Field label="Data e hora da postagem" htmlFor="scheduledAt" error={e.scheduledAt} hint="Horário de Brasília. Obrigatório para agendado ou publicado.">
-          <Input id="scheduledAt" name="scheduledAt" type="datetime-local" defaultValue={values.scheduledAt} />
-        </Field>
-        <Field label="Perfil / cliente" htmlFor="clientId" error={e.clientId} hint="Vazio = perfil da produtora">
-          <Select id="clientId" name="clientId" defaultValue={values.clientId}>
-            <option value="">Perfil da produtora</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-        </Field>
-        <div className="sm:col-span-2"><Field label="Link do post publicado" htmlFor="link" error={e.link}><Input id="link" name="link" type="url" defaultValue={values.link} placeholder="https://www.instagram.com/p/…" /></Field></div>
-        <div className="sm:col-span-2 lg:col-span-4">
-          <Field label="Legenda" htmlFor="caption" error={e.caption} hint={`${caption.length} de 2.200 caracteres (limite do Instagram)`}>
-            <Textarea id="caption" name="caption" value={caption} onChange={(ev) => setCaption(ev.target.value)} rows={5} maxLength={2200} />
-          </Field>
-        </div>
-        <Field label="Curtidas" htmlFor="likes" error={e.likes}><Input id="likes" name="likes" type="number" min={0} defaultValue={values.likes} /></Field>
-        <Field label="Comentários" htmlFor="comments" error={e.comments}><Input id="comments" name="comments" type="number" min={0} defaultValue={values.comments} /></Field>
-        <Field label="Alcance" htmlFor="reach" error={e.reach}><Input id="reach" name="reach" type="number" min={0} defaultValue={values.reach} /></Field>
-        <div />
-        <div className="sm:col-span-2 lg:col-span-4"><Field label="Observações" htmlFor="notes" error={e.notes}><Textarea id="notes" name="notes" defaultValue={values.notes} rows={2} maxLength={2000} /></Field></div>
-      </fieldset>
-      {!disabled && (
-        <div className="flex gap-2">
-          <SubmitButton>Salvar post</SubmitButton>
-          <Link href={back} className="inline-flex h-9 items-center px-3 text-sm text-zinc-600 hover:underline">Voltar</Link>
-        </div>
-      )}
-    </ActionForm>
-  );
-}
+export { PostEditor as PostForm } from "./post-editor";
+export type { PostValues } from "./post-editor";
 
 export type CampaignValues = {
   id?: string; name: string; objective: string; platforms: string; status: string; clientId: string; startDate: string; endDate: string;

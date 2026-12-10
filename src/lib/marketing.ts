@@ -33,3 +33,31 @@ export function toLocalDateTimeInput(d: Date | null | undefined) {
 }
 /** Dia (AAAA-MM-DD) em Brasília de um instante. */
 export const dayBR = (d: Date) => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+
+// ---------------- Mídia dos posts ----------------
+
+export const MEDIA_TYPES: Record<string, { kind: "IMAGEM" | "VIDEO"; ext: string }> = {
+  "image/jpeg": { kind: "IMAGEM", ext: "jpg" },
+  "image/png": { kind: "IMAGEM", ext: "png" },
+  "image/webp": { kind: "IMAGEM", ext: "webp" },
+  "image/heic": { kind: "IMAGEM", ext: "heic" },
+  "video/mp4": { kind: "VIDEO", ext: "mp4" },
+  "video/quicktime": { kind: "VIDEO", ext: "mov" },
+};
+export const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+/** Limite de itens por formato, como no Instagram. */
+export const MEDIA_LIMIT = { REELS: 1, CARROSSEL: 10, FOTO: 1, STORY: 1 } as const;
+
+/** Valida um arquivo antes do envio; devolve a mensagem de erro ou null. */
+export function mediaError(mime: string, size: number) {
+  const t = MEDIA_TYPES[mime];
+  if (!t) return "Formato não aceito. Use JPG, PNG, WEBP, HEIC, MP4 ou MOV.";
+  if (size <= 0) return "Arquivo vazio.";
+  if (t.kind === "IMAGEM" && size > MAX_IMAGE_BYTES) return "Foto acima de 30 MB.";
+  if (t.kind === "VIDEO" && size > MAX_VIDEO_BYTES) return "Vídeo acima de 1 GB.";
+  return null;
+}
+
+/** Hashtags da legenda (o Instagram aceita até 30). */
+export const hashtags = (caption: string) => caption.match(/#[\p{L}\p{N}_]+/gu) ?? [];

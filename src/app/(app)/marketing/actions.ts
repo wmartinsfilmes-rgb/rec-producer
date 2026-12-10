@@ -7,7 +7,8 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { parseLocalDateTime } from "@/lib/marketing";
+import { MEDIA_LIMIT, POST_FORMAT_LABELS, parseLocalDateTime } from "@/lib/marketing";
+import { removeFile } from "@/lib/media-storage";
 import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
@@ -53,12 +54,18 @@ export async function savePost(_: FormState, formData: FormData): Promise<FormSt
     const data = { ...p, scheduledAt, caption: p.caption ?? null, clientId: p.clientId ?? null, link: p.link ?? null, likes: p.likes ?? null, comments: p.comments ?? null, reach: p.reach ?? null, notes: p.notes ?? null };
     const before = id ? await db.socialPost.findFirst({ where: { id, deletedAt: null } }) : null;
     if (id && !before) return { message: "Post não encontrado." };
-    await db.$transaction(async (tx) => {
+    if (id && before && before.format !== p.format) {
+      const count = await db.postMedia.count({ where: { postId: id } });
+      if (count > MEDIA_LIMIT[p.format]) return { errors: { format: `Este post tem ${count} arquivos; ${POST_FORMAT_LABELS[p.format]} aceita no máximo ${MEDIA_LIMIT[p.format]}.` } };
+    }
+    const post = await db.$transaction(async (tx) => {
       const post = id ? await tx.socialPost.update({ where: { id }, data }) : await tx.socialPost.create({ data });
       await audit({ userId: me.id, action: id ? "update" : "create", entity: "Post", entityId: post.id, summary: `${id ? "Alterou" : "Planejou"} o post "${post.title}"`, before, after: data }, tx);
+      return post;
     });
     revalidate();
-    redirect(back?.startsWith("/marketing") ? back : "/marketing/instagram");
+    // O formulário envia os arquivos novos depois de salvar e então volta para `back`.
+    return { ok: true, link: post.id, message: back?.startsWith("/marketing") ? back : "/marketing/instagram" };
   });
 }
 
@@ -89,6 +96,41 @@ export async function deletePost(_: FormState, formData: FormData): Promise<Form
     });
     revalidate();
     redirect("/marketing/instagram");
+  });
+}
+
+export async function deleteMedia(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const m = await db.postMedia.findUnique({ where: { id: String(formData.get("id")) }, include: { post: { select: { title: true } } } });
+    if (!m) return { message: "Arquivo não encontrado." };
+    await db.$transaction(async (tx) => {
+      await tx.postMedia.delete({ where: { id: m.id } });
+      const rest = await tx.postMedia.findMany({ where: { postId: m.postId }, orderBy: { position: "asc" } });
+      for (const [i, r] of rest.entries()) if (r.position !== i) await tx.postMedia.update({ where: { id: r.id }, data: { position: i } });
+      await audit({ userId: me.id, action: "update", entity: "Post", entityId: m.postId, summary: `Removeu ${m.fileName} do post "${m.post.title}"` }, tx);
+    });
+    await removeFile(m.storageKey);
+    revalidate();
+    return { ok: true };
+  });
+}
+
+/** Muda a ordem do arquivo no carrossel (dir = -1 para a esquerda, 1 para a direita). */
+export async function moveMedia(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    await assertPermission("marketing", "editar");
+    const m = await db.postMedia.findUnique({ where: { id: String(formData.get("id")) } });
+    const dir = Number(formData.get("dir"));
+    if (!m || (dir !== -1 && dir !== 1)) return { message: "Operação inválida." };
+    const other = await db.postMedia.findFirst({ where: { postId: m.postId, position: m.position + dir } });
+    if (!other) return { ok: true };
+    await db.$transaction([
+      db.postMedia.update({ where: { id: m.id }, data: { position: other.position } }),
+      db.postMedia.update({ where: { id: other.id }, data: { position: m.position } }),
+    ]);
+    revalidate();
+    return { ok: true };
   });
 }
 

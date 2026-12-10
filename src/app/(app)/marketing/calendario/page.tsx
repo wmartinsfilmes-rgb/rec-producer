@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Paperclip, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { MONTHS, todayBR } from "@/lib/finance";
 import { POST_FORMAT_LABELS, POST_STATUS_LABELS, dayBR } from "@/lib/marketing";
@@ -30,7 +30,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const start = new Date(Date.UTC(year, month - 1, 1, 3));
   const end = new Date(Date.UTC(year, month, 1, 3));
   const [posts, ideas] = await Promise.all([
-    db.socialPost.findMany({ where: { deletedAt: null, scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" } }),
+    db.socialPost.findMany({ where: { deletedAt: null, scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, include: { _count: { select: { media: true } } } }),
     db.socialPost.findMany({ where: { deletedAt: null, scheduledAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
   ]);
   const byDay = new Map<string, typeof posts>();
@@ -53,7 +53,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Marketing"
         title="Calendário de postagens"
-        description={`${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.`}
+        description={canCreate ? `Clique num dia para criar o post daquela data. ${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.` : `${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.`}
         actions={canCreate && <Link href={`/marketing/instagram/novo?voltar=${encodeURIComponent(here)}`}><Button><Plus className="size-4" />Novo post</Button></Link>}
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_260px]">
@@ -71,22 +71,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               const key = d ? `${year}-${pad(month)}-${pad(d)}` : "";
               const list = d ? byDay.get(key) ?? [] : [];
               return (
-                <div key={i} data-day={key || undefined} className={cn("group min-h-28 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800", !d && "bg-zinc-50/60 dark:bg-zinc-900/40", (i + 1) % 7 === 0 && "border-r-0")}>
+                <div key={i} data-day={key || undefined} className={cn("group relative min-h-28 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800", !d && "bg-zinc-50/60 dark:bg-zinc-900/40", (i + 1) % 7 === 0 && "border-r-0", d && canCreate && "hover:bg-brand-50/50 dark:hover:bg-brand-700/10")}>
                   {d && (
                     <>
-                      <div className="mb-1 flex items-center justify-between">
+                      {canCreate && (
+                        <Link href={`/marketing/instagram/novo?data=${key}&voltar=${encodeURIComponent(here)}`} aria-label={`Novo post em ${d}/${month}`} className="absolute inset-0" />
+                      )}
+                      <div className="pointer-events-none relative mb-1 flex items-center justify-between">
                         <span className={cn("grid size-6 place-items-center rounded-full text-xs", key === todayKey ? "bg-accent-500 font-medium text-white" : "text-zinc-500")}>{d}</span>
-                        {canCreate && (
-                          <Link href={`/marketing/instagram/novo?data=${key}&voltar=${encodeURIComponent(here)}`} aria-label={`Novo post em ${d}/${month}`} className="rounded p-0.5 text-zinc-400 opacity-0 hover:bg-zinc-100 hover:text-zinc-700 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-zinc-800">
-                            <Plus className="size-3.5" />
-                          </Link>
-                        )}
+                        {canCreate && <Plus className="size-3.5 text-zinc-400 opacity-0 group-hover:opacity-100" />}
                       </div>
-                      <ul className="space-y-1">
+                      <ul className="relative space-y-1">
                         {list.map((p) => (
                           <li key={p.id}>
-                            <Link href={`/marketing/instagram/${p.id}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}`} className={cn("block truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80", CHIP[p.status])}>
-                              <span className="font-mono">{time.format(p.scheduledAt!)}</span> {POST_FORMAT_LABELS[p.format]} · {p.title}
+                            <Link href={`/marketing/instagram/${p.id}?voltar=${encodeURIComponent(here)}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}`} className={cn("flex items-center gap-1 truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80", CHIP[p.status])}>
+                              {p._count.media > 0 && <Paperclip className="size-3 shrink-0" aria-label="com mídia" />}
+                              <span className="truncate"><span className="font-mono">{time.format(p.scheduledAt!)}</span> {POST_FORMAT_LABELS[p.format]} · {p.title}</span>
                             </Link>
                           </li>
                         ))}
