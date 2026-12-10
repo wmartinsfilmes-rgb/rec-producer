@@ -388,3 +388,19 @@ export async function undoImport(_: FormState, formData: FormData): Promise<Form
     return { ok: true, message: "Importação desfeita." };
   });
 }
+
+/** "Tem NF?" (sim/não) direto na lista de Contas a receber. */
+export async function setInvoiceFlag(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    const v = String(formData.get("invoiceIssued"));
+    if (!e || !["sim", "nao"].includes(v)) return { message: "Operação inválida." };
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({ where: { id: e.id }, data: { invoiceIssued: v === "sim" } });
+      await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Marcou NF ${v === "sim" ? "Sim" : "Não"} em ${e.description}` }, tx);
+    });
+    revalidateFinance();
+    return { ok: true };
+  });
+}
