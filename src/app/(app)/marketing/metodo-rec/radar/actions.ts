@@ -11,7 +11,7 @@ import { normalizeHashtag, normalizeProfile, parsePostUrl } from "@/lib/radar";
 import { assertPermission } from "@/lib/session";
 import { optionalText } from "@/lib/validators";
 
-const rv = () => revalidatePath("/marketing/radar");
+const rv = () => revalidatePath("/marketing/metodo-rec/radar");
 
 export async function addSource(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
@@ -92,7 +92,7 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
     const me = await assertPermission("marketing", "criar");
     const it = await db.radarItem.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
     if (!it) return { message: "Não encontrado." };
-    if (it.ideaPostId) redirect(`/marketing/instagram/${it.ideaPostId}?voltar=%2Fmarketing%2Fradar`);
+    if (it.ideaPostId) redirect(`/marketing/instagram/${it.ideaPostId}?voltar=%2Fmarketing%2Fmetodo-rec%2Fradar`);
     const post = await db.$transaction(async (tx) => {
       const post = await tx.socialPost.create({
         data: {
@@ -107,6 +107,6 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
       return post;
     });
     revalidatePath("/marketing", "layout");
-    redirect(`/marketing/instagram/${post.id}?voltar=%2Fmarketing%2Fradar`);
+    redirect(`/marketing/instagram/${post.id}?voltar=%2Fmarketing%2Fmetodo-rec%2Fradar`);
   });
 }

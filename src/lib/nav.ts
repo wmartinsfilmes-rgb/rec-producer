@@ -32,7 +32,6 @@ export const NAV: NavGroup[] = [
       { href: "/marketing/instagram", label: "Instagram", icon: "instagram", module: "marketing", action: "ver" },
       { href: "/marketing/whatsapp", label: "WhatsApp", icon: "message-circle", module: "marketing", action: "ver" },
       { href: "/marketing/meta", label: "Meta Business", icon: "megaphone", module: "marketing", action: "ver" },
-      { href: "/marketing/radar", label: "Radar REC", icon: "radar", module: "marketing", action: "ver" },
       { href: "/marketing/metodo-rec", label: "Método REC", icon: "clapperboard", module: "marketing", action: "ver" },
     ],
   },

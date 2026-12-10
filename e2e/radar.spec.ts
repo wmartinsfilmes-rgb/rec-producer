@@ -12,8 +12,9 @@ const TEMA = `temaexemplo${run}`;
 
 test("radar REC: tema no radar, referência salva e virar ideia de post", async ({ page }) => {
   await loginAdmin(page);
-  await page.locator('[data-nav-group="destaque"]').getByRole("link", { name: "Radar REC" }).click();
-  await expect(page).toHaveURL(/\/marketing\/radar$/);
+  await page.locator('[data-nav-group="destaque"]').getByRole("link", { name: "Método REC" }).click();
+  await page.getByRole("navigation", { name: "Método REC" }).getByRole("link", { name: "Radar REC" }).click();
+  await expect(page).toHaveURL(/\/marketing\/metodo-rec\/radar$/);
 
   await page.getByLabel("Tema (hashtag)").fill("video maker");
   await page.getByRole("button", { name: "Adicionar tema" }).click();
@@ -39,7 +40,7 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await expect(refs.locator(`a[href="https://www.instagram.com/reel/${CODE}/"]`)).toBeVisible();
 
   await refs.locator("li", { hasText: `@${PERFIL}` }).getByRole("button", { name: "Virar ideia de post" }).click();
-  await expect(page).toHaveURL(/\/marketing\/instagram\/.+voltar=%2Fmarketing%2Fradar/);
+  await expect(page).toHaveURL(/\/marketing\/instagram\/.+voltar=%2Fmarketing%2Fmetodo-rec%2Fradar/);
   await expect(page.getByLabel("Título do post")).toHaveValue(`Ideia inspirada em @${PERFIL}`);
   await expect(page.getByLabel("Observações internas")).toHaveValue(new RegExp(`reel/${CODE}/`));
 });

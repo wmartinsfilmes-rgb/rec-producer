@@ -14,9 +14,9 @@ export default async function MetodoRecPage() {
   const roteiros = await db.roteiro.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, durationSec: true, words: true, createdAt: true } });
   return (
     <>
-      <PageHeader eyebrow="Marketing" title="Método REC" description="Roteiros de vídeo com as estruturas de retenção da REC."
+      <PageHeader eyebrow="Marketing" title="Método REC" description="Roteiros com as estruturas de retenção da REC e o Radar do que está viralizando."
         actions={can(me, "marketing", "criar") ? <Link href="/marketing/metodo-rec/roteiros/novo" className="inline-flex h-9 items-center rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700">Novo roteiro</Link> : undefined} />
-      <MetodoTabs />
+      <MetodoTabs active="roteiros" />
       <Card>
         {roteiros.length ? (
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
