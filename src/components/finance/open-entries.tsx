@@ -11,6 +11,8 @@ import { markPaid } from "@/app/(app)/financeiro/actions";
 import { Money, Stat } from "./money-cell";
 import { StatusBadge } from "./status-badge";
 import { NfCell } from "./nf-cell";
+import { BoletoCell } from "./boleto-cell";
+import { asaasConfigured } from "@/lib/asaas";
 
 /** Contas a receber / a pagar: tudo que está em aberto, vencidos primeiro. */
 export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser; type: "RECEITA" | "DESPESA"; sp: { q?: string; situacao?: string; conta?: string }; basePath: string }) {
@@ -94,6 +96,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
                   <td className={tdClass}>
                     <div className="flex items-center gap-2">
                       <StatusBadge entry={r} today={today} />
+                      {isIn && (r.sale?.paymentMethod === "Boleto" || r.boletoUrl) && <BoletoCell id={r.id} url={r.boletoUrl ?? r.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={canEdit} />}
                       {canEdit && <ActionButton action={markPaid} fields={{ id: r.id, paidAt: toDateInput(today) }} label={isIn ? "Recebi hoje" : "Paguei hoje"} pendingText="…" />}
                     </div>
                   </td>
@@ -102,6 +105,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
             </tbody>
           </table>
         </div>
+        {isIn && !asaasConfigured() && rows.some((r) => r.sale?.paymentMethod === "Boleto") && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Para gerar boletos com 1 clique, falta configurar a chave do Asaas no sistema.</p>}
         {isIn && rows.some((r) => r.invoiceIssued) && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">O botão Gerar NF será ligado ao sistema emissor de notas na fase de Integrações. Por enquanto ele fica desativado.</p>}
         {rows.length === 500 && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Mostrando os 500 primeiros. Use os filtros para ver o resto. Total exibido: {formatBRL(sum(rows))}.</p>}
       </Card>

@@ -9,6 +9,8 @@ import { centsToInput, formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
+import { BoletoCell } from "@/components/finance/boleto-cell";
+import { asaasConfigured } from "@/lib/asaas";
 import { ActionButton } from "@/components/action-buttons";
 import { CancelSaleForm, ReceivablesForm, SaleForm } from "@/components/commercial/sale-forms";
 import { StatusBadge } from "@/components/finance/status-badge";
@@ -81,7 +83,10 @@ export default async function SalePage({ params, searchParams }: { params: Promi
                   {s.entries.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-2">
                       <Link href={`/financeiro/lancamentos/${e.id}`} className="hover:underline">{e.installmentNumber ? `${e.installmentNumber}/${e.installmentTotal}` : "Parcela única"} · {formatDate(e.dueDate)}</Link>
-                      <span className="flex items-center gap-2"><span className="tabular-nums">{formatBRL(e.amount)}</span><StatusBadge entry={e} /></span>
+                      <span className="flex items-center gap-2">
+                        {(s.paymentMethod === "Boleto" || e.boletoUrl) && !e.paidAt && <BoletoCell id={e.id} url={e.boletoUrl ?? e.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={can(me, "financeiro", "editar")} />}
+                        <span className="tabular-nums">{formatBRL(e.amount)}</span><StatusBadge entry={e} />
+                      </span>
                     </li>
                   ))}
                 </ul>

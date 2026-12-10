@@ -5,6 +5,7 @@ export const entryInclude = {
   category: { select: { id: true, name: true } },
   client: { select: { id: true, name: true } },
   parent: { select: { id: true, description: true } },
+  sale: { select: { paymentMethod: true } },
 } as const;
 
 export function parseYear(s: string) {

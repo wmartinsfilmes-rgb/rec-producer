@@ -238,6 +238,7 @@ model Client {
   entries      FinancialEntry[]
   socialPosts  SocialPost[]
   adCampaigns  AdCampaign[]
+  asaasCustomerId String? // cliente correspondente no Asaas
   events       Event[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -496,6 +497,9 @@ model FinancialEntry {
   categoryId         String?
   category           FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   invoiceIssued      Boolean? // nota fiscal emitida (vazio = não informado)
+  asaasPaymentId     String?            @unique // cobrança (boleto) criada no Asaas
+  boletoUrl          String? // PDF do boleto
+  boletoInvoiceUrl   String? // página de pagamento do Asaas
   installmentNumber  Int?
   installmentTotal   Int?
   installmentGroupId String?
