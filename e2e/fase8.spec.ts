@@ -13,6 +13,8 @@ function todayBR() {
 }
 
 test("marketing: menu destacado, post no calendário, WhatsApp com modelo e campanha Meta", async ({ page, context }) => {
+  // nunca abre o WhatsApp de verdade: o pedido é interceptado e só conferimos o endereço
+  await context.route(/wa\.me/, (r) => r.abort());
   await loginAdmin(page);
   const today = todayBR();
 
@@ -58,7 +60,6 @@ test("marketing: menu destacado, post no calendário, WhatsApp com modelo e camp
   await page.getByLabel("Usar modelo").selectOption({ label: `Modelo ${run}` });
   await expect(page.locator("#wa-text")).toHaveValue(`Olá, ${CLIENTE}! Mensagem de teste.`);
   // a aba do WhatsApp é bloqueada aqui; só conferimos o endereço pedido
-  await context.route("https://wa.me/**", (r) => r.abort());
   const req = context.waitForEvent("request", (r) => r.url().includes("wa.me/"));
   await page.getByRole("button", { name: "Abrir no WhatsApp" }).click();
   expect((await req).url()).toContain("wa.me/5543900000000?text=");

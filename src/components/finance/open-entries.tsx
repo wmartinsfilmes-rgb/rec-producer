@@ -10,6 +10,7 @@ import { ActionButton } from "@/components/action-buttons";
 import { markPaid } from "@/app/(app)/financeiro/actions";
 import { Money, Stat } from "./money-cell";
 import { StatusBadge } from "./status-badge";
+import { InvoiceIssued, NfRequiredToggle, WorkForm } from "./invoice-forms";
 
 /** Contas a receber / a pagar: tudo que está em aberto, vencidos primeiro. */
 export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser; type: "RECEITA" | "DESPESA"; sp: { q?: string; situacao?: string; conta?: string }; basePath: string }) {
@@ -24,11 +25,15 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
       ...(sp.situacao === "vencido" && { dueDate: { lt: today } }),
       ...(sp.situacao === "semana" && { dueDate: { gte: today, lte: in7 } }),
       ...(sp.situacao === "sem-data" && { dueDate: null }),
+      ...(sp.situacao === "nf-pendente" && { invoiceRequired: true, invoiceIssued: { not: true } }),
     },
     include: entryInclude,
     orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { competenceYear: "asc" }, { competenceMonth: "asc" }],
     take: 500,
   });
+  const clients = type === "RECEITA" && can(me, "financeiro", "criar")
+    ? (await db.client.findMany({ where: { deletedAt: null, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, tradeName: true } })).map((c) => ({ id: c.id, name: c.tradeName ?? c.name }))
+    : null;
   const accounts = await db.financialAccount.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const overdue = rows.filter((r) => entryStatus(r, today) === "VENCIDO");
   const week = rows.filter((r) => r.dueDate && r.dueDate >= today && r.dueDate <= in7);
@@ -45,6 +50,12 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
         <Stat label="Vencido" cents={sum(overdue)} tone={overdue.length ? "out" : undefined} hint={`${overdue.length} lançamento(s)`} />
         <Stat label="Vence nos próximos 7 dias" cents={sum(week)} hint={`${week.length} lançamento(s)`} />
       </div>
+      {clients && (
+        <Card className="mb-6 p-5" data-testid="novo-trabalho">
+          <h2 className="mb-3 font-medium">Novo trabalho executado</h2>
+          <WorkForm clients={clients} defaultDue={toDateInput(today)} />
+        </Card>
+      )}
       <Card>
         <form className="grid gap-2 border-b border-zinc-200 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:border-zinc-800">
           <Input name="q" defaultValue={sp.q} placeholder="Buscar descrição, cliente…" className="sm:col-span-2" />
@@ -53,6 +64,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
             <option value="vencido">Só vencidos</option>
             <option value="semana">Vencem em 7 dias</option>
             <option value="sem-data">Sem vencimento</option>
+            {isIn && <option value="nf-pendente">NF pendente</option>}
           </Select>
           <div className="flex gap-2">
             <Select name="conta" defaultValue={sp.conta ?? ""} aria-label="Conta">
@@ -65,21 +77,23 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
           {filtered && <Link href={basePath} className="text-sm text-zinc-500 hover:underline">Limpar filtros</Link>}
         </form>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <table className={isIn ? "w-full min-w-[1080px]" : "w-full min-w-[760px]"}>
             <thead className="border-b border-zinc-200 dark:border-zinc-800">
               <tr>
                 <th className={thClass}>Vencimento</th>
-                <th className={thClass}>Descrição</th>
+                <th className={thClass}>{isIn ? "Trabalho executado" : "Descrição"}</th>
                 <th className={thClass}>Mês</th>
                 <th className={thClass}>Conta</th>
                 <th className={`${thClass} text-right`}>Valor</th>
+                {isIn && <th className={thClass}>Precisa de NF?</th>}
+                {isIn && <th className={thClass}>NF</th>}
                 <th className={thClass}>Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nada com esses filtros." : `Nada ${isIn ? "a receber" : "a pagar"} em aberto.`}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={isIn ? 8 : 6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nada com esses filtros." : `Nada ${isIn ? "a receber" : "a pagar"} em aberto.`}</td></tr>}
               {rows.map((r) => (
-                <tr key={r.id} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
+                <tr key={r.id} data-entry={r.description} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
                   <td className={`${tdClass} whitespace-nowrap`}>{formatDate(r.dueDate) || <span className="text-zinc-400">Sem data</span>}</td>
                   <td className={tdClass}>
                     <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{r.description}</Link>
@@ -88,6 +102,12 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
                   <td className={tdClass}><Link href={`/financeiro/${r.competenceYear}/${r.competenceMonth}`} className="text-zinc-600 hover:underline">{MONTHS_SHORT[r.competenceMonth - 1]}/{r.competenceYear}</Link></td>
                   <td className={`${tdClass} text-zinc-600`}>{r.account?.name ?? "—"}</td>
                   <td className={`${tdClass} text-right`}><Money cents={r.amount} tone={isIn ? undefined : "out"} /></td>
+                  {isIn && <td className={tdClass}><NfRequiredToggle id={r.id} value={r.invoiceRequired} disabled={!canEdit} /></td>}
+                  {isIn && (
+                    <td className={tdClass}>
+                      {r.invoiceRequired || r.invoiceIssued ? <InvoiceIssued id={r.id} number={r.invoiceNumber} issued={!!r.invoiceIssued} disabled={!canEdit} /> : <span className="text-xs text-zinc-400">Não precisa</span>}
+                    </td>
+                  )}
                   <td className={tdClass}>
                     <div className="flex items-center gap-2">
                       <StatusBadge entry={r} today={today} />

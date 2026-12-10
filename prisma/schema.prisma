@@ -496,6 +496,9 @@ model FinancialEntry {
   categoryId         String?
   category           FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   invoiceIssued      Boolean? // nota fiscal emitida (vazio = não informado)
+  invoiceRequired    Boolean? // o trabalho precisa de nota fiscal? (vazio = não informado)
+  invoiceNumber      String? // número da NF emitida
+  invoiceDate        DateTime?          @db.Date // data de emissão da NF
   installmentNumber  Int?
   installmentTotal   Int?
   installmentGroupId String?

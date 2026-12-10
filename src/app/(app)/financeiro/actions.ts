@@ -388,3 +388,97 @@ export async function undoImport(_: FormState, formData: FormData): Promise<Form
     return { ok: true, message: "Importação desfeita." };
   });
 }
+
+// ---------------- Trabalho executado e nota fiscal (Contas a receber) ----------------
+
+const workSchema = z.object({
+  description: z.string().trim().min(2, "Descreva o trabalho executado.").max(200),
+  clientId: optionalId,
+  counterparty: optionalText(120),
+  amount: z.string({ error: "Informe o valor." }).transform(toCents),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o vencimento.").transform((s) => new Date(`${s}T00:00:00Z`)),
+  invoiceRequired: z.enum(["sim", "nao"], "Diga se precisa de nota fiscal."),
+});
+
+/** Lança um trabalho executado como conta a receber (mês de referência = mês do vencimento). */
+export async function addWork(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "criar");
+    const parsed = workSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { errors: zodErrors(parsed.error) };
+    const p = parsed.data;
+    if (!p.clientId && !p.counterparty) return { errors: { clientId: "Escolha o cliente ou digite quem vai pagar." } };
+    if (p.clientId && !(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    await db.$transaction(async (tx) => {
+      const e = await tx.financialEntry.create({
+        data: {
+          type: "RECEITA", description: p.description, clientId: p.clientId ?? null, counterparty: p.clientId ? null : p.counterparty ?? null, amount: p.amount,
+          competenceYear: p.dueDate.getUTCFullYear(), competenceMonth: p.dueDate.getUTCMonth() + 1, dueDate: p.dueDate,
+          invoiceRequired: p.invoiceRequired === "sim", invoiceIssued: p.invoiceRequired === "sim" ? false : null,
+        },
+      });
+      await audit({ userId: me.id, action: "create", entity: "Lancamento", entityId: e.id, summary: `Lançou o trabalho ${e.description} (${formatBRL(e.amount)}) a receber` }, tx);
+    });
+    revalidateFinance();
+    return { ok: true, message: "Trabalho lançado em Contas a receber.", nonce: Date.now() };
+  });
+}
+
+/** Marca se o lançamento precisa de nota fiscal. */
+export async function setInvoiceRequired(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    const v = String(formData.get("invoiceRequired"));
+    if (!e || !["sim", "nao"].includes(v)) return { message: "Operação inválida." };
+    const required = v === "sim";
+    if (!required && e.invoiceIssued) return { message: "A NF já está marcada como emitida. Desfaça isso antes." };
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({ where: { id: e.id }, data: { invoiceRequired: required, invoiceIssued: required ? e.invoiceIssued ?? false : null } });
+      await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `${required ? "Marcou" : "Desmarcou"} NF necessária em ${e.description}` }, tx);
+    });
+    revalidateFinance();
+    return { ok: true };
+  });
+}
+
+const invoiceSchema = z.object({
+  id: z.string().min(1),
+  invoiceNumber: optionalText(40),
+  invoiceDate: optionalDate,
+});
+
+/** Marca a NF como emitida (número opcional; data = hoje se vazia). */
+export async function registerInvoice(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const parsed = invoiceSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { errors: zodErrors(parsed.error) };
+    const p = parsed.data;
+    const invoiceDate = p.invoiceDate ?? todayBR();
+    if (invoiceDate > todayBR()) return { errors: { invoiceDate: "A data de emissão não pode estar no futuro." } };
+    const e = await db.financialEntry.findFirst({ where: { id: p.id, deletedAt: null, type: "RECEITA" } });
+    if (!e) return { message: "Lançamento não encontrado." };
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({ where: { id: e.id }, data: { invoiceRequired: true, invoiceIssued: true, invoiceNumber: p.invoiceNumber ?? null, invoiceDate } });
+      await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Marcou a NF${p.invoiceNumber ? ` ${p.invoiceNumber}` : ""} como emitida em ${e.description}` }, tx);
+    });
+    revalidateFinance();
+    return { ok: true, message: "NF marcada como emitida." };
+  });
+}
+
+/** Desfaz o registro da NF (ex.: nota cancelada na prefeitura). */
+export async function clearInvoice(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    if (!e?.invoiceIssued) return { message: "A NF deste lançamento não está marcada como emitida." };
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({ where: { id: e.id }, data: { invoiceIssued: false, invoiceNumber: null, invoiceDate: null } });
+      await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Desmarcou a NF${e.invoiceNumber ? ` ${e.invoiceNumber}` : ""} de ${e.description}`, before: { invoiceNumber: e.invoiceNumber } }, tx);
+    });
+    revalidateFinance();
+    return { ok: true, message: "NF desmarcada." };
+  });
+}
