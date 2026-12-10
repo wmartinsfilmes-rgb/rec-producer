@@ -765,7 +765,7 @@ model Roteiro {
   title       String
   details     Json      @default("[]")
   structures  String[]
-  durationMin Int
+  durationSec Int
   content     String
   model       String
   words       Int

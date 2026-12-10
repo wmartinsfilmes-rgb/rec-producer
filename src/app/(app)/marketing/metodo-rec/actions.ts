@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, ESTRUTURAS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
 
 const MAX_PDF = 10 * 1024 * 1024;
@@ -36,7 +36,7 @@ const detalheSchema = z.discriminatedUnion("kind", [
 const schema = z.object({
   topic: z.string().trim().min(5, "Descreva o tema do vídeo.").max(3000),
   title: z.string().trim().min(3, "Informe o título.").max(300),
-  minutes: z.coerce.number().int().min(DURACAO_MIN).max(DURACAO_MAX),
+  seconds: z.coerce.number().int().min(DURACAO_MIN).max(DURACAO_MAX).refine((n) => n % DURACAO_PASSO === 0),
   estruturas: z.array(z.enum(ESTRUTURAS.map((e) => e.key) as [string, ...string[]])),
   detalhes: z.array(detalheSchema).max(10, "No máximo 10 detalhes."),
 });
@@ -51,7 +51,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
     const parsed = schema.safeParse({
       topic: formData.get("topic"),
       title: formData.get("title"),
-      minutes: formData.get("minutes"),
+      seconds: formData.get("seconds"),
       estruturas: formData.getAll("estruturas").map(String),
       detalhes: detalhesRaw,
     });
@@ -86,7 +86,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           title: input.title,
           details: detalhes,
           structures: input.estruturas,
-          durationMin: input.minutes,
+          durationSec: input.seconds,
           content: result.text,
           model: result.model,
           words: countWords(narrationOnly(result.text)),

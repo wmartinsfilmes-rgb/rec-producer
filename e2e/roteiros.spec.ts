@@ -62,9 +62,9 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await page.getByLabel(/Peso emocional/).check();
 
     // duração
-    await expect(page.getByTestId("faixa-palavras")).toHaveText("4 min · 900–1.100 palavras");
-    await page.getByLabel("Duração do vídeo").fill("6");
-    await expect(page.getByTestId("faixa-palavras")).toHaveText("6 min · 1.350–1.650 palavras");
+    await expect(page.getByTestId("faixa-palavras")).toHaveText("15 s · 56–69 palavras");
+    await page.getByLabel("Duração do vídeo").fill("90");
+    await expect(page.getByTestId("faixa-palavras")).toHaveText("1 min 30 s · 338–413 palavras");
 
     await page.getByRole("button", { name: "Gerar roteiro" }).click();
     await expect(page).toHaveURL(/\/marketing\/metodo-rec\/roteiros\/[^/]+$/);
@@ -81,7 +81,7 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     expect(gen.beta).toContain("server-side-fallback-2026-07-01");
     const blocks = gen.body.messages[0].content;
     const prompt = blocks[blocks.length - 1].text!;
-    expect(prompt).toContain("entre 1350 e 1650 palavras");
+    expect(prompt).toContain("Duração: 1 min 30 s. A narração deve ter entre 338 e 413 palavras");
     expect(prompt).toContain("Peso emocional");
     expect(prompt).not.toContain("Gatilhos psicológicos");
     expect(prompt).toContain(`https://www.instagram.com/reel/teste${run}/`);

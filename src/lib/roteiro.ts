@@ -51,18 +51,28 @@ export const ESTRUTURAS: Estrutura[] = [
   },
 ];
 
-export const DURACAO_MIN = 4;
-export const DURACAO_MAX = 16;
+/** Duração em segundos: de 15 s a 4 min, de 15 em 15 s (pedido do Wellington). */
+export const DURACAO_MIN = 15;
+export const DURACAO_MAX = 240;
+export const DURACAO_PASSO = 15;
 
 /** Faixa de palavras para a duração (cerca de 225 a 275 palavras por minuto de narração). */
-export function wordRange(minutes: number) {
-  return { min: minutes * 225, max: minutes * 275 };
+export function wordRange(seconds: number) {
+  return { min: Math.round((seconds * 225) / 60), max: Math.round((seconds * 275) / 60) };
+}
+
+/** 15 s, 1 min, 1 min 30 s */
+export function formatDuracao(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (!m) return `${s} s`;
+  return s ? `${m} min ${s} s` : `${m} min`;
 }
 
 const nf = new Intl.NumberFormat("pt-BR");
-export const formatWordRange = (minutes: number) => {
-  const r = wordRange(minutes);
-  return `${minutes} min · ${nf.format(r.min)}–${nf.format(r.max)} palavras`;
+export const formatWordRange = (seconds: number) => {
+  const r = wordRange(seconds);
+  return `${formatDuracao(seconds)} · ${nf.format(r.min)}–${nf.format(r.max)} palavras`;
 };
 
 export function countWords(text: string) {
@@ -83,7 +93,7 @@ export function narrationOnly(script: string) {
 
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; minutes: number };
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number };
 
 export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR.
 Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
@@ -95,12 +105,12 @@ Não invente dados, números, estudos ou nomes reais; quando citar algo, use só
 Responda apenas com o roteiro, sem comentários antes ou depois.`;
 
 export function buildPrompt(input: RoteiroInput) {
-  const r = wordRange(input.minutes);
+  const r = wordRange(input.seconds);
   const estruturas = ESTRUTURAS.filter((e) => input.estruturas.includes(e.key));
   const lines = [
     `Tópico do vídeo: ${input.topic}`,
     `Título do vídeo: ${input.title}`,
-    `Duração: ${input.minutes} minutos. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
+    `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
   ];
   const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");
   const notas = input.detalhes.filter((d) => d.kind === "NOTA");

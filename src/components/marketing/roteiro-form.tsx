@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { DURACAO_MAX, DURACAO_MIN, ESTRUTURAS, formatWordRange } from "@/lib/roteiro";
+import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
 import { ActionForm, FormMessage } from "../form-bits";
@@ -41,7 +41,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
-  const [minutes, setMinutes] = useState(DURACAO_MIN);
+  const [seconds, setSeconds] = useState(DURACAO_MIN);
   const [items, setItems] = useState<Item[]>([]);
   const [inspMsg, setInspMsg] = useState<string>();
   const [inspiring, startInspire] = useTransition();
@@ -149,10 +149,10 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mb-3 flex items-center justify-between gap-3">
           <label htmlFor="rt-min" className="text-lg font-medium">Duração do vídeo</label>
-          <span className="text-sm text-zinc-500" data-testid="faixa-palavras">{formatWordRange(minutes)}</span>
+          <span className="text-sm text-zinc-500" data-testid="faixa-palavras">{formatWordRange(seconds)}</span>
         </div>
-        <div className="flex justify-between text-xs text-zinc-500"><span>{DURACAO_MIN}</span><span>{DURACAO_MAX}</span></div>
-        <input id="rt-min" name="minutes" type="range" min={DURACAO_MIN} max={DURACAO_MAX} step={1} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="w-full accent-zinc-900" />
+        <div className="flex justify-between text-xs text-zinc-500"><span>{formatDuracao(DURACAO_MIN)}</span><span>{formatDuracao(DURACAO_MAX)}</span></div>
+        <input id="rt-min" name="seconds" type="range" min={DURACAO_MIN} max={DURACAO_MAX} step={DURACAO_PASSO} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="w-full accent-zinc-900" />
       </section>
 
       <FormMessage state={state} />
