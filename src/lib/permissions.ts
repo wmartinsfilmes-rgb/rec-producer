@@ -18,6 +18,7 @@ export const MODULES = {
   comercial: { label: "Comercial", ready: true },
   marketing: { label: "Marketing", ready: true },
   agenda: { label: "Agenda", ready: true },
+  email: { label: "E-mail", ready: true },
   producao: { label: "Produção", ready: false },
   administrativo: { label: "Administrativo", ready: true },
   relatorios: { label: "Relatórios gerenciais", ready: false },

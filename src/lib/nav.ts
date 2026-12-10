@@ -8,6 +8,7 @@ export type NavGroup = { label?: string; variant?: "destaque"; items: NavItem[] 
 export const NAV: NavGroup[] = [
   {
     items: [
+      { href: "/email", label: "E-mail", icon: "mail", module: "email", action: "ver" },
       { href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" },
       { href: "/agenda", label: "Agenda", icon: "calendar-clock", module: "agenda", action: "ver" },
     ],
