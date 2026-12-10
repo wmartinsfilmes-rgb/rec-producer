@@ -9,6 +9,8 @@ const run = Date.now();
 const CLIENTE = `Cliente Email ${run} Ltda`;
 const EMAIL = `contato${run}@exemplo.local`;
 
+test.skip(process.env.E2E_EMAIL === "1", "com a conta configurada o envio é direto; ver email-conta.spec.ts");
+
 test("e-mail: item no topo do menu, escreve com modelo e registra no histórico", async ({ page }) => {
   await loginAdmin(page);
 
