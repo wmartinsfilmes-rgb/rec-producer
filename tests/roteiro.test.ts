@@ -18,12 +18,14 @@ describe("roteiro", () => {
     expect(countWords("Olá, mundo! É 1 teste — guarda-chuva.")).toBe(6);
   });
   it("prompt leva detalhes e só as estruturas escolhidas", () => {
-    const p = buildPrompt({ topic: "Tema", title: "Título", seconds: 60, funil: "FUNDO", estruturas: ["ganchos"], detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/reel/x/" }, { kind: "NOTA", text: "nota" }, { kind: "PDF", name: "a.pdf" }] });
+    const p = buildPrompt({ topic: "Tema", title: "Título", seconds: 60, funis: ["FUNDO"], estruturas: ["ganchos"], detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/reel/x/" }, { kind: "NOTA", text: "nota" }, { kind: "PDF", name: "a.pdf" }] });
     expect(p).toContain("entre 225 e 275 palavras");
     expect(p).toContain("Vídeo de FUNDO de funil");
     expect(p).not.toContain("TOPO de funil");
     expect(p).toContain("Ganchos virais");
-    expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funil: "TODOS", estruturas: [], detalhes: [] })).toContain("TODAS as etapas do funil");
+    const varios = buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["FUNDO", "TOPO"], estruturas: [], detalhes: [] });
+    expect(varios).toContain("o vídeo passa por topo de funil, fundo de funil, nesta ordem: 1) atraia");
+    expect(varios).toContain("Chamada final: pedir orçamento ou chamar a REC no WhatsApp.");
     expect(p).not.toContain("Loops abertos");
     expect(p).toContain("https://www.instagram.com/reel/x/");
     expect(p).toContain("PDF anexado: a.pdf");

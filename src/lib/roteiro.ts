@@ -91,39 +91,49 @@ export function narrationOnly(script: string) {
     .trim();
 }
 
-/** Etapa do funil: muda o objetivo do roteiro e a chamada final. */
+/** Etapas do funil (pode escolher mais de uma): mudam o objetivo do roteiro e a chamada final. */
 export const FUNIS = [
   {
     key: "TOPO",
     label: "Topo de funil",
     description: "Atrair quem ainda não conhece a REC.",
     instrucoes: "Vídeo de TOPO de funil: o público ainda não conhece a REC. Tema amplo e curioso, que eduque ou entretenha, sem vender. Chamada final leve: seguir o perfil, salvar ou compartilhar.",
+    parte: "atraia quem ainda não conhece a REC com um tema amplo e curioso",
+    chamada: "seguir o perfil, salvar ou compartilhar",
   },
   {
     key: "MEIO",
     label: "Meio de funil",
     description: "Gerar confiança em quem já acompanha.",
     instrucoes: "Vídeo de MEIO de funil: o público já conhece e está considerando. Aprofunde o problema, mostre método, bastidores e autoridade. Chamada final: comentar, mandar mensagem ou pedir mais informações.",
+    parte: "gere confiança em quem já acompanha, com método, bastidores e autoridade",
+    chamada: "comentar, mandar mensagem ou pedir mais informações",
   },
   {
     key: "FUNDO",
     label: "Fundo de funil",
     description: "Levar quem está pronto a contratar.",
     instrucoes: "Vídeo de FUNDO de funil: o público está pronto para decidir. Mostre resultados, responda objeções e deixe a oferta clara. Chamada final direta: pedir orçamento ou chamar a REC no WhatsApp.",
-  },
-  {
-    key: "TODOS",
-    label: "Todos",
-    description: "Um vídeo que passa pelas três etapas.",
-    instrucoes: "Vídeo que passa por TODAS as etapas do funil: abra atraindo quem ainda não conhece a REC com um tema amplo e curioso, no meio gere confiança com método, bastidores e autoridade, e feche levando quem está pronto a pedir orçamento ou chamar a REC no WhatsApp.",
+    parte: "mostre resultados, responda objeções e deixe a oferta clara para quem está pronto a contratar",
+    chamada: "pedir orçamento ou chamar a REC no WhatsApp",
   },
 ] as const;
 export type Funil = (typeof FUNIS)[number]["key"];
-export const funilLabel = (k: string) => FUNIS.find((f) => f.key === k)?.label ?? k;
+export const FUNIL_KEYS = FUNIS.map((f) => f.key) as [Funil, ...Funil[]];
+export const funilLabels = (keys: string[]) =>
+  keys.length === FUNIS.length ? "Todos (topo, meio e fundo)" : FUNIS.filter((f) => keys.includes(f.key)).map((f) => f.label).join(", ");
+
+/** Instrução do funil: uma etapa usa o texto dela; várias viram um vídeo que passa por elas, em ordem. */
+export function funilPrompt(keys: string[]) {
+  const sel = FUNIS.filter((f) => keys.includes(f.key));
+  if (sel.length === 1) return `Etapa do funil: ${sel[0].instrucoes}`;
+  const passos = sel.map((f, i) => `${i + 1}) ${f.parte}`).join("; ");
+  return `Etapas do funil: o vídeo passa por ${sel.map((f) => f.label.toLowerCase()).join(", ")}, nesta ordem: ${passos}. Chamada final: ${sel[sel.length - 1].chamada}.`;
+}
 
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funil: Funil };
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[] };
 
 export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR.
 Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
@@ -140,7 +150,7 @@ export function buildPrompt(input: RoteiroInput) {
   const lines = [
     `Tópico do vídeo: ${input.topic}`,
     `Título do vídeo: ${input.title}`,
-    `Etapa do funil: ${FUNIS.find((f) => f.key === input.funil)!.instrucoes}`,
+    funilPrompt(input.funis),
     `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
   ];
   const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");

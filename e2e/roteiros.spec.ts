@@ -61,9 +61,12 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await expect(page.getByLabel(/Gatilhos psicológicos/)).not.toBeChecked();
     await page.getByLabel(/Peso emocional/).check();
 
-    // etapa do funil: Topo vem marcado; escolhe Meio
-    await expect(page.getByRole("radio", { name: /Topo de funil/ })).toBeChecked();
-    await page.getByRole("radio", { name: /Meio de funil/ }).check();
+    // etapa do funil: Topo vem marcado; "Todos" marca as 3; desmarca Fundo => Topo + Meio
+    await expect(page.getByRole("checkbox", { name: /Topo de funil/ })).toBeChecked();
+    await page.getByRole("checkbox", { name: /^Todos/ }).check();
+    await expect(page.getByRole("checkbox", { name: /Fundo de funil/ })).toBeChecked();
+    await page.getByRole("checkbox", { name: /Fundo de funil/ }).uncheck();
+    await expect(page.getByRole("checkbox", { name: /^Todos/ })).not.toBeChecked();
 
     // duração
     await expect(page.getByTestId("faixa-palavras")).toHaveText("15 s · 56–69 palavras");
@@ -75,7 +78,7 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     const texto = page.getByTestId("texto-roteiro");
     await expect(texto).toContainText(`[Câmera passando pelo set ${run}]`);
     await expect(texto).toContainText("## Abertura");
-    await expect(page.getByText("Meio de funil", { exact: true })).toBeVisible();
+    await expect(page.getByText("Topo de funil, Meio de funil", { exact: true })).toBeVisible();
 
     const gen = calls.find((c) => c.body.system)!;
     expect(gen.key).toBe("chave-de-teste");
@@ -88,7 +91,7 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     const prompt = blocks[blocks.length - 1].text!;
     expect(prompt).toContain("Duração: 1 min 30 s. A narração deve ter entre 338 e 413 palavras");
     expect(prompt).toContain("Peso emocional");
-    expect(prompt).toContain("Vídeo de MEIO de funil");
+    expect(prompt).toContain("o vídeo passa por topo de funil, meio de funil, nesta ordem");
     expect(prompt).not.toContain("Gatilhos psicológicos");
     expect(prompt).toContain(`https://www.instagram.com/reel/teste${run}/`);
     expect(prompt).toContain("Falar da luz natural.");

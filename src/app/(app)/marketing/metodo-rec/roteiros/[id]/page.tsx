@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { ESTRUTURAS, formatDuracao, funilLabel, type Detalhe } from "@/lib/roteiro";
+import { ESTRUTURAS, formatDuracao, funilLabels, type Detalhe } from "@/lib/roteiro";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
@@ -27,7 +27,7 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
         <RoteiroViewer content={r.content} model={r.model} fileName={fileName} />
         <Card className="self-start space-y-3 p-5 text-sm">
           <div><p className="eyebrow mb-1">Tópico</p><p className="whitespace-pre-wrap">{r.topic}</p></div>
-          <div><p className="eyebrow mb-1">Etapa do funil</p><p>{funilLabel(r.funnel)}</p></div>
+          <div><p className="eyebrow mb-1">Etapa do funil</p><p>{funilLabels(r.funnels)}</p></div>
           <div><p className="eyebrow mb-1">Duração</p><p>{formatDuracao(r.durationSec)}</p></div>
           {estruturas.length > 0 && <div><p className="eyebrow mb-1">Estruturas</p><p>{estruturas.join(", ")}</p></div>}
           {detalhes.length > 0 && (

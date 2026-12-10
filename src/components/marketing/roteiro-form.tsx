@@ -11,6 +11,8 @@ import { ActionForm, FormMessage } from "../form-bits";
 type NewItem = { kind: "INSTAGRAM"; url: string; note: string } | { kind: "NOTA"; text: string } | { kind: "PDF" };
 type Item = NewItem & { id: number };
 
+const funilCard = "flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-4 has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50 dark:border-zinc-800 dark:has-[:checked]:border-zinc-200 dark:has-[:checked]:bg-zinc-800";
+
 function Step({ n, title, badges, children }: { n: number; title: string; badges?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby={`passo-${n}`}>
@@ -42,6 +44,8 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
   const [seconds, setSeconds] = useState(DURACAO_MIN);
+  const [funis, setFunis] = useState<string[]>(["TOPO"]);
+  const toggleFunil = (k: string) => setFunis((xs) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]));
   const [items, setItems] = useState<Item[]>([]);
   const [inspMsg, setInspMsg] = useState<string>();
   const [inspiring, startInspire] = useTransition();
@@ -96,19 +100,26 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
       </Step>
 
       <Step n={3} title="Etapa do funil">
-        <p className="mb-3 text-sm">Para quem é este vídeo? O roteiro muda o objetivo e a chamada final conforme a etapa.</p>
-        <div role="radiogroup" aria-label="Etapa do funil" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <p className="mb-3 text-sm">Para quem é este vídeo? Escolha uma ou mais etapas. O roteiro muda o objetivo e a chamada final conforme a escolha.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FUNIS.map((f) => (
-            <label key={f.key} className="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-4 has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50 dark:border-zinc-800 dark:has-[:checked]:border-zinc-200 dark:has-[:checked]:bg-zinc-800">
-              <input type="radio" name="funil" value={f.key} defaultChecked={f.key === "TOPO"} className="mt-1 size-4 accent-zinc-900" />
+            <label key={f.key} className={funilCard}>
+              <input type="checkbox" name="funil" value={f.key} checked={funis.includes(f.key)} onChange={() => toggleFunil(f.key)} className="mt-1 size-4 accent-zinc-900" />
               <span>
                 <span className="block font-medium">{f.label}</span>
                 <span className="block text-sm text-zinc-500">{f.description}</span>
               </span>
             </label>
           ))}
+          <label className={funilCard}>
+            <input type="checkbox" checked={funis.length === FUNIS.length} onChange={(e) => setFunis(e.target.checked ? FUNIS.map((f) => f.key) : [])} className="mt-1 size-4 accent-zinc-900" />
+            <span>
+              <span className="block font-medium">Todos</span>
+              <span className="block text-sm text-zinc-500">Um vídeo que passa pelas três etapas.</span>
+            </span>
+          </label>
         </div>
-        {state?.errors?.funil && <p className="mt-1 text-xs text-red-600">{state.errors.funil}</p>}
+        {(state?.errors?.funis || funis.length === 0) && <p className="mt-2 text-xs text-red-600">{state?.errors?.funis ?? "Escolha pelo menos uma etapa do funil."}</p>}
       </Step>
 
       <Step n={4} title="Detalhes" badges={<Pill tone="zinc">Opcional</Pill>}>
@@ -173,7 +184,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
 
       <FormMessage state={state} />
       <div className="flex justify-center">
-        <button type="submit" disabled={!ia || pending}
+        <button type="submit" disabled={!ia || pending || funis.length === 0}
           className="inline-flex items-center gap-3 rounded-full bg-zinc-950 py-2 pl-2 pr-6 font-semibold text-white shadow-lg hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50">
           <span className="grid size-9 place-items-center rounded-full bg-white text-zinc-950"><Sparkles className="size-4" /></span>
           {pending ? "Gerando roteiro… (pode levar 1 minuto)" : "Gerar roteiro"}
