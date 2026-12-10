@@ -647,3 +647,65 @@ model Event {
   @@index([startsAt])
   @@map("events")
 }
+
+/// Conta do Instagram conectada pelo login oficial da Meta. O token fica cifrado.
+model InstagramAccount {
+  id             String           @id @default(cuid())
+  igUserId       String           @unique
+  username       String
+  name           String?
+  biography      String?
+  website        String?
+  followersCount Int?
+  followsCount   Int?
+  mediaCount     Int?
+  tokenEnc       String
+  tokenExpiresAt DateTime
+  connectedById  String?
+  lastSyncAt     DateTime?
+  lastSyncError  String?
+  days           InstagramDay[]
+  media          InstagramMedia[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@map("instagram_accounts")
+}
+
+/// Números de um dia (fuso de Brasília), lidos da API: seguidores no fim do dia e interações do dia.
+model InstagramDay {
+  id        String           @id @default(cuid())
+  accountId String
+  account   InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  date      DateTime         @db.Date
+  followers Int? // total de seguidores (foto tirada na sincronização)
+  follows   Int? // novos seguidores no dia
+  unfollows Int? // deixaram de seguir no dia
+  likes     Int?
+  comments  Int?
+  reach     Int?
+  updatedAt DateTime         @updatedAt
+
+  @@unique([accountId, date])
+  @@map("instagram_days")
+}
+
+/// Cópia das publicações do perfil, para a grade no estilo do Instagram.
+model InstagramMedia {
+  id            String           @id @default(cuid())
+  accountId     String
+  account       InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  igMediaId     String           @unique
+  caption       String?
+  mediaType     String
+  mediaUrl      String?
+  thumbnailUrl  String?
+  permalink     String?
+  timestamp     DateTime
+  likeCount     Int?
+  commentsCount Int?
+  updatedAt     DateTime         @updatedAt
+
+  @@index([accountId, timestamp])
+  @@map("instagram_media")
+}
