@@ -18,15 +18,16 @@ export async function addSource(_: FormState, formData: FormData): Promise<FormS
     const me = await assertPermission("marketing", "criar");
     const kind = String(formData.get("kind"));
     const raw = String(formData.get("value") ?? "");
-    if (kind !== "PERFIL" && kind !== "HASHTAG") return { message: "Escolha perfil ou hashtag." };
-    const value = kind === "PERFIL" ? normalizeProfile(raw) : normalizeHashtag(raw);
-    if (!value) return { errors: { value: kind === "PERFIL" ? "Use o @ do perfil (letras, números, ponto e _)." : "Hashtag sem espaços." } };
+    // O radar é geral no Instagram: acompanha temas (hashtags), não perfis.
+    if (kind !== "HASHTAG") return { message: "O radar acompanha temas (hashtags)." };
+    const value = normalizeHashtag(raw);
+    if (!value) return { errors: { value: "Hashtag sem espaços, ex.: #videomaker." } };
     if (await db.radarSource.findFirst({ where: { kind, value, deletedAt: null } })) return { errors: { value: "Já está no radar." } };
     const notes = String(formData.get("notes") ?? "").trim().slice(0, 300) || null;
     const s = await db.radarSource.create({ data: { kind, value, notes } });
-    await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs ${kind === "PERFIL" ? "@" : "#"}${value} no Radar REC` });
+    await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs #${value} no Radar REC` });
     rv();
-    return { ok: true, message: `${kind === "PERFIL" ? "@" : "#"}${value} adicionado ao radar.`, nonce: Date.now() };
+    return { ok: true, message: `#${value} adicionado ao radar.`, nonce: Date.now() };
   });
 }
 
@@ -36,7 +37,7 @@ export async function removeSource(_: FormState, formData: FormData): Promise<Fo
     const s = await db.radarSource.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
     if (!s) return { message: "Não encontrado." };
     await db.radarSource.update({ where: { id: s.id }, data: { deletedAt: new Date() } });
-    await audit({ userId: me.id, action: "delete", entity: "Radar", entityId: s.id, summary: `Tirou ${s.kind === "PERFIL" ? "@" : "#"}${s.value} do Radar REC` });
+    await audit({ userId: me.id, action: "delete", entity: "Radar", entityId: s.id, summary: `Tirou #${s.value} do Radar REC` });
     rv();
     return { ok: true };
   });
@@ -63,7 +64,8 @@ export async function saveReference(_: FormState, formData: FormData): Promise<F
     if (await db.radarItem.findFirst({ where: { permalink: post.permalink, deletedAt: null } })) return { errors: { url: "Esta publicação já está no radar." } };
     const author = p.author ? normalizeProfile(p.author) : post.author;
     if (p.author && !author) return { errors: { author: "Use o @ do perfil." } };
-    const source = author ? await db.radarSource.findFirst({ where: { kind: "PERFIL", value: author, deletedAt: null } }) : null;
+    const tag = String(formData.get("sourceId") ?? "");
+    const source = tag ? await db.radarSource.findFirst({ where: { id: tag, kind: "HASHTAG", deletedAt: null } }) : null;
     const item = await db.radarItem.create({
       data: { permalink: post.permalink, mediaType: post.mediaType, author, sourceId: source?.id ?? null, likes: p.likes ?? null, comments: p.comments ?? null, views: p.views ?? null, notes: p.notes ?? null, origin: "MANUAL" },
     });

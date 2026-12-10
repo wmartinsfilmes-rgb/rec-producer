@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, Hash, Radar, Sparkles, AtSign } from "lucide-react";
+import { ExternalLink, Hash, Radar, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
@@ -15,7 +15,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
   const [sources, items] = await Promise.all([
-    db.radarSource.findMany({ where: { deletedAt: null }, orderBy: [{ kind: "asc" }, { value: "asc" }], include: { _count: { select: { items: { where: { deletedAt: null } } } } } }),
+    db.radarSource.findMany({ where: { deletedAt: null, kind: "HASHTAG" }, orderBy: [{ kind: "asc" }, { value: "asc" }], include: { _count: { select: { items: { where: { deletedAt: null } } } } } }),
     db.radarItem.findMany({
       where: { deletedAt: null, ...(sp.fonte && { sourceId: sp.fonte }) },
       orderBy: sp.ordem === "engajamento" ? [{ score: { sort: "desc", nulls: "last" } }, { likes: { sort: "desc", nulls: "last" } }] : [{ createdAt: "desc" }],
@@ -27,30 +27,30 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader eyebrow="Marketing" title="Radar REC" description="Conteúdos que estão funcionando em perfis do mesmo nicho, para a REC ficar antenada." />
+      <PageHeader eyebrow="Marketing" title="Radar REC" description="O que está viralizando no Instagram nos temas da REC, para ficar antenado." />
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <div className="space-y-6">
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><Radar className="size-4 text-accent-500" />No radar</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-medium"><Radar className="size-4 text-accent-500" />Temas do nicho</h2>
             {sources.length ? (
               <ul className="mb-4 space-y-1.5 text-sm" data-testid="fontes">
                 {sources.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2">
                     <Link href={`/marketing/radar?fonte=${s.id}`} className="flex min-w-0 items-center gap-1.5 hover:underline" title={s.notes ?? undefined}>
-                      {s.kind === "PERFIL" ? <AtSign className="size-3.5 shrink-0 text-zinc-400" /> : <Hash className="size-3.5 shrink-0 text-zinc-400" />}
+                      <Hash className="size-3.5 shrink-0 text-zinc-400" />
                       <span className="truncate">{s.value}</span>
                       <span className="text-xs text-zinc-500">({s._count.items})</span>
                     </Link>
-                    {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar ${s.kind === "PERFIL" ? "@" : "#"}${s.value} do radar?`} />}
+                    {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar #${s.value} do radar?`} />}
                   </li>
                 ))}
               </ul>
-            ) : <p className="mb-4 text-sm text-zinc-500">Adicione os perfis e hashtags do nicho que você quer acompanhar.</p>}
+            ) : <p className="mb-4 text-sm text-zinc-500">Adicione os temas da REC em forma de hashtag, como #videomaker ou #filmagemdecasamento. O radar olha o Instagram inteiro nesses temas.</p>}
             {canCreate && <SourceForm />}
           </Card>
           <Card className="p-5 text-sm">
             <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Busca automática e Muse</h2>
-            <p className="text-zinc-600 dark:text-zinc-400">Quando a conta da REC for conectada pelo login do Facebook, o radar passa a trazer sozinho as publicações recentes dos perfis acima, com curtidas, comentários e visualizações, e marca as que estão acima da média do perfil.</p>
+            <p className="text-zinc-600 dark:text-zinc-400">O Instagram não entrega para sistemas uma lista geral de &quot;virais&quot;. O que ele entrega é a lista das publicações mais populares de cada hashtag, vindas de qualquer perfil. É isso que o radar vai trazer sozinho para os temas acima, depois que a conta da REC for conectada e a Meta aprovar o acesso (até 30 temas por semana).</p>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">O Muse, a inteligência artificial da Meta, entra em seguida para explicar por que cada conteúdo funcionou e sugerir ideias para a REC. O acesso dos desenvolvedores ao Muse ainda é por lista de espera.</p>
           </Card>
         </div>
@@ -59,14 +59,14 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
           {canCreate && (
             <Card className="p-5">
               <h2 className="mb-3 font-medium">Salvar uma referência</h2>
-              <ReferenceForm />
+              <ReferenceForm themes={sources.map((s) => ({ id: s.id, value: s.value }))} />
             </Card>
           )}
           <Card>
             <form className="flex flex-wrap items-center gap-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
-              <Select name="fonte" defaultValue={sp.fonte ?? ""} aria-label="Perfil ou hashtag" className="max-w-56">
-                <option value="">Todos os perfis e hashtags</option>
-                {sources.map((s) => <option key={s.id} value={s.id}>{s.kind === "PERFIL" ? "@" : "#"}{s.value}</option>)}
+              <Select name="fonte" defaultValue={sp.fonte ?? ""} aria-label="Filtrar por tema" className="max-w-56">
+                <option value="">Todos os temas</option>
+                {sources.map((s) => <option key={s.id} value={s.id}>#{s.value}</option>)}
               </Select>
               <Select name="ordem" defaultValue={sp.ordem ?? ""} aria-label="Ordem" className="max-w-48">
                 <option value="">Mais recentes</option>

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { addSource, saveReference } from "@/app/(app)/marketing/radar/actions";
-import { Field, Input, Select } from "../ui";
+import { Field, Input } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
 export function SourceForm() {
@@ -11,19 +11,15 @@ export function SourceForm() {
   return (
     <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-3">
       <FormMessage state={state} />
-      <div className="grid grid-cols-[110px_1fr] gap-2">
-        <Field label="Tipo" htmlFor="src-kind">
-          <Select id="src-kind" name="kind" defaultValue="PERFIL"><option value="PERFIL">Perfil</option><option value="HASHTAG">Hashtag</option></Select>
-        </Field>
-        <Field label="@perfil ou #hashtag" htmlFor="src-value" error={e.value}><Input id="src-value" name="value" required maxLength={120} placeholder="@perfil ou #videomaker" /></Field>
-      </div>
-      <Field label="Por que acompanhar? (opcional)" htmlFor="src-notes"><Input id="src-notes" name="notes" maxLength={300} placeholder="Ex.: produtora de vídeo, mesmo público" /></Field>
-      <SubmitButton>Adicionar ao radar</SubmitButton>
+      <input type="hidden" name="kind" value="HASHTAG" />
+      <Field label="Tema (hashtag)" htmlFor="src-value" error={e.value}><Input id="src-value" name="value" required maxLength={100} placeholder="#videomaker" /></Field>
+      <Field label="Observação (opcional)" htmlFor="src-notes"><Input id="src-notes" name="notes" maxLength={300} placeholder="Ex.: vídeos de casamento" /></Field>
+      <SubmitButton>Adicionar tema</SubmitButton>
     </ActionForm>
   );
 }
 
-export function ReferenceForm() {
+export function ReferenceForm({ themes }: { themes: { id: string; value: string }[] }) {
   const [state, action, pending] = useActionState(saveReference, undefined);
   const e = state?.errors ?? {};
   return (
@@ -35,6 +31,16 @@ export function ReferenceForm() {
         <Field label="Curtidas" htmlFor="ref-likes" error={e.likes}><Input id="ref-likes" name="likes" type="number" min={0} /></Field>
         <Field label="Comentários" htmlFor="ref-comments" error={e.comments}><Input id="ref-comments" name="comments" type="number" min={0} /></Field>
         <Field label="Visualizações" htmlFor="ref-views" error={e.views}><Input id="ref-views" name="views" type="number" min={0} /></Field>
+        {themes.length > 0 && (
+          <div className="sm:col-span-3">
+            <Field label="Tema" htmlFor="ref-theme">
+              <select id="ref-theme" name="sourceId" defaultValue="" className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <option value="">Sem tema</option>
+                {themes.map((t) => <option key={t.id} value={t.id}>#{t.value}</option>)}
+              </select>
+            </Field>
+          </div>
+        )}
         <div className="sm:col-span-3"><Field label="O que chamou atenção?" htmlFor="ref-notes" error={e.notes}><Input id="ref-notes" name="notes" maxLength={1000} placeholder="Gancho nos 3 primeiros segundos, trilha em alta…" /></Field></div>
       </div>
       <SubmitButton>Salvar referência</SubmitButton>

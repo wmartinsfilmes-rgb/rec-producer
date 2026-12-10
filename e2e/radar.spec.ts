@@ -8,25 +8,27 @@ test.use({ actionTimeout: 10_000 });
 const run = Date.now();
 const PERFIL = `perfil_exemplo_${run}`;
 const CODE = `Ex${run}`;
+const TEMA = `temaexemplo${run}`;
 
-test("radar REC: perfil no radar, referência salva e virar ideia de post", async ({ page }) => {
+test("radar REC: tema no radar, referência salva e virar ideia de post", async ({ page }) => {
   await loginAdmin(page);
   await page.locator('[data-nav-group="destaque"]').getByRole("link", { name: "Radar REC" }).click();
   await expect(page).toHaveURL(/\/marketing\/radar$/);
 
-  await page.getByLabel("@perfil ou #hashtag").fill("nome com espaço");
-  await page.getByRole("button", { name: "Adicionar ao radar" }).click();
-  await expect(page.getByText("Use o @ do perfil")).toBeVisible();
-  await page.getByLabel("@perfil ou #hashtag").fill(`@${PERFIL.toUpperCase()}`);
-  await page.getByRole("button", { name: "Adicionar ao radar" }).click();
-  await expect(page.getByText(`@${PERFIL} adicionado ao radar.`)).toBeVisible();
-  await expect(page.getByTestId("fontes")).toContainText(PERFIL);
+  await page.getByLabel("Tema (hashtag)").fill("video maker");
+  await page.getByRole("button", { name: "Adicionar tema" }).click();
+  await expect(page.getByText("Hashtag sem espaços")).toBeVisible();
+  await page.getByLabel("Tema (hashtag)").fill(`#${TEMA.toUpperCase()}`);
+  await page.getByRole("button", { name: "Adicionar tema" }).click();
+  await expect(page.getByText(`#${TEMA} adicionado ao radar.`)).toBeVisible();
+  await expect(page.getByTestId("fontes")).toContainText(TEMA);
 
   await page.getByLabel("Link da publicação").fill("https://www.instagram.com/exemplo/");
   await page.getByRole("button", { name: "Salvar referência" }).click();
   await expect(page.getByText(/Use o link de uma publicação/)).toBeVisible();
   await page.getByLabel("Link da publicação").fill(`https://www.instagram.com/${PERFIL}/reel/${CODE}/?igsh=abc`);
   await page.getByLabel("Visualizações").fill("120000");
+  await page.getByLabel("Tema", { exact: true }).selectOption({ label: `#${TEMA}` });
   await page.getByLabel("O que chamou atenção?").fill("Gancho forte no início");
   await page.getByRole("button", { name: "Salvar referência" }).click();
   await expect(page.getByText("Referência salva no radar.")).toBeVisible();
