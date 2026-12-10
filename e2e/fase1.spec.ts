@@ -58,6 +58,7 @@ test("administrador define senha pelo esqueci-senha e entra", async ({ page }) =
   await expect(page.locator("main [role=alert]")).toContainText("Se o e-mail estiver cadastrado");
   await definePassword(page, ADMIN);
   await login(page, ADMIN);
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Olá");
 });
 
@@ -95,6 +96,7 @@ test("cria perfil, convida usuário, restringe e desativa", async ({ page, brows
   const guest = await ctx.newPage();
   await definePassword(guest, INVITEE);
   await login(guest, INVITEE);
+  await expect(guest).toHaveURL(/\/$/, { timeout: 15_000 });
   await expect(guest.getByRole("heading", { level: 1 })).toContainText("Olá, Pessoa");
   await expect(guest.getByRole("link", { name: "Usuários" })).toHaveCount(0);
   await guest.goto("/configuracoes/usuarios");

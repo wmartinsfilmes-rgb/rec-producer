@@ -6,6 +6,8 @@ import { formatDateTime } from "@/lib/utils";
 import { MONTHS, summarize, todayBR } from "@/lib/finance";
 import { formatBRL } from "@/lib/money";
 import { Money } from "@/components/finance/money-cell";
+import { DayList } from "@/components/agenda/day-list";
+import { dayItems } from "@/lib/agenda-query";
 
 export const metadata = { title: "Dashboard" };
 
@@ -28,6 +30,9 @@ export default async function DashboardPage() {
         db.financialEntry.groupBy({ by: ["type"], where: { deletedAt: null, paidAt: null, dueDate: { lt: today } }, _sum: { amount: true }, _count: true }),
       ]).then(([m, overdue]) => ({ month: summarize(m, today), overdue }))
     : null;
+  const todayKey = today.toISOString().slice(0, 10);
+  const agenda = can(me, "agenda", "ver") ? await dayItems(todayKey, can(me, "marketing", "ver")) : null;
+  const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(today);
   const od = (t: "RECEITA" | "DESPESA") => finance?.overdue.find((o) => o.type === t);
 
   const card = "group rounded-2xl border border-zinc-200/80 bg-white p-5 transition-colors hover:border-brand-500 dark:border-zinc-800 dark:bg-zinc-900";
@@ -62,6 +67,21 @@ export default async function DashboardPage() {
           )}
         </div>
       </section>
+
+      {agenda && (
+        <Card className="mb-6 p-6" data-testid="agenda-do-dia">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="eyebrow">agenda do dia</p>
+              <h2 className="mt-1 text-lg font-medium capitalize tracking-tight">{longDay}</h2>
+            </div>
+            <Link href="/agenda" className="text-sm text-brand-600 hover:underline">Abrir agenda</Link>
+          </div>
+          <div className="[&_ul]:grid [&_ul]:gap-2 [&_ul]:space-y-0 sm:[&_ul]:grid-cols-2 xl:[&_ul]:grid-cols-3">
+            <DayList items={agenda} empty="Nenhum compromisso para hoje." />
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
         {finance && (

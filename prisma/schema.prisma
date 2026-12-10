@@ -236,6 +236,9 @@ model Client {
   sales        Sale[]
   contracts    Contract[]
   entries      FinancialEntry[]
+  socialPosts  SocialPost[]
+  adCampaigns  AdCampaign[]
+  events       Event[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime?
@@ -513,4 +516,116 @@ model FinancialEntry {
   @@index([clientId])
   @@index([installmentGroupId])
   @@map("financial_entries")
+}
+
+// ---------------- Marketing ----------------
+
+enum PostFormat {
+  REELS
+  CARROSSEL
+  FOTO
+  STORY
+}
+
+enum PostStatus {
+  IDEIA
+  PRODUCAO
+  AGENDADO
+  PUBLICADO
+}
+
+/// Post planejado para o Instagram da produtora (ou de um cliente).
+model SocialPost {
+  id          String     @id @default(cuid())
+  title       String
+  format      PostFormat @default(REELS)
+  status      PostStatus @default(IDEIA)
+  scheduledAt DateTime? // data e hora previstas (UTC)
+  caption     String?
+  clientId    String? // vazio = perfil da própria produtora
+  client      Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  link        String? // link do post publicado
+  likes       Int?
+  comments    Int?
+  reach       Int?
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+
+  @@index([scheduledAt])
+  @@map("social_posts")
+}
+
+/// Modelo de mensagem de WhatsApp; {nome} vira o nome do contato.
+model MessageTemplate {
+  id        String    @id @default(cuid())
+  name      String
+  category  String?
+  body      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@map("message_templates")
+}
+
+enum CampaignStatus {
+  PLANEJADA
+  ATIVA
+  PAUSADA
+  ENCERRADA
+}
+
+/// Campanha de anúncios no Meta (Instagram/Facebook), com verba e resultados lançados à mão por enquanto.
+model AdCampaign {
+  id          String         @id @default(cuid())
+  name        String
+  objective   String // ex.: Mensagens, Alcance, Visitas ao perfil
+  platforms   String // Instagram, Facebook ou Instagram e Facebook
+  status      CampaignStatus @default(PLANEJADA)
+  clientId    String?
+  client      Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  startDate   DateTime?      @db.Date
+  endDate     DateTime?      @db.Date
+  budget      Int? // centavos
+  spent       Int? // centavos
+  results     Int?
+  resultLabel String? // ex.: conversas iniciadas, cliques
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deletedAt   DateTime?
+
+  @@map("ad_campaigns")
+}
+
+enum EventKind {
+  GRAVACAO
+  REUNIAO
+  ENTREGA
+  VISITA
+  OUTRO
+}
+
+/// Compromisso da Agenda. googleEventId fica reservado para a sincronização com o Google Agenda.
+model Event {
+  id            String    @id @default(cuid())
+  title         String
+  kind          EventKind @default(REUNIAO)
+  startsAt      DateTime // UTC
+  endsAt        DateTime? // UTC
+  allDay        Boolean   @default(false)
+  location      String?
+  clientId      String?
+  client        Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  notes         String?
+  googleEventId String?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  @@index([startsAt])
+  @@map("events")
 }

@@ -1,0 +1,25 @@
+import { marketingClients } from "@/lib/marketing-options";
+import { requirePermission } from "@/lib/session";
+import { Card, PageHeader } from "@/components/ui";
+import { PostForm } from "@/components/marketing/forms";
+
+export const metadata = { title: "Novo post" };
+
+export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ data?: string; voltar?: string }> }) {
+  await requirePermission("marketing", "criar");
+  const sp = await searchParams;
+  const day = sp.data && /^\d{4}-\d{2}-\d{2}$/.test(sp.data) ? sp.data : "";
+  const back = sp.voltar?.startsWith("/marketing") ? sp.voltar : "/marketing/instagram";
+  return (
+    <>
+      <PageHeader eyebrow="Marketing · Instagram" title="Novo post" description="Planeje o conteúdo: da ideia até a publicação." />
+      <Card className="p-5">
+        <PostForm
+          back={back}
+          clients={await marketingClients()}
+          values={{ title: "", format: "REELS", status: day ? "AGENDADO" : "IDEIA", scheduledAt: day ? `${day}T18:00` : "", caption: "", clientId: "", link: "", likes: "", comments: "", reach: "", notes: "" }}
+        />
+      </Card>
+    </>
+  );
+}

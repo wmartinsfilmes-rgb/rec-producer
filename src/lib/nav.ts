@@ -1,11 +1,17 @@
 import type { Action, ModuleKey } from "./permissions";
 
 export type NavItem = { href: string; label: string; icon: string; module?: ModuleKey; action?: Action };
-export type NavGroup = { label?: string; items: NavItem[] };
+/** variant "destaque": grupo com visual diferenciado no menu (ex.: Marketing). */
+export type NavGroup = { label?: string; variant?: "destaque"; items: NavItem[] };
 
 // Só entram no menu as telas que já existem. Cada módulo novo é acrescentado aqui.
 export const NAV: NavGroup[] = [
-  { items: [{ href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" }] },
+  {
+    items: [
+      { href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" },
+      { href: "/agenda", label: "Agenda", icon: "calendar-clock", module: "agenda", action: "ver" },
+    ],
+  },
   {
     label: "Comercial",
     items: [
@@ -14,6 +20,17 @@ export const NAV: NavGroup[] = [
       { href: "/comercial/vendas", label: "Vendas", icon: "handshake", module: "comercial", action: "ver" },
       { href: "/comercial/contratos", label: "Contratos", icon: "file-signature", module: "comercial", action: "ver" },
       { href: "/comercial/catalogo", label: "Serviços e produtos", icon: "package", module: "comercial", action: "ver" },
+    ],
+  },
+  {
+    label: "Marketing",
+    variant: "destaque",
+    items: [
+      { href: "/marketing", label: "Visão geral", icon: "sparkles", module: "marketing", action: "ver" },
+      { href: "/marketing/calendario", label: "Calendário de postagens", icon: "calendar-days", module: "marketing", action: "ver" },
+      { href: "/marketing/instagram", label: "Instagram", icon: "instagram", module: "marketing", action: "ver" },
+      { href: "/marketing/whatsapp", label: "WhatsApp", icon: "message-circle", module: "marketing", action: "ver" },
+      { href: "/marketing/meta", label: "Meta Business", icon: "megaphone", module: "marketing", action: "ver" },
     ],
   },
   {
