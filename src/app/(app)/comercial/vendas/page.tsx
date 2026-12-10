@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { SALE_STATUS_LABELS, quoteCode, saleCode } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
@@ -37,7 +37,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         actions={can(me, "comercial", "criar") && <Link href="/comercial/vendas/novo"><Button><Plus className="size-4" />Registrar venda</Button></Link>} />
       <div className="mb-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Vendas ativas{filtered ? " no filtro" : ""}</p>
-        <p className="mt-1 text-xl font-semibold tabular-nums">{formatBRL(agg._sum.total ?? 0)}</p>
+        <p className="mt-1 text-xl font-semibold tabular-nums"><Brl cents={agg._sum.total ?? 0} /></p>
         <p className="text-xs text-zinc-500">{agg._count} venda(s)</p>
       </div>
       <Card>
@@ -67,7 +67,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                   <td className={tdClass}><Link href={`/comercial/vendas/${s.id}`} className="font-medium hover:underline">{s.client.tradeName ?? s.client.name}</Link><p className="text-xs text-zinc-500">{s.description}</p></td>
                   <td className={`${tdClass} text-zinc-600`}>{formatDate(s.saleDate)}</td>
                   <td className={`${tdClass} text-zinc-600`}>{s.quote ? quoteCode(s.quote.number) : "Direta"}</td>
-                  <td className={`${tdClass} text-right tabular-nums`}>{formatBRL(s.total)}</td>
+                  <td className={`${tdClass} text-right tabular-nums`}><Brl cents={s.total} /></td>
                   <td className={tdClass}><Badge tone={s.status === "ATIVA" ? "green" : "red"}>{SALE_STATUS_LABELS[s.status]}</Badge></td>
                 </tr>
               ))}

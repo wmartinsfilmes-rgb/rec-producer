@@ -58,3 +58,16 @@ body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zi
     linear-gradient(to bottom, rgb(255 255 255 / 0.07) 1px, transparent 1px);
   background-size: 96px 96px;
 }
+
+/* Olhinho: com os valores escondidos, todo R$ marcado com .valor fica borrado (como em app de banco). */
+[data-ocultar="1"] .valor {
+  filter: blur(7px);
+  user-select: none;
+}
+[data-ocultar="1"] .valor-grafico .recharts-cartesian-axis-tick-value,
+[data-ocultar="1"] .valor-grafico .recharts-tooltip-wrapper {
+  filter: blur(6px);
+}
+@media print {
+  [data-ocultar="1"] .valor { filter: none; }
+}

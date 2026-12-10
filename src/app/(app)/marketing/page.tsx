@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { CalendarDays, Camera, Megaphone, MessageCircle } from "lucide-react";
 import { db } from "@/lib/db";
 import { todayBR } from "@/lib/finance";
 import { POST_FORMAT_LABELS, POST_STATUS_LABELS, POST_STATUS_TONE } from "@/lib/marketing";
-import { formatBRL } from "@/lib/money";
 import { requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, PageHeader } from "@/components/ui";
@@ -29,7 +29,7 @@ export default async function MarketingHome() {
     { href: "/marketing/calendario", icon: CalendarDays, title: "Calendário de postagens", text: `${monthPosts} posts neste mês, ${published} publicados` },
     { href: "/marketing/instagram", icon: Camera, title: "Instagram", text: "Pauta, legendas e métricas" },
     { href: "/marketing/whatsapp", icon: MessageCircle, title: "WhatsApp", text: `${templates} modelos · ${sent} envios neste mês` },
-    { href: "/marketing/meta", icon: Megaphone, title: "Meta Business", text: `${campaigns.length} campanhas ativas · ${formatBRL(campaigns.reduce((s, c) => s + (c.spent ?? 0), 0))} gastos` },
+    { href: "/marketing/meta", icon: Megaphone, title: "Meta Business", text: <>{campaigns.length} campanhas ativas · <Brl cents={campaigns.reduce((s, c) => s + (c.spent ?? 0), 0)} /> gastos</> },
   ];
   return (
     <>

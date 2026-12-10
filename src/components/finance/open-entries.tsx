@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { db } from "@/lib/db";
 import { MONTHS_SHORT, entryStatus, todayBR } from "@/lib/finance";
 import { entryInclude } from "@/lib/finance-query";
-import { formatBRL } from "@/lib/money";
 import { can, type CurrentUser } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Card, Input, PageHeader, Select, Button, tdClass, thClass } from "@/components/ui";
@@ -107,7 +107,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
         </div>
         {isIn && !asaasConfigured() && rows.some((r) => r.sale?.paymentMethod === "Boleto") && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Para gerar boletos com 1 clique, falta configurar a chave do Asaas no sistema.</p>}
         {isIn && rows.some((r) => r.invoiceIssued) && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">O botão Gerar NF será ligado ao sistema emissor de notas na fase de Integrações. Por enquanto ele fica desativado.</p>}
-        {rows.length === 500 && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Mostrando os 500 primeiros. Use os filtros para ver o resto. Total exibido: {formatBRL(sum(rows))}.</p>}
+        {rows.length === 500 && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Mostrando os 500 primeiros. Use os filtros para ver o resto. Total exibido: <Brl cents={sum(rows)} />.</p>}
       </Card>
     </>
   );

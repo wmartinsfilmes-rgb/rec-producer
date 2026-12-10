@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { CATALOG_KIND_LABELS } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
 
@@ -61,7 +61,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                       {i.description && <p className="line-clamp-1 text-xs text-zinc-500">{i.description}</p>}
                     </td>
                     <td className={tdClass}>{CATALOG_KIND_LABELS[i.kind]}</td>
-                    <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>{formatBRL(i.unitPrice)} <span className="text-xs text-zinc-500">/ {i.unit}</span></td>
+                    <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}><Brl cents={i.unitPrice} /> <span className="text-xs text-zinc-500">/ {i.unit}</span></td>
                     <td className={`${tdClass} hidden text-zinc-500 md:table-cell`}>{i._count.quoteItems} orçamento(s)</td>
                     <td className={tdClass}>{i.active ? <Badge tone="green">Ativo</Badge> : <Badge>Inativo</Badge>}</td>
                   </tr>

@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 import { MONTHS, summarize, todayBR } from "@/lib/finance";
-import { formatBRL } from "@/lib/money";
 import { Money } from "@/components/finance/money-cell";
 import { DayList } from "@/components/agenda/day-list";
 import { dayItems } from "@/lib/agenda-query";
@@ -55,8 +55,8 @@ export default async function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 lg:w-[440px]">
               <Link href={`/financeiro/${year}/${month}`} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur transition-colors hover:bg-white/15">
                 <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-white/70">Faturamento</p>
-                <p className="mt-2 text-2xl font-medium tabular-nums tracking-tight">{formatBRL(finance.month.receitas)}</p>
-                <p className="mt-1 text-xs text-white/60">Custos {formatBRL(finance.month.despesas)}</p>
+                <p className="mt-2 text-2xl font-medium tabular-nums tracking-tight"><Brl cents={finance.month.receitas} /></p>
+                <p className="mt-1 text-xs text-white/60">Custos <Brl cents={finance.month.despesas} /></p>
               </Link>
               <Link href={`/financeiro/${year}/${month}`} className="rounded-2xl bg-white p-4 text-ink-900 transition-colors hover:bg-zinc-50">
                 <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500">Saldo do mês</p>

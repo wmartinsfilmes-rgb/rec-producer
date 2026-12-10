@@ -1,11 +1,12 @@
 import { todayBR } from "@/lib/finance";
+import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { activeEmployees } from "@/lib/client-options";
 import { CONTRACT_STATUS_LABELS, CONTRACT_STATUS_TONE, SALE_STATUS_LABELS, contractCode, quoteCode, saleCode } from "@/lib/labels";
-import { centsToInput, formatBRL } from "@/lib/money";
+import { centsToInput } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
@@ -44,7 +45,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
   return (
     <>
       <div className="mb-2 text-sm"><Link href="/comercial/vendas" className="text-zinc-500 hover:underline">← Vendas</Link></div>
-      <PageHeader title={`${saleCode(s.number)} · ${s.description}`} description={`${s.client.tradeName ?? s.client.name} · ${formatDate(s.saleDate)} · ${formatBRL(s.total)}`}
+      <PageHeader title={`${saleCode(s.number)} · ${s.description}`} description={<>{s.client.tradeName ?? s.client.name} · {formatDate(s.saleDate)} · <Brl cents={s.total} /></>}
         actions={<Badge tone={s.status === "ATIVA" ? "green" : "red"}>{SALE_STATUS_LABELS[s.status]}</Badge>} />
       {sp.gerada && <div className="mb-4"><Alert tone="success">Orçamento aprovado. Esta venda foi criada com os valores dele. Agora você pode lançar as parcelas em Contas a receber.</Alert></div>}
       {(sp.salvo || sp.atualizado) && <div className="mb-4"><Alert tone="success">{sp.salvo ? "Venda registrada." : "Venda atualizada."}</Alert></div>}
@@ -78,14 +79,14 @@ export default async function SalePage({ params, searchParams }: { params: Promi
             <h2 className="mb-1 font-semibold">Financeiro</h2>
             {s.entries.length > 0 ? (
               <>
-                <p className="mb-3 text-sm text-zinc-500">Recebido {formatBRL(received)} de {formatBRL(launched)}.</p>
+                <p className="mb-3 text-sm text-zinc-500">Recebido <Brl cents={received} /> de <Brl cents={launched} />.</p>
                 <ul className="space-y-2 text-sm">
                   {s.entries.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-2">
                       <Link href={`/financeiro/lancamentos/${e.id}`} className="hover:underline">{e.installmentNumber ? `${e.installmentNumber}/${e.installmentTotal}` : "Parcela única"} · {formatDate(e.dueDate)}</Link>
                       <span className="flex items-center gap-2">
                         {(s.paymentMethod === "Boleto" || e.boletoUrl) && !e.paidAt && <BoletoCell id={e.id} url={e.boletoUrl ?? e.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={can(me, "financeiro", "editar")} />}
-                        <span className="tabular-nums">{formatBRL(e.amount)}</span><StatusBadge entry={e} />
+                        <span className="tabular-nums"><Brl cents={e.amount} /></span><StatusBadge entry={e} />
                       </span>
                     </li>
                   ))}

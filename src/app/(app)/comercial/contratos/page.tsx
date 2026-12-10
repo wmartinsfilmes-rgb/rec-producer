@@ -1,10 +1,10 @@
 import { todayBR } from "@/lib/finance";
+import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
 import { ExternalLink, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { CONTRACT_STATUS_LABELS, CONTRACT_STATUS_TONE, contractCode } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
@@ -53,7 +53,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                     <td className={`${tdClass} font-mono text-xs`}><Link href={`/comercial/contratos/${c.id}`} className="hover:underline">{contractCode(c.number)}</Link></td>
                     <td className={tdClass}><Link href={`/comercial/contratos/${c.id}`} className="font-medium hover:underline">{c.client.tradeName ?? c.client.name}</Link><p className="text-xs text-zinc-500">{c.title}</p></td>
                     <td className={`${tdClass} ${ending ? "text-red-700" : "text-zinc-600"}`}>{c.startDate || c.endDate ? `${formatDate(c.startDate) || "?"} a ${formatDate(c.endDate) || "?"}` : "—"}{ending && (c.endDate! < today ? " (vencido)" : " (vence em breve)")}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{c.value != null ? formatBRL(c.value) : "—"}</td>
+                    <td className={`${tdClass} text-right tabular-nums`}>{c.value != null ? <Brl cents={c.value} /> : "—"}</td>
                     <td className={tdClass}><Badge tone={CONTRACT_STATUS_TONE[c.status]}>{CONTRACT_STATUS_LABELS[c.status]}</Badge></td>
                     <td className={tdClass}>{c.fileUrl ? <a href={c.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-700 hover:underline">Abrir<ExternalLink className="size-3" /></a> : "—"}</td>
                   </tr>

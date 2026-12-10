@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowDownCircle, Radar, CalendarClock, CalendarDays, Camera, Megaphone, MessageCircle, Sparkles, ArrowUpCircle, CalendarRange, FileSpreadsheet, Landmark, Building2, Contact, FileSignature, FileText, Handshake, History, Package, IdCard, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
+import { ArrowDownCircle, Eye, EyeOff, Radar, CalendarClock, CalendarDays, Camera, Megaphone, MessageCircle, Sparkles, ArrowUpCircle, CalendarRange, FileSpreadsheet, Landmark, Building2, Contact, FileSignature, FileText, Handshake, History, Package, IdCard, LayoutDashboard, LogOut, Menu, Search, Shield, UserCog, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { NavGroup } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -22,10 +22,12 @@ function isActive(pathname: string, href: string) {
 }
 
 export function AppShell({
+  hideValues = false,
   nav,
   user,
   children,
 }: {
+  hideValues?: boolean;
   nav: NavGroup[];
   user: { name: string; email: string; roleName: string | null };
   children: React.ReactNode;
@@ -37,6 +39,13 @@ export function AppShell({
   const open = openOn === pathname;
   const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // Olhinho: esconde/mostra todos os valores em R$; a escolha fica guardada neste navegador.
+  const [hidden, setHidden] = useState(hideValues);
+  function toggleValues() {
+    const next = !hidden;
+    setHidden(next);
+    document.cookie = `ocultar_valores=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -124,7 +133,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-dvh lg:pl-64">
+    <div className="min-h-dvh lg:pl-64" data-ocultar={hidden ? "1" : "0"}>
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-zinc-200/80 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">
         {sidebar}
       </aside>
@@ -152,6 +161,16 @@ export function AppShell({
           <kbd className="hidden rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:bg-zinc-800">Ctrl K</kbd>
         </button>
         <div className="ml-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={toggleValues}
+            aria-pressed={hidden}
+            aria-label={hidden ? "Mostrar valores" : "Esconder valores"}
+            title={hidden ? "Mostrar valores" : "Esconder valores"}
+            className="grid size-9 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            {hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+          </button>
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium leading-tight">{user.name}</p>
             <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500">{user.roleName ?? "Sem perfil"}</p>

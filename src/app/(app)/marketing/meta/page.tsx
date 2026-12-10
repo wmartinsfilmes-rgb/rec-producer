@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { CAMPAIGN_STATUS_LABELS, CAMPAIGN_STATUS_TONE } from "@/lib/marketing";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { Badge, Button, Card, PageHeader, Select, tdClass, thClass } from "@/components/ui";
@@ -32,8 +32,8 @@ export default async function MetaPage({ searchParams }: { searchParams: Promise
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="eyebrow">Campanhas ativas</p><p className="mt-1 text-2xl font-medium">{active}</p></Card>
-        <Card className="p-4"><p className="eyebrow">Verba prevista</p><p className="mt-1 text-2xl font-medium tabular-nums">{formatBRL(budget)}</p></Card>
-        <Card className="p-4"><p className="eyebrow">Total gasto</p><p className="mt-1 text-2xl font-medium tabular-nums">{formatBRL(spent)}</p></Card>
+        <Card className="p-4"><p className="eyebrow">Verba prevista</p><p className="mt-1 text-2xl font-medium tabular-nums"><Brl cents={budget} /></p></Card>
+        <Card className="p-4"><p className="eyebrow">Total gasto</p><p className="mt-1 text-2xl font-medium tabular-nums"><Brl cents={spent} /></p></Card>
       </div>
       <Card>
         <form className="flex gap-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
@@ -58,9 +58,9 @@ export default async function MetaPage({ searchParams }: { searchParams: Promise
                   </td>
                   <td className={tdClass}>{c.startDate ? `${formatDate(c.startDate)}${c.endDate ? ` a ${formatDate(c.endDate)}` : ""}` : "—"}</td>
                   <td className={tdClass}><Badge tone={CAMPAIGN_STATUS_TONE[c.status]}>{CAMPAIGN_STATUS_LABELS[c.status]}</Badge></td>
-                  <td className={`${tdClass} text-right tabular-nums`}>{formatBRL(c.spent ?? 0)}{c.budget != null && <span className="text-zinc-500"> / {formatBRL(c.budget)}</span>}</td>
+                  <td className={`${tdClass} text-right tabular-nums`}><Brl cents={c.spent ?? 0} />{c.budget != null && <span className="text-zinc-500"> / <Brl cents={c.budget} /></span>}</td>
                   <td className={`${tdClass} text-right tabular-nums`}>{c.results != null ? `${nf.format(c.results)}${c.resultLabel ? ` ${c.resultLabel}` : ""}` : "—"}</td>
-                  <td className={`${tdClass} text-right tabular-nums`}>{c.results && c.spent ? formatBRL(Math.round(c.spent / c.results)) : "—"}</td>
+                  <td className={`${tdClass} text-right tabular-nums`}>{c.results && c.spent ? <Brl cents={Math.round(c.spent / c.results)} /> : "—"}</td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={6} className="p-8 text-center text-sm text-zinc-500">Nenhuma campanha cadastrada.</td></tr>}

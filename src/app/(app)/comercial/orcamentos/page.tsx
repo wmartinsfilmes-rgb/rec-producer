@@ -1,10 +1,10 @@
 import { todayBR } from "@/lib/finance";
+import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_TONE, quoteCode } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
@@ -42,7 +42,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         {(["RASCUNHO", "ENVIADO", "APROVADO"] as const).map((s) => (
           <Link key={s} href={`/comercial/orcamentos?status=${s}`} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm hover:border-brand-600 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{QUOTE_STATUS_LABELS[s]}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{formatBRL(stat(s)?._sum.total ?? 0)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums"><Brl cents={stat(s)?._sum.total ?? 0} /></p>
             <p className="text-xs text-zinc-500">{stat(s)?._count ?? 0} orçamento(s)</p>
           </Link>
         ))}
@@ -74,7 +74,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                     <td className={tdClass}><Link href={`/comercial/orcamentos/${q.id}`} className="font-medium hover:underline">{q.client.tradeName ?? q.client.name}</Link><p className="text-xs text-zinc-500">{q.title}</p></td>
                     <td className={`${tdClass} text-zinc-600`}>{formatDate(q.issueDate)}</td>
                     <td className={`${tdClass} ${expired ? "text-red-700" : "text-zinc-600"}`}>{formatDate(q.validUntil) || "—"}{expired && " (vencido)"}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{formatBRL(q.total)}</td>
+                    <td className={`${tdClass} text-right tabular-nums`}><Brl cents={q.total} /></td>
                     <td className={tdClass}><Badge tone={QUOTE_STATUS_TONE[q.status]}>{QUOTE_STATUS_LABELS[q.status]}</Badge></td>
                   </tr>
                 );
