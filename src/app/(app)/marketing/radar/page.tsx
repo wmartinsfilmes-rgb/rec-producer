@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { ExternalLink, Hash, Radar, Sparkles, AtSign } from "lucide-react";
+import { db } from "@/lib/db";
+import { can, requirePermission } from "@/lib/session";
+import { formatDateTime } from "@/lib/utils";
+import { Card, PageHeader, Select, Button } from "@/components/ui";
+import { ActionButton } from "@/components/action-buttons";
+import { ReferenceForm, SourceForm } from "@/components/marketing/radar-forms";
+import { itemToIdea, removeItem, removeSource } from "./actions";
+
+export const metadata = { title: "Radar REC" };
+const nf = new Intl.NumberFormat("pt-BR");
+
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ fonte?: string; ordem?: string }> }) {
+  const me = await requirePermission("marketing", "ver");
+  const sp = await searchParams;
+  const [sources, items] = await Promise.all([
+    db.radarSource.findMany({ where: { deletedAt: null }, orderBy: [{ kind: "asc" }, { value: "asc" }], include: { _count: { select: { items: { where: { deletedAt: null } } } } } }),
+    db.radarItem.findMany({
+      where: { deletedAt: null, ...(sp.fonte && { sourceId: sp.fonte }) },
+      orderBy: sp.ordem === "engajamento" ? [{ score: { sort: "desc", nulls: "last" } }, { likes: { sort: "desc", nulls: "last" } }] : [{ createdAt: "desc" }],
+      take: 100,
+    }),
+  ]);
+  const canCreate = can(me, "marketing", "criar");
+  const canDelete = can(me, "marketing", "excluir");
+
+  return (
+    <>
+      <PageHeader eyebrow="Marketing" title="Radar REC" description="Conteúdos que estão funcionando em perfis do mesmo nicho, para a REC ficar antenada." />
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        <div className="space-y-6">
+          <Card className="p-5">
+            <h2 className="mb-3 flex items-center gap-2 font-medium"><Radar className="size-4 text-accent-500" />No radar</h2>
+            {sources.length ? (
+              <ul className="mb-4 space-y-1.5 text-sm" data-testid="fontes">
+                {sources.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/marketing/radar?fonte=${s.id}`} className="flex min-w-0 items-center gap-1.5 hover:underline" title={s.notes ?? undefined}>
+                      {s.kind === "PERFIL" ? <AtSign className="size-3.5 shrink-0 text-zinc-400" /> : <Hash className="size-3.5 shrink-0 text-zinc-400" />}
+                      <span className="truncate">{s.value}</span>
+                      <span className="text-xs text-zinc-500">({s._count.items})</span>
+                    </Link>
+                    {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar ${s.kind === "PERFIL" ? "@" : "#"}${s.value} do radar?`} />}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mb-4 text-sm text-zinc-500">Adicione os perfis e hashtags do nicho que você quer acompanhar.</p>}
+            {canCreate && <SourceForm />}
+          </Card>
+          <Card className="p-5 text-sm">
+            <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Busca automática e Muse</h2>
+            <p className="text-zinc-600 dark:text-zinc-400">Quando a conta da REC for conectada pelo login do Facebook, o radar passa a trazer sozinho as publicações recentes dos perfis acima, com curtidas, comentários e visualizações, e marca as que estão acima da média do perfil.</p>
+            <p className="mt-2 text-zinc-600 dark:text-zinc-400">O Muse, a inteligência artificial da Meta, entra em seguida para explicar por que cada conteúdo funcionou e sugerir ideias para a REC. O acesso dos desenvolvedores ao Muse ainda é por lista de espera.</p>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          {canCreate && (
+            <Card className="p-5">
+              <h2 className="mb-3 font-medium">Salvar uma referência</h2>
+              <ReferenceForm />
+            </Card>
+          )}
+          <Card>
+            <form className="flex flex-wrap items-center gap-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
+              <Select name="fonte" defaultValue={sp.fonte ?? ""} aria-label="Perfil ou hashtag" className="max-w-56">
+                <option value="">Todos os perfis e hashtags</option>
+                {sources.map((s) => <option key={s.id} value={s.id}>{s.kind === "PERFIL" ? "@" : "#"}{s.value}</option>)}
+              </Select>
+              <Select name="ordem" defaultValue={sp.ordem ?? ""} aria-label="Ordem" className="max-w-48">
+                <option value="">Mais recentes</option>
+                <option value="engajamento">Maior engajamento</option>
+              </Select>
+              <Button type="submit" variant="secondary">Filtrar</Button>
+            </form>
+            {items.length ? (
+              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800" data-testid="referencias">
+                {items.map((it) => (
+                  <li key={it.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        {it.author ? `@${it.author}` : "Perfil não informado"}
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:bg-zinc-800">{it.mediaType === "REELS" ? "Reels" : "Post"}</span>
+                        {it.score != null && it.score >= 2 && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">{it.score}× a média</span>}
+                        {it.origin === "MANUAL" && <span className="text-xs font-normal text-zinc-500">salva pela equipe · {formatDateTime(it.createdAt)}</span>}
+                      </p>
+                      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                        {[it.views != null && `${nf.format(it.views)} visualizações`, it.likes != null && `${nf.format(it.likes)} curtidas`, it.comments != null && `${nf.format(it.comments)} comentários`].filter(Boolean).join(" · ") || "Sem números informados"}
+                      </p>
+                      {it.notes && <p className="mt-1 text-sm">{it.notes}</p>}
+                      <a href={it.permalink} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Ver no Instagram <ExternalLink className="size-3.5" /></a>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      {canCreate && <ActionButton action={itemToIdea} fields={{ id: it.id }} label={it.ideaPostId ? "Abrir ideia" : "Virar ideia de post"} />}
+                      {canDelete && <ActionButton action={removeItem} fields={{ id: it.id }} label="Remover" variant="danger" confirmMessage="Remover esta referência do radar?" />}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="p-8 text-center text-sm text-zinc-500">Nenhuma referência ainda. Salve a primeira acima.</p>}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

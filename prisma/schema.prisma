@@ -709,3 +709,47 @@ model InstagramMedia {
   @@index([accountId, timestamp])
   @@map("instagram_media")
 }
+
+// ---------------- Radar REC (referências do nicho) ----------------
+
+enum RadarKind {
+  PERFIL
+  HASHTAG
+}
+
+/// Perfil (@usuario) ou hashtag do nicho acompanhado pelo Radar REC.
+model RadarSource {
+  id        String      @id @default(cuid())
+  kind      RadarKind
+  value     String // usuário sem @ ou hashtag sem #, em minúsculas
+  notes     String?
+  items     RadarItem[]
+  createdAt DateTime    @default(now())
+  deletedAt DateTime?
+
+  @@map("radar_sources")
+}
+
+/// Publicação de referência: salva à mão ou trazida pela busca automática.
+model RadarItem {
+  id         String       @id @default(cuid())
+  sourceId   String?
+  source     RadarSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  permalink  String
+  author     String?
+  caption    String?
+  mediaType  String?
+  likes      Int?
+  comments   Int?
+  views      Int?
+  postedAt   DateTime?
+  score      Float? // engajamento em relação à média do perfil (1 = na média)
+  origin     String       @default("MANUAL") // MANUAL ou INSTAGRAM
+  notes      String?
+  ideaPostId String? // post planejado criado a partir desta referência
+  createdAt  DateTime     @default(now())
+  deletedAt  DateTime?
+
+  @@index([createdAt])
+  @@map("radar_items")
+}

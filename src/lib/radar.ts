@@ -1,0 +1,30 @@
+// Regras do Radar REC (sem banco, testáveis).
+
+/** "@Perfil", "perfil" ou "instagram.com/perfil/" → "perfil"; null se não for um usuário válido. */
+export function normalizeProfile(input: string) {
+  let s = input.trim();
+  const m = s.match(/instagram\.com\/([^/?#]+)/i);
+  if (m) s = m[1];
+  s = s.replace(/^@/, "").toLowerCase();
+  return /^[a-z0-9._]{1,30}$/.test(s) && !["p", "reel", "reels", "explore", "stories"].includes(s) ? s : null;
+}
+
+/** "#Video Maker" não vale; "#videomaker" ou "videomaker" → "videomaker". */
+export function normalizeHashtag(input: string) {
+  const s = input.trim().replace(/^#/, "").toLowerCase();
+  return /^[\p{L}\p{N}_]{1,100}$/u.test(s) ? s : null;
+}
+
+/** Link de publicação do Instagram → link limpo (sem parâmetros) e o tipo; null se não for publicação. */
+export function parsePostUrl(input: string) {
+  const m = input.trim().match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:([a-z0-9._]+)\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  if (!m) return null;
+  const type = m[2].toLowerCase() === "p" ? "p" : "reel";
+  return { permalink: `https://www.instagram.com/${type}/${m[3]}/`, mediaType: type === "p" ? "POST" : "REELS", author: m[1]?.toLowerCase() ?? null };
+}
+
+/** Quantas vezes o engajamento do post supera a média do perfil (curtidas + comentários). */
+export function viralScore(post: { likes?: number | null; comments?: number | null }, average: number) {
+  const e = (post.likes ?? 0) + (post.comments ?? 0);
+  return average > 0 ? Math.round((e / average) * 10) / 10 : null;
+}

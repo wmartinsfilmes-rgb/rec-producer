@@ -1,0 +1,110 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { guard } from "@/lib/action-guard";
+import { audit } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { zodErrors, type FormState } from "@/lib/form";
+import { normalizeHashtag, normalizeProfile, parsePostUrl } from "@/lib/radar";
+import { assertPermission } from "@/lib/session";
+import { optionalText } from "@/lib/validators";
+
+const rv = () => revalidatePath("/marketing/radar");
+
+export async function addSource(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "criar");
+    const kind = String(formData.get("kind"));
+    const raw = String(formData.get("value") ?? "");
+    if (kind !== "PERFIL" && kind !== "HASHTAG") return { message: "Escolha perfil ou hashtag." };
+    const value = kind === "PERFIL" ? normalizeProfile(raw) : normalizeHashtag(raw);
+    if (!value) return { errors: { value: kind === "PERFIL" ? "Use o @ do perfil (letras, números, ponto e _)." : "Hashtag sem espaços." } };
+    if (await db.radarSource.findFirst({ where: { kind, value, deletedAt: null } })) return { errors: { value: "Já está no radar." } };
+    const notes = String(formData.get("notes") ?? "").trim().slice(0, 300) || null;
+    const s = await db.radarSource.create({ data: { kind, value, notes } });
+    await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs ${kind === "PERFIL" ? "@" : "#"}${value} no Radar REC` });
+    rv();
+    return { ok: true, message: `${kind === "PERFIL" ? "@" : "#"}${value} adicionado ao radar.`, nonce: Date.now() };
+  });
+}
+
+export async function removeSource(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "excluir");
+    const s = await db.radarSource.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    if (!s) return { message: "Não encontrado." };
+    await db.radarSource.update({ where: { id: s.id }, data: { deletedAt: new Date() } });
+    await audit({ userId: me.id, action: "delete", entity: "Radar", entityId: s.id, summary: `Tirou ${s.kind === "PERFIL" ? "@" : "#"}${s.value} do Radar REC` });
+    rv();
+    return { ok: true };
+  });
+}
+
+const itemSchema = z.object({
+  url: z.string().trim().min(1, "Cole o link da publicação."),
+  author: optionalText(60),
+  likes: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(1e9).optional()),
+  comments: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(1e9).optional()),
+  views: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(1e10).optional()),
+  notes: optionalText(1000),
+});
+
+/** Salva uma referência encontrada pela própria equipe. */
+export async function saveReference(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "criar");
+    const parsed = itemSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { errors: zodErrors(parsed.error) };
+    const p = parsed.data;
+    const post = parsePostUrl(p.url);
+    if (!post) return { errors: { url: "Use o link de uma publicação ou reel do Instagram (instagram.com/p/… ou /reel/…)." } };
+    if (await db.radarItem.findFirst({ where: { permalink: post.permalink, deletedAt: null } })) return { errors: { url: "Esta publicação já está no radar." } };
+    const author = p.author ? normalizeProfile(p.author) : post.author;
+    if (p.author && !author) return { errors: { author: "Use o @ do perfil." } };
+    const source = author ? await db.radarSource.findFirst({ where: { kind: "PERFIL", value: author, deletedAt: null } }) : null;
+    const item = await db.radarItem.create({
+      data: { permalink: post.permalink, mediaType: post.mediaType, author, sourceId: source?.id ?? null, likes: p.likes ?? null, comments: p.comments ?? null, views: p.views ?? null, notes: p.notes ?? null, origin: "MANUAL" },
+    });
+    await audit({ userId: me.id, action: "create", entity: "Radar", entityId: item.id, summary: `Salvou uma referência${author ? ` de @${author}` : ""} no Radar REC` });
+    rv();
+    return { ok: true, message: "Referência salva no radar.", nonce: Date.now() };
+  });
+}
+
+export async function removeItem(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    await assertPermission("marketing", "excluir");
+    const it = await db.radarItem.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    if (!it) return { message: "Não encontrado." };
+    await db.radarItem.update({ where: { id: it.id }, data: { deletedAt: new Date() } });
+    rv();
+    return { ok: true };
+  });
+}
+
+/** Cria uma ideia de post no planejamento a partir da referência. */
+export async function itemToIdea(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "criar");
+    const it = await db.radarItem.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    if (!it) return { message: "Não encontrado." };
+    if (it.ideaPostId) redirect(`/marketing/instagram/${it.ideaPostId}?voltar=%2Fmarketing%2Fradar`);
+    const post = await db.$transaction(async (tx) => {
+      const post = await tx.socialPost.create({
+        data: {
+          title: `Ideia inspirada em ${it.author ? `@${it.author}` : "referência do radar"}`,
+          format: it.mediaType === "REELS" ? "REELS" : "CARROSSEL",
+          status: "IDEIA",
+          notes: `Referência do Radar REC: ${it.permalink}${it.notes ? `\n${it.notes}` : ""}`,
+        },
+      });
+      await tx.radarItem.update({ where: { id: it.id }, data: { ideaPostId: post.id } });
+      await audit({ userId: me.id, action: "create", entity: "Post", entityId: post.id, summary: `Criou uma ideia de post a partir do Radar REC` }, tx);
+      return post;
+    });
+    revalidatePath("/marketing", "layout");
+    redirect(`/marketing/instagram/${post.id}?voltar=%2Fmarketing%2Fradar`);
+  });
+}
