@@ -757,3 +757,22 @@ model RadarItem {
   @@index([createdAt])
   @@map("radar_items")
 }
+
+/// Método REC · Roteiro gerado pela IA a partir de tópico, título, detalhes e estruturas.
+model Roteiro {
+  id          String    @id @default(cuid())
+  topic       String
+  title       String
+  details     Json      @default("[]")
+  structures  String[]
+  durationMin Int
+  content     String
+  model       String
+  words       Int
+  createdById String?
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  @@index([createdAt])
+  @@map("roteiros")
+}

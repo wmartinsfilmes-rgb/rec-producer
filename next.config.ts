@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 // ERP interno: todas as telas dependem do usuário logado, então são renderizadas a cada pedido.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // PDFs anexados aos roteiros (até 3 de 10 MB) vão junto com o formulário.
+  experimental: { serverActions: { bodySizeLimit: "32mb" } },
   turbopack: {
     rules: {
       "*.css": {
