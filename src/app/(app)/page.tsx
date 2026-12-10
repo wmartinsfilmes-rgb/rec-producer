@@ -3,23 +3,19 @@ import { Brl } from "@/components/finance/money-cell";
 import { db } from "@/lib/db";
 import { can, requirePermission } from "@/lib/session";
 import { Card } from "@/components/ui";
-import { formatDateTime } from "@/lib/utils";
 import { MONTHS, summarize, todayBR } from "@/lib/finance";
 import { Money } from "@/components/finance/money-cell";
 import { DayList } from "@/components/agenda/day-list";
 import { dayItems } from "@/lib/agenda-query";
+import { getUrgencies } from "@/lib/urgencies";
+import { getWeather } from "@/lib/weather";
+import { WeatherCard } from "@/components/weather-card";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const me = await requirePermission("dashboard", "ver");
-  const seeAll = can(me, "configuracoes", "ver");
-  const activity = await db.activityLog.findMany({
-    where: seeAll ? {} : { userId: me.id },
-    orderBy: { createdAt: "desc" },
-    take: 8,
-    include: { user: { select: { name: true } } },
-  });
+  const [weather, urgencies] = await Promise.all([getWeather(), getUrgencies(me)]);
   const firstName = me.name.split(" ")[0];
   const today = todayBR();
   const year = today.getUTCFullYear();
@@ -84,8 +80,10 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+        <div className="grid content-start gap-3">
+          <WeatherCard weather={weather} />
         {finance && (
-          <div className="grid content-start gap-3">
+          <>
             <Link href="/financeiro/a-receber?situacao=vencido" className={card}>
               <div className="flex items-center justify-between">
                 <p className="eyebrow">a receber vencido</p>
@@ -102,22 +100,29 @@ export default async function DashboardPage() {
               <p className="mt-3 text-2xl font-medium tracking-tight"><Money cents={od("DESPESA")?._sum.amount ?? 0} tone={od("DESPESA") ? "out" : undefined} /></p>
               <p className="mt-1 text-xs text-zinc-500">{od("DESPESA")?._count ?? 0} lançamento(s)</p>
             </Link>
-          </div>
+          </>
         )}
-        <Card className={finance ? "p-6" : "p-6 lg:col-span-2"}>
+        </div>
+        <Card className="p-6" data-testid="urgencias">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="eyebrow">atividade</p>
-              <h2 className="mt-1 text-lg font-medium tracking-tight">{seeAll ? "Atividade recente no sistema" : "Sua atividade recente"}</h2>
+              <p className="eyebrow">urgências</p>
+              <h2 className="mt-1 text-lg font-medium tracking-tight">O que precisa de atenção</h2>
             </div>
-            {seeAll && <Link href="/configuracoes/atividades" className="text-sm text-brand-600 hover:underline">Ver tudo</Link>}
+            {urgencies.length > 0 && <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-medium text-accent-700">{urgencies.length}</span>}
           </div>
-          {activity.length === 0 ? <p className="text-sm text-zinc-500">Nenhuma atividade ainda.</p> : (
+          {urgencies.length === 0 ? <p className="text-sm text-zinc-500">Nada urgente agora.</p> : (
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {activity.map((a) => (
-                <li key={a.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-sm">{a.summary}</span>
-                  <span className="font-mono text-[11px] text-zinc-500">{a.user?.name ?? "Sistema"} · {formatDateTime(a.createdAt)}</span>
+              {urgencies.map((u) => (
+                <li key={u.key}>
+                  <Link href={u.href} className="flex items-center gap-3 py-3 hover:opacity-80">
+                    <span aria-hidden className={u.level === "alta" ? "size-2.5 shrink-0 rounded-full bg-red-500" : "size-2.5 shrink-0 rounded-full bg-accent-500"} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{u.title}</span>
+                      <span className="block truncate text-xs text-zinc-500">{u.detail}</span>
+                    </span>
+                    {u.cents != null && <Money cents={u.cents} className="text-sm" />}
+                  </Link>
                 </li>
               ))}
             </ul>
