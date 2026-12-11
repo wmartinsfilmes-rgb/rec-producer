@@ -39,6 +39,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+    // Guarda a sessão num cookie assinado por 5 min: poupa idas ao banco a cada tela.
+    // Usuário desativado continua barrado na hora (getCurrentUser confere "active" no banco).
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   // No Cloudflare o IP real do visitante vem em cf-connecting-ip (usado no limite de tentativas).
   advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },

@@ -15,19 +15,23 @@ export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const me = await requirePermission("dashboard", "ver");
-  const [weather, urgencies] = await Promise.all([getWeather(), getUrgencies(me)]);
-  const firstName = me.name.split(" ")[0];
   const today = todayBR();
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth() + 1;
-  const finance = can(me, "financeiro", "ver")
-    ? await Promise.all([
-        db.financialEntry.findMany({ where: { deletedAt: null, competenceYear: year, competenceMonth: month }, select: { type: true, amount: true, paidAt: true, dueDate: true } }),
-        db.financialEntry.groupBy({ by: ["type"], where: { deletedAt: null, paidAt: null, dueDate: { lt: today } }, _sum: { amount: true }, _count: true }),
-      ]).then(([m, overdue]) => ({ month: summarize(m, today), overdue }))
-    : null;
   const todayKey = today.toISOString().slice(0, 10);
-  const agenda = can(me, "agenda", "ver") ? await dayItems(todayKey, can(me, "marketing", "ver")) : null;
+  // Tudo em paralelo: tempo, urgências, financeiro e agenda.
+  const [weather, urgencies, finance, agenda] = await Promise.all([
+    getWeather(),
+    getUrgencies(me),
+    can(me, "financeiro", "ver")
+      ? Promise.all([
+          db.financialEntry.findMany({ where: { deletedAt: null, competenceYear: year, competenceMonth: month }, select: { type: true, amount: true, paidAt: true, dueDate: true } }),
+          db.financialEntry.groupBy({ by: ["type"], where: { deletedAt: null, paidAt: null, dueDate: { lt: today } }, _sum: { amount: true }, _count: true }),
+        ]).then(([m, overdue]) => ({ month: summarize(m, today), overdue }))
+      : null,
+    can(me, "agenda", "ver") ? dayItems(todayKey, can(me, "marketing", "ver")) : null,
+  ]);
+  const firstName = me.name.split(" ")[0];
   const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(today);
   const od = (t: "RECEITA" | "DESPESA") => finance?.overdue.find((o) => o.type === t);
 

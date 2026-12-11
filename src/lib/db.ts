@@ -7,9 +7,19 @@ function createClient(workers: boolean) {
   if (!workers) return new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   // No Workers uma conexão não pode passar de um pedido para outro, então cada pedido tem o seu pool.
   // Dentro do pedido as consultas reaproveitam as mesmas conexões (abrir conexão com o banco é a parte cara).
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 5_000 });
+  const pool = new Pool({ connectionString: workersConnectionString(), max: 3, idleTimeoutMillis: 5_000 });
   pool.on("error", () => {}); // conexão de um pedido já encerrado: ignorada, o próximo pedido abre outra
   return new PrismaClient({ adapter: new PrismaPg(pool) });
+}
+
+// Com o Hyperdrive ligado (binding HYPERDRIVE), a conexão já fica aberta perto do banco: bem mais rápido.
+// Sem ele, usa o DATABASE_URL direto.
+function workersConnectionString() {
+  try {
+    const hd = (getCloudflareContext().env as { HYPERDRIVE?: { connectionString: string } }).HYPERDRIVE;
+    if (hd?.connectionString) return hd.connectionString;
+  } catch {}
+  return process.env.DATABASE_URL;
 }
 
 const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
