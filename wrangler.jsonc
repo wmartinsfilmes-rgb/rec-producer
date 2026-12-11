@@ -26,8 +26,15 @@
   // O banco (Supabase) fica em us-west-2 (Oregon). Cada tela faz várias consultas: rodar o sistema ao lado
   // do banco deixa cada consulta em ~2 ms em vez de ~150 ms (ida e volta Brasil–EUA).
   // Hyperdrive: mantém conexões abertas com o Supabase (grátis). Cache desligado no painel.
-  // Para o wrangler dev local: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=<url do banco local>
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c9a7b007f60942ed84ed40dfd744cf05" }],
+  // localConnectionString só vale fora da nuvem (wrangler dev e o passo de cache do deploy);
+  // para apontar ao seu banco local use CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "c9a7b007f60942ed84ed40dfd744cf05",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/postgres",
+    },
+  ],
   "placement": { "region": "aws:us-west-2" },
   "observability": { "enabled": true }
 }
