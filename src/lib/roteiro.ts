@@ -1,0 +1,265 @@
+import { headlineTemplatesPrompt } from "./headline-templates";
+
+// Método REC · Roteiros: estruturas, faixa de palavras, prompt e "só narração". Sem dependências de servidor.
+
+/**
+ * Ganchos virais do Método REC (configuração enviada pelo Wellington em 11/12/2026).
+ * Os exemplos são só inspiração de FORMA: a IA adapta ao tema, nunca copia.
+ */
+export const GANCHOS_VIRAIS = `Comece direto com um gancho: a primeira frase prende a atenção, sem apresentação nem saudação, e já planta a primeira curiosidade. Escolha o gatilho que mais combina com o tema (ou combine dois):
+• Recompensa: promete um ganho rápido e concreto. Forma: "Me dê 60 segundos que eu vou te ajudar a...". Ex.: "É o fim do filé de frango ressecado. Com essas 10 técnicas você nunca mais vai errar."
+• Mistério: anuncia uma causa ou verdade escondida. Ex.: "O Instagram derrubou o alcance dos seus posts por 3 motivos."; "O que realmente acontece com seu cérebro quando você toma creatina."
+• Reconhecimento: cita uma característica do público para a pessoa sentir que é com ela. Ex.: "Todos os brasileiros que têm casas de aluguel precisam saber disso em 2026 antes que seja tarde."; "Três vitaminas para mulher com cabelo caindo no ralo do banheiro."
+• Popularidade: usa uma pessoa ou assunto popular e vira a leitura comum. Ex.: "O Trump não bloqueou os vistos porque odeia imigrantes. O motivo é muito mais sério." Bom para destravar o perfil.
+• Autoridade: parte da profissão ou de um resultado de quem fala. Ex.: "Produtos que eu jamais usaria na minha pele como dermatologista."; "Como agente de viagem, vou te falar a melhor data para comprar sua viagem."; "Depois de 1 ano sem furar a dieta, preciso falar sobre disciplina."
+• Disrupção: uma afirmação que contraria o senso comum. Ex.: "O Neymar não é pago para jogar futebol."
+Formas de escala: (1) repetir em outro vídeo um tema que já viralizou; (2) a estrutura "não é X, não é Y, não é Z", ex.: "O maior veneno para sua pele não é o sol, não é a idade e muito menos o excesso de maquiagem."
+Criação de headline por engenharia reversa: pegue um gancho viral de outra área e traga para o tema. Ex.: "Quem foi que decidiu que criança precisa estudar em tempo integral?" vira, para arquitetos, "Quem foi que decidiu que as casas deveriam deixar de ser assim e começar a ser assim?".
+Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não copie as frases e não traga fatos, números ou afirmações dos exemplos para o roteiro.`;
+
+export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
+
+/**
+ * As estruturas do Método REC ("Entrega e fechamento" saiu a pedido do Wellington; a chamada final vem da etapa do funil).
+ * Ganchos virais: configuração do Wellington. Loops abertos, Ordem estratégica e Peso emocional: escritos pelo Claude a
+ * pedido dele (11/12/2026). Gatilhos psicológicos: PROVISÓRIO até ele mandar a configuração.
+ */
+export const ESTRUTURAS: Estrutura[] = [
+  {
+    key: "ganchos",
+    label: "Ganchos virais",
+    description: "Abre direto com uma primeira frase que prende e já planta a primeira curiosidade.",
+    padrao: true,
+    instrucoes: "Comece direto com um gancho forte (use os gatilhos de gancho viral da memória do Método REC), sem apresentação nem saudação, e já plante a primeira curiosidade.",
+  },
+  {
+    key: "loops",
+    label: "Loops abertos",
+    description: "Planta perguntas que o espectador precisa ver respondidas, para assistir até o fim.",
+    padrao: true,
+    instrucoes: `Prenda a atenção até o fim com perguntas abertas que só são respondidas mais adiante:
+• Abra o primeiro loop logo depois do gancho, nos primeiros segundos: diga o que a pessoa vai descobrir, sem entregar ("e o terceiro é o que quase ninguém faz").
+• Antes de fechar um loop, abra o próximo ("isso explica o primeiro problema, mas o maior vem agora").
+• Em listas, segure o item mais forte para o final e avise que ele vem ("o número 3 é o que mais muda o resultado").
+• Use pontes curtas entre as partes: "só que tem um detalhe", "e aqui está o ponto", "mas isso não é tudo".
+• Em vídeos de até 30 segundos, basta um loop; em vídeos maiores, um a cada 20 ou 30 segundos.
+• Feche todos os loops antes do fim. Nunca prometa algo que o vídeo não entrega.`,
+  },
+  {
+    key: "ordem",
+    label: "Ordem estratégica",
+    description: "Organiza seus pontos para o interesse crescer em vez de cair.",
+    padrao: true,
+    instrucoes: `Organize os pontos para o interesse crescer em vez de cair:
+• Abra com um ponto forte e fácil de entender, logo depois do gancho.
+• Deixe o ponto mais forte ou surpreendente para o final; o segundo melhor vai no começo.
+• Vá do simples para o complexo e do conhecido para o novo, um ponto por vez.
+• Corte o que não leva ao próximo ponto; nada de repetir ideia já dita.
+• Varie o ritmo: alterne frases curtas com uma explicação e um exemplo concreto.
+• Quando o vídeo tiver vários pontos, numere ("primeiro", "o segundo", "e o último") para a pessoa saber onde está.`,
+  },
+
+  {
+    key: "emocional",
+    label: "Peso emocional",
+    description: "Faz cada ponto parecer importante, não só informação.",
+    padrao: false,
+    instrucoes: `Faça cada ponto parecer importante, não só informação:
+• Para cada ponto, mostre o que a pessoa ganha ou perde na vida real ("é isso que faz o cliente fechar ou sumir").
+• Use cenas concretas do dia a dia do público, com detalhes que ele reconhece, em vez de ideias abstratas.
+• Fale com a pessoa ("você"), no presente, como numa conversa.
+• Mostre o antes e o depois: como é sem resolver e como fica depois de resolver.
+• Use contraste e consequência, sem exagero nem drama falso, e sem inventar histórias reais.`,
+  },
+  {
+    key: "gatilhos",
+    label: "Gatilhos psicológicos",
+    description: "Adiciona sinais de retenção comprovados, como perguntas diretas e autoridade emprestada.",
+    padrao: false,
+    instrucoes: "Use sinais de retenção como perguntas diretas ao espectador e autoridade emprestada (estudos, especialistas, dados), sem inventar números ou fontes.",
+  },
+];
+
+/** Duração em segundos: de 15 s a 4 min, de 15 em 15 s (pedido do Wellington). */
+export const DURACAO_MIN = 15;
+export const DURACAO_MAX = 240;
+export const DURACAO_PASSO = 15;
+
+/** Faixa de palavras para a duração (cerca de 225 a 275 palavras por minuto de narração). */
+export function wordRange(seconds: number) {
+  return { min: Math.round((seconds * 225) / 60), max: Math.round((seconds * 275) / 60) };
+}
+
+/** 15 s, 1 min, 1 min 30 s */
+export function formatDuracao(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (!m) return `${s} s`;
+  return s ? `${m} min ${s} s` : `${m} min`;
+}
+
+const nf = new Intl.NumberFormat("pt-BR");
+export const formatWordRange = (seconds: number) => {
+  const r = wordRange(seconds);
+  return `${formatDuracao(seconds)} · ${nf.format(r.min)}–${nf.format(r.max)} palavras`;
+};
+
+export function countWords(text: string) {
+  return (text.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? []).length;
+}
+
+/** Só o texto que será narrado: tira títulos (## ...) e indicações de cena [entre colchetes]. */
+export function narrationOnly(script: string) {
+  return script
+    .split("\n")
+    .filter((l) => !/^\s*#{1,6}\s/.test(l))
+    .map((l) => l.replace(/\[[^\]]*\]/g, "").replace(/\s{2,}/g, " ").trimEnd())
+    .join("\n")
+    .replace(/^\s+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Etapas do funil (pode escolher mais de uma): mudam o objetivo do roteiro e a chamada final. */
+export const FUNIS = [
+  {
+    key: "TOPO",
+    label: "Topo de funil",
+    description: "Atrair quem ainda não conhece a REC.",
+    instrucoes: "Vídeo de TOPO de funil: o público ainda não conhece a REC. Tema amplo e curioso, que eduque ou entretenha, sem vender. Chamada final leve: seguir o perfil, salvar ou compartilhar.",
+    parte: "atraia quem ainda não conhece a REC com um tema amplo e curioso",
+    chamada: "seguir o perfil, salvar ou compartilhar",
+  },
+  {
+    key: "MEIO",
+    label: "Meio de funil",
+    description: "Gerar confiança em quem já acompanha.",
+    instrucoes: "Vídeo de MEIO de funil: o público já conhece e está considerando. Aprofunde o problema, mostre método, bastidores e autoridade. Chamada final: comentar, mandar mensagem ou pedir mais informações.",
+    parte: "gere confiança em quem já acompanha, com método, bastidores e autoridade",
+    chamada: "comentar, mandar mensagem ou pedir mais informações",
+  },
+  {
+    key: "FUNDO",
+    label: "Fundo de funil",
+    description: "Levar quem está pronto a contratar.",
+    instrucoes: "Vídeo de FUNDO de funil: o público está pronto para decidir. Mostre resultados, responda objeções e deixe a oferta clara. Chamada final direta: pedir orçamento ou chamar a REC no WhatsApp.",
+    parte: "mostre resultados, responda objeções e deixe a oferta clara para quem está pronto a contratar",
+    chamada: "pedir orçamento ou chamar a REC no WhatsApp",
+  },
+] as const;
+export type Funil = (typeof FUNIS)[number]["key"];
+export const FUNIL_KEYS = FUNIS.map((f) => f.key) as [Funil, ...Funil[]];
+export const funilLabels = (keys: string[]) =>
+  keys.length === FUNIS.length ? "Todos (topo, meio e fundo)" : FUNIS.filter((f) => keys.includes(f.key)).map((f) => f.label).join(", ");
+
+/** Instrução do funil: uma etapa usa o texto dela; várias viram um vídeo que passa por elas, em ordem. */
+export function funilPrompt(keys: string[]) {
+  const sel = FUNIS.filter((f) => keys.includes(f.key));
+  if (sel.length === 1) return `Etapa do funil: ${sel[0].instrucoes}`;
+  const passos = sel.map((f, i) => `${i + 1}) ${f.parte}`).join("; ");
+  return `Etapas do funil: o vídeo passa por ${sel.map((f) => f.label.toLowerCase()).join(", ")}, nesta ordem: ${passos}. Chamada final: ${sel[sel.length - 1].chamada}.`;
+}
+
+export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
+
+/** Perfil do cliente para quem o roteiro é escrito (aba Perfis do Método REC). */
+export type PerfilCliente = {
+  nome: string;
+  instagram?: string | null;
+  niche: string;
+  city?: string | null;
+  audience: string;
+  offer?: string | null;
+  differentials?: string | null;
+  tone?: string | null;
+  cta?: string | null;
+  notes?: string | null;
+};
+
+export const PERFIL_CAMPOS: { key: keyof Omit<PerfilCliente, "nome">; label: string }[] = [
+  { key: "instagram", label: "Instagram" },
+  { key: "niche", label: "Nicho / segmento" },
+  { key: "city", label: "Cidade" },
+  { key: "audience", label: "Público-alvo" },
+  { key: "offer", label: "Produtos e serviços" },
+  { key: "differentials", label: "Diferenciais" },
+  { key: "tone", label: "Tom de voz" },
+  { key: "cta", label: "Chamada preferida" },
+  { key: "notes", label: "Observações" },
+];
+
+export function perfilPrompt(p: PerfilCliente) {
+  const linhas = [`- Cliente: ${p.nome}`];
+  for (const c of PERFIL_CAMPOS) {
+    const v = p[c.key];
+    if (v && String(v).trim()) linhas.push(`- ${c.label}: ${String(v).trim()}`);
+  }
+  return `PERFIL DO CLIENTE (o vídeo será publicado no Instagram deste cliente; escreva como a empresa dele falando com o público dele, com o tom dele, e use a chamada preferida dele no fechamento; não fale da REC Producer):\n${linhas.join("\n")}`;
+}
+
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[]; perfil?: PerfilCliente };
+
+export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR, e escreve roteiros para os clientes dela.
+O roteiro é do cliente indicado no perfil: fale do negócio dele, para o público dele. Só fale da REC Producer se o perfil for o da própria REC.
+Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
+Formato obrigatório:
+- Divida o roteiro em seções com títulos de markdown "## Nome da seção" (ex.: ## Abertura).
+- Indicações de cena e de imagem vão sozinhas numa linha, entre colchetes, ex.: [Close nas mãos montando a câmera].
+- Todo o resto é a narração, em parágrafos curtos.
+Não invente dados, números, estudos ou nomes reais; quando citar algo, use só o que estiver nos detalhes fornecidos ou conhecimento geral amplamente aceito.
+Regras obrigatórias de conteúdo do Método REC (valem para todo roteiro):
+1. O conteúdo precisa trazer algo novo para quem assiste.
+2. Baixa carga cognitiva: fale para o público, não para outros profissionais da área. Nada de palavras difíceis nem termos técnicos sem explicação; sempre que usar um termo técnico, explique logo em seguida.
+3. Seja breve, sem encher linguiça: diga a mesma coisa com poucas palavras.
+Responda apenas com o roteiro, sem comentários antes ou depois.`;
+
+/** Referência com fala: o roteiro MODELA o vídeo (pedido do Wellington em 11/12), não cria um novo. */
+export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório): não crie um roteiro novo inspirado na referência. Modele o vídeo de referência:
+- Divida a fala da referência em blocos (ex.: gancho, prova ou caso, desenvolvimento, quebra de objeção, virada, chamada) e reproduza os mesmos blocos, na mesma ordem e com o mesmo peso de cada um.
+- Mantenha o mesmo tipo de gancho, o mesmo ritmo de frases, os mesmos recursos (perguntas, contraste, listas, repetições) e o mesmo tipo de chamada final.
+- Troque só o assunto e o recheio, adaptando ao tópico e ao título deste vídeo.
+- Não copie frases da referência palavra por palavra e não use dados, números, nomes ou casos dela como se fossem do cliente; onde a referência usa um caso ou número real, deixe um marcador entre parênteses, como (coloque aqui o seu caso), para o cliente inserir o dele.
+- As estruturas do Método REC abaixo se encaixam dentro dessa modelagem, sem mudar a ordem dos blocos.`;
+
+export function buildPrompt(input: RoteiroInput) {
+  const r = wordRange(input.seconds);
+  const estruturas = ESTRUTURAS.filter((e) => input.estruturas.includes(e.key));
+  const lines = [
+    `Tópico do vídeo: ${input.topic}`,
+    `Título do vídeo: ${input.title}`,
+    funilPrompt(input.funis),
+    `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
+  ];
+  if (input.perfil) lines.unshift(perfilPrompt(input.perfil), "");
+  const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");
+  const notas = input.detalhes.filter((d) => d.kind === "NOTA");
+  const pdfs = input.detalhes.filter((d) => d.kind === "PDF");
+  if (insta.length || notas.length || pdfs.length) {
+    lines.push("", "Detalhes para usar no roteiro:");
+    for (const d of insta) lines.push(`- Referência do Instagram: ${d.url}${d.note ? `\n  Fala do vídeo de referência:\n"""\n${d.note}\n"""` : " (fala não informada: você não consegue abrir o link)"}`);
+    for (const d of notas) lines.push(`- Nota: ${d.text}`);
+    for (const d of pdfs) lines.push(`- PDF anexado: ${d.name} (use o conteúdo dele)`);
+  }
+  if (insta.some((d) => d.note)) lines.push("", MODELAGEM);
+  if (estruturas.length) {
+    lines.push("", "Estruturas do Método REC a aplicar:");
+    for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);
+  }
+  // Templates de headline do caderno: memória fixa da IA, valem para todo roteiro (não aparecem na tela).
+  lines.push("", `Gatilhos de gancho viral do Método REC (memória fixa, use como inspiração):\n${GANCHOS_VIRAIS}`);
+  lines.push("", headlineTemplatesPrompt());
+  return lines.join("\n");
+}
+
+
+export function inspirePrompt(kind: "topico" | "titulo", topic: string, title: string, perfil?: PerfilCliente) {
+  const ctx = perfil ? `${perfilPrompt(perfil)}\n\n` : "";
+  if (kind === "topico") {
+    return ctx + (topic.trim()
+      ? `Melhore e detalhe este tema de vídeo em 2 ou 3 frases, mantendo a ideia: "${topic.trim()}". Responda só com o tema.`
+      : perfil
+        ? "Sugira um tema de vídeo para o Instagram deste cliente, pensando no público dele. Descreva em 2 ou 3 frases. Responda só com o tema."
+        : "Sugira um tema de vídeo para o Instagram da REC Producer, produtora de vídeo (bastidores, dicas de vídeo para empresas, produção audiovisual). Descreva em 2 ou 3 frases. Responda só com o tema.");
+  }
+  return ctx + `Crie um título chamativo e verdadeiro para um vídeo sobre: "${topic.trim()}".${title.trim() ? ` Diferente deste: "${title.trim()}".` : ""} Use um dos ganchos virais ou templates de headline abaixo como inspiração.\n\n${GANCHOS_VIRAIS}\n\n${headlineTemplatesPrompt()}\n\nResponda só com o título, sem aspas.`;
+}

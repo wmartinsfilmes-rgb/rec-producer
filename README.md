@@ -29,13 +29,22 @@ pnpm typecheck
 pnpm exec playwright test
 ```
 
-## Implantação (Vercel)
+## Implantação (Cloudflare Workers + Supabase)
 
-1. Importe o repositório na Vercel, região `gru1` (São Paulo).
-2. Crie o projeto no Supabase na região São Paulo. Em Connect, copie a string do Transaction pooler para `DATABASE_URL` e a do Session pooler para `DIRECT_URL`. Configure essas e as demais variáveis do `.env.example` na Vercel.
-3. Comando de build: `pnpm db:migrate && pnpm build`.
-4. Domínio: adicione `ap.recproducer.com.br` no projeto e crie o CNAME indicado pela Vercel no DNS.
-5. Abra `/instalacao`, informe o `SETUP_TOKEN` e crie o primeiro administrador com a senha dele.
+O sistema roda no Cloudflare Workers com o adaptador OpenNext, em `https://app.recproducer.com.br`.
+
+1. Banco: projeto Supabase "REC Producer". As migrations já foram aplicadas; as novas rodam na publicação quando `DIRECT_URL` (Session pooler, porta 5432) está nas variáveis de build.
+2. Workers Builds (painel do Cloudflare > Workers > rec-producer > Settings > Build), ligado a este repositório:
+   - comando de build: `pnpm cf:build`
+   - comando de deploy: `pnpm cf:deploy`
+   - variável de build (Secret): `DIRECT_URL`
+3. Segredos do Worker (Settings > Variables and Secrets, tipo **Secret**): `DATABASE_URL` (Transaction pooler, porta 6543), `BETTER_AUTH_SECRET`, `SETUP_TOKEN` e, quando usados, `ZERNIO_API_KEY`, `ANTHROPIC_API_KEY`, `EMAIL_*`, `ASAAS_*`, `INSTAGRAM_*`. `BETTER_AUTH_URL` já vem do `wrangler.jsonc`.
+4. Fotos e vídeos dos posts ficam no R2, bucket `rec-producer-midia` (binding `MIDIA`).
+5. O domínio `app.recproducer.com.br` é criado pelo próprio deploy (rota `custom_domain` no `wrangler.jsonc`).
+6. Abra `/instalacao`, informe o `SETUP_TOKEN` e crie o primeiro administrador com a senha dele.
+
+Testar no simulador do Workers: crie `.dev.vars` (mesmas variáveis, banco local) e rode `pnpm cf:build && pnpm exec wrangler dev --local-upstream localhost:8787`.
+O tamanho do sistema publicado (~5,3 MB compactado) exige o plano Workers Paid.
 
 ## Fases
 

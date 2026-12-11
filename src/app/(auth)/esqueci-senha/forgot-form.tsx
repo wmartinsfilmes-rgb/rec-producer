@@ -24,7 +24,7 @@ export function ForgotForm({ mail }: { mail: boolean }) {
 
   return (
     <Card className="p-6">
-      <h1 className="mb-1 text-xl font-semibold">Recuperar senha</h1>
+      <h1 className="mb-1 text-2xl font-medium tracking-tight">Recuperar senha</h1>
       {mail && <p className="mb-6 text-sm text-zinc-500">Enviaremos um link válido por 1 hora.</p>}
       {!mail ? (
         <Alert tone="info">Peça a um administrador do sistema um link de acesso. Ele gera o link em Configurações › Usuários e envia para você.</Alert>

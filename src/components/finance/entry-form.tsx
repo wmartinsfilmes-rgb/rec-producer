@@ -108,7 +108,7 @@ export function EntryForm({
           </Select>
         </Field>
         {type === "RECEITA" && (
-          <Field label="Nota fiscal emitida?" htmlFor="invoiceIssued" error={e.invoiceIssued}>
+          <Field label="Tem nota fiscal (NF)?" htmlFor="invoiceIssued" error={e.invoiceIssued}>
             <Select id="invoiceIssued" name="invoiceIssued" defaultValue={values.invoiceIssued}>
               <option value="">Não informado</option>
               <option value="sim">Sim</option>

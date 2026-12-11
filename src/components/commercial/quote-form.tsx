@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { saveQuote } from "@/app/(app)/comercial/actions";
-import { centsToInput, formatBRL, lineTotal, parseBRL, parseQuantity } from "@/lib/money";
+import { centsToInput, lineTotal, parseBRL, parseQuantity } from "@/lib/money";
 import { Button, Field, Input, Select, Textarea } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
@@ -100,7 +101,7 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
                   <Input id={`price-${r.key}`} value={r.unitPrice} inputMode="decimal" placeholder="0,00" onChange={(ev) => set(r.key, { unitPrice: ev.target.value })} />
                 </div>
                 <div className="flex items-end justify-between gap-2 sm:col-span-5">
-                  <p className="pb-2 text-sm">Total do item: <strong className="tabular-nums">{formatBRL(lt)}</strong></p>
+                  <p className="pb-2 text-sm">Total do item: <strong className="tabular-nums"><Brl cents={lt} /></strong></p>
                   {rows.length > 1 && (
                     <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800" aria-label={`Remover item ${idx + 1}`}>
                       <Trash2 className="size-4" />
@@ -122,11 +123,11 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
           <Field label="Observações" htmlFor="notes" error={e.notes}><Textarea id="notes" name="notes" defaultValue={values.notes} rows={3} maxLength={4000} /></Field>
         </div>
         <div className="space-y-2 rounded-lg bg-zinc-50 p-4 text-sm dark:bg-zinc-800/50">
-          <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatBRL(totals.sub)}</span></div>
+          <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums"><Brl cents={totals.sub} /></span></div>
           <Field label="Desconto (R$)" htmlFor="discount" error={e.discount}>
             <Input id="discount" name="discount" value={discount} onChange={(ev) => setDiscount(ev.target.value)} inputMode="decimal" placeholder="0,00" />
           </Field>
-          <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-semibold dark:border-zinc-700"><span>Total</span><span className="tabular-nums" data-testid="quote-total">{formatBRL(totals.total)}</span></div>
+          <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-semibold dark:border-zinc-700"><span>Total</span><span className="tabular-nums" data-testid="quote-total"><Brl cents={totals.total} /></span></div>
         </div>
       </div>
 

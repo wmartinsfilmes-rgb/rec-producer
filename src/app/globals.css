@@ -1,16 +1,73 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Identidade da REC Producer (site recproducer.com.br): vinho #971B2F e grafite #1D252D */
-  --font-sans: var(--font-readex), ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #fbeef0;
-  --color-brand-100: #f5d5da;
-  --color-brand-500: #b0243b;
-  --color-brand-600: #971b2f;
-  --color-brand-700: #7a1626;
-  --color-ink-800: #333f48;
-  --color-ink-900: #1d252d;
+  /* Identidade visual 2 (dez/2026): base clara e fria, azul cobalto como cor principal,
+     laranja como destaque de ação, grafite quase preto para contraste. Fonte Geist + Geist Mono. */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Azul cobalto (links, seleção, foco, painéis em degradê) */
+  --color-brand-50: #eef3fb;
+  --color-brand-100: #dce6f6;
+  --color-brand-500: #4a72be;
+  --color-brand-600: #2f5aa8;
+  --color-brand-700: #244789;
+  --color-brand-800: #1d3a70;
+  --color-brand-900: #162c55;
+
+  /* Laranja de destaque (botão principal, alertas de atenção) */
+  --color-accent-50: #fff1ea;
+  --color-accent-100: #ffdccb;
+  --color-accent-500: #f07a45;
+  --color-accent-600: #e8622c;
+  --color-accent-700: #c24e1c;
+
+  /* Grafite */
+  --color-ink-800: #272c35;
+  --color-ink-900: #16191f;
+
+  /* Neutros frios (substituem o cinza padrão em todo o sistema) */
+  --color-zinc-50: #f1f4f8;
+  --color-zinc-100: #e8edf3;
+  --color-zinc-200: #dce3eb;
+  --color-zinc-300: #c5ced9;
+  --color-zinc-400: #97a2b0;
+  --color-zinc-500: #6b7685;
+  --color-zinc-600: #515b69;
+  --color-zinc-700: #3d4552;
+  --color-zinc-800: #272c35;
+  --color-zinc-900: #1a1e25;
+  --color-zinc-950: #111318;
 }
 
 html { color-scheme: light dark; }
 body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100; }
+
+/* Rótulo técnico em monoespaçada, ex.: FINANCEIRO */
+.eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.08em] text-zinc-500; }
+
+/* Painel em degradê azul, com linhas finas de grade */
+.panel-cobalt {
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgb(255 255 255 / 0.14), transparent 55%),
+    linear-gradient(135deg, #1d3a70 0%, #2f5aa8 55%, #4a72be 100%);
+}
+.grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 96px 96px;
+}
+
+/* Olhinho: com os valores escondidos, todo R$ marcado com .valor fica borrado (como em app de banco). */
+[data-ocultar="1"] .valor {
+  filter: blur(7px);
+  user-select: none;
+}
+[data-ocultar="1"] .valor-grafico .recharts-cartesian-axis-tick-value,
+[data-ocultar="1"] .valor-grafico .recharts-tooltip-wrapper {
+  filter: blur(6px);
+}
+@media print {
+  [data-ocultar="1"] .valor { filter: none; }
+}

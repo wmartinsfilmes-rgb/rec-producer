@@ -1,0 +1,31 @@
+// Publicação no Cloudflare Workers (adaptador OpenNext).
+// Segredos (DATABASE_URL, BETTER_AUTH_SECRET etc.) NÃO ficam aqui: são cadastrados no painel
+// do Cloudflare, em Workers > rec-producer > Settings > Variables and Secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rec-producer",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "rec-producer" }
+  ],
+  // Endereço do sistema. O Cloudflare cria o registro de DNS sozinho na primeira publicação.
+  "routes": [
+    { "pattern": "app.recproducer.com.br", "custom_domain": true }
+  ],
+  // Fotos e vídeos dos posts.
+  "r2_buckets": [
+    { "binding": "MIDIA", "bucket_name": "rec-producer-midia" }
+  ],
+  "vars": {
+    "BETTER_AUTH_URL": "https://app.recproducer.com.br"
+  },
+  // O banco (Supabase) fica nos EUA: o Cloudflare roda o sistema perto dele quando isso deixa as telas mais rápidas.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true }
+}

@@ -388,3 +388,52 @@ export async function undoImport(_: FormState, formData: FormData): Promise<Form
     return { ok: true, message: "Importação desfeita." };
   });
 }
+
+/** "Tem NF?" (sim/não) direto na lista de Contas a receber. */
+export async function setInvoiceFlag(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
+    const v = String(formData.get("invoiceIssued"));
+    if (!e || !["sim", "nao"].includes(v)) return { message: "Operação inválida." };
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({ where: { id: e.id }, data: { invoiceIssued: v === "sim" } });
+      await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Marcou NF ${v === "sim" ? "Sim" : "Não"} em ${e.description}` }, tx);
+    });
+    revalidateFinance();
+    return { ok: true };
+  });
+}
+
+// ---------------- Boleto (Asaas) ----------------
+
+/** Gera o boleto da parcela no Asaas com 1 clique (vendas com forma de pagamento Boleto). */
+export async function generateBoleto(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const { AsaasError, asaasConfigured, createBoleto, ensureCustomer } = await import("@/lib/asaas");
+    if (!asaasConfigured()) return { message: "O Asaas ainda não foi configurado no sistema." };
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null, type: "RECEITA" }, include: { sale: { select: { number: true } } } });
+    if (!e) return { message: "Lançamento não encontrado." };
+    if (e.boletoUrl || e.asaasPaymentId) return { ok: true, message: "Este lançamento já tem boleto.", link: e.boletoUrl ?? e.boletoInvoiceUrl ?? undefined };
+    if (e.paidAt) return { message: "Este lançamento já foi recebido." };
+    if (!e.clientId) return { message: "Ligue o lançamento a um cliente cadastrado para gerar o boleto." };
+    if (!e.dueDate) return { message: "Informe o vencimento do lançamento antes de gerar o boleto." };
+    if (e.dueDate < todayBR()) return { message: "O vencimento já passou. Mude a data do lançamento para hoje ou depois e gere de novo." };
+    try {
+      const customer = await ensureCustomer(e.clientId);
+      const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
+      const p = await createBoleto({ customer, value: e.amount / 100, dueDate: dateStr(e.dueDate)!, description: `${e.description}${parcel}`.slice(0, 500), externalReference: e.id });
+      await db.$transaction(async (tx) => {
+        await tx.financialEntry.update({ where: { id: e.id }, data: { asaasPaymentId: p.id, boletoUrl: p.bankSlipUrl ?? null, boletoInvoiceUrl: p.invoiceUrl ?? null } });
+        await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Gerou boleto no Asaas para ${e.description} (${formatBRL(e.amount)})` }, tx);
+      });
+      revalidateFinance();
+      revalidatePath("/comercial", "layout");
+      return { ok: true, message: "Boleto gerado.", link: p.bankSlipUrl ?? p.invoiceUrl };
+    } catch (err) {
+      if (err instanceof AsaasError) return { message: err.message };
+      throw err;
+    }
+  });
+}

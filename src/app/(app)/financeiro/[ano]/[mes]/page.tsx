@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { MONTHS, addMonths, entryStatus, summarize, todayBR } from "@/lib/finance";
 import { entryInclude, parseYear } from "@/lib/finance-query";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
@@ -95,10 +95,10 @@ export default async function MonthPage({ params, searchParams }: { params: Prom
         }
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Total faturamento" cents={totals.receitas} hint={`Recebido ${formatBRL(totals.recebido)}`} />
-        <Stat label="Total custos" cents={totals.despesas} hint={`Pago ${formatBRL(totals.pago)}`} />
+        <Stat label="Total faturamento" cents={totals.receitas} hint={<>Recebido <Brl cents={totals.recebido} /></>} />
+        <Stat label="Total custos" cents={totals.despesas} hint={<>Pago <Brl cents={totals.pago} /></>} />
         <Stat label="Saldo" cents={totals.saldo} tone="auto" />
-        <Stat label="Em aberto" cents={totals.aReceber - totals.aPagar} tone="auto" hint={`Receber ${formatBRL(totals.aReceber)} · Pagar ${formatBRL(totals.aPagar)}`} />
+        <Stat label="Em aberto" cents={totals.aReceber - totals.aPagar} tone="auto" hint={<>Receber <Brl cents={totals.aReceber} /> · Pagar <Brl cents={totals.aPagar} /></>} />
       </div>
       <Card>
         <form className="grid gap-2 border-b border-zinc-200 p-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-zinc-800">

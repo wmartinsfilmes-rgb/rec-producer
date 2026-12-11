@@ -236,6 +236,11 @@ model Client {
   sales        Sale[]
   contracts    Contract[]
   entries      FinancialEntry[]
+  socialPosts  SocialPost[]
+  adCampaigns  AdCampaign[]
+  perfilConteudo PerfilConteudo?
+  asaasCustomerId String? // cliente correspondente no Asaas
+  events       Event[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime?
@@ -493,6 +498,9 @@ model FinancialEntry {
   categoryId         String?
   category           FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   invoiceIssued      Boolean? // nota fiscal emitida (vazio = não informado)
+  asaasPaymentId     String?            @unique // cobrança (boleto) criada no Asaas
+  boletoUrl          String? // PDF do boleto
+  boletoInvoiceUrl   String? // página de pagamento do Asaas
   installmentNumber  Int?
   installmentTotal   Int?
   installmentGroupId String?
@@ -513,4 +521,283 @@ model FinancialEntry {
   @@index([clientId])
   @@index([installmentGroupId])
   @@map("financial_entries")
+}
+
+// ---------------- Marketing ----------------
+
+enum PostFormat {
+  REELS
+  CARROSSEL
+  FOTO
+  STORY
+}
+
+enum PostStatus {
+  IDEIA
+  PRODUCAO
+  AGENDADO
+  PUBLICADO
+}
+
+/// Post planejado para o Instagram da produtora (ou de um cliente).
+model SocialPost {
+  id          String     @id @default(cuid())
+  title       String
+  format      PostFormat @default(REELS)
+  status      PostStatus @default(IDEIA)
+  scheduledAt DateTime? // data e hora previstas (UTC)
+  caption     String?
+  clientId    String? // vazio = perfil da própria produtora
+  client      Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  link        String? // link do post publicado
+  likes       Int?
+  comments    Int?
+  reach       Int?
+  notes       String?
+  media       PostMedia[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+
+  @@index([scheduledAt])
+  @@map("social_posts")
+}
+
+/// Foto ou vídeo anexado a um post. O arquivo fica no armazenamento (storageKey), nunca no banco.
+model PostMedia {
+  id         String     @id @default(cuid())
+  postId     String
+  post       SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  kind       String // IMAGEM ou VIDEO
+  fileName   String
+  mimeType   String
+  size       Int
+  storageKey String     @unique
+  position   Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([postId, position])
+  @@map("post_media")
+}
+
+/// Modelo de mensagem de WhatsApp; {nome} vira o nome do contato.
+model MessageTemplate {
+  id        String    @id @default(cuid())
+  name      String
+  category  String?
+  body      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@map("message_templates")
+}
+
+enum CampaignStatus {
+  PLANEJADA
+  ATIVA
+  PAUSADA
+  ENCERRADA
+}
+
+/// Campanha de anúncios no Meta (Instagram/Facebook), com verba e resultados lançados à mão por enquanto.
+model AdCampaign {
+  id          String         @id @default(cuid())
+  name        String
+  objective   String // ex.: Mensagens, Alcance, Visitas ao perfil
+  platforms   String // Instagram, Facebook ou Instagram e Facebook
+  status      CampaignStatus @default(PLANEJADA)
+  clientId    String?
+  client      Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  startDate   DateTime?      @db.Date
+  endDate     DateTime?      @db.Date
+  budget      Int? // centavos
+  spent       Int? // centavos
+  results     Int?
+  resultLabel String? // ex.: conversas iniciadas, cliques
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deletedAt   DateTime?
+
+  @@map("ad_campaigns")
+}
+
+enum EventKind {
+  GRAVACAO
+  REUNIAO
+  ENTREGA
+  VISITA
+  OUTRO
+}
+
+/// Compromisso da Agenda. googleEventId fica reservado para a sincronização com o Google Agenda.
+model Event {
+  id            String    @id @default(cuid())
+  title         String
+  kind          EventKind @default(REUNIAO)
+  startsAt      DateTime // UTC
+  endsAt        DateTime? // UTC
+  allDay        Boolean   @default(false)
+  location      String?
+  clientId      String?
+  client        Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  notes         String?
+  googleEventId String?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  @@index([startsAt])
+  @@map("events")
+}
+
+/// Conta do Instagram conectada pelo login oficial da Meta. O token fica cifrado.
+model InstagramAccount {
+  id             String           @id @default(cuid())
+  igUserId       String           @unique
+  username       String
+  name           String?
+  biography      String?
+  website        String?
+  followersCount Int?
+  followsCount   Int?
+  mediaCount     Int?
+  tokenEnc       String
+  tokenExpiresAt DateTime
+  connectedById  String?
+  lastSyncAt     DateTime?
+  lastSyncError  String?
+  days           InstagramDay[]
+  media          InstagramMedia[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@map("instagram_accounts")
+}
+
+/// Números de um dia (fuso de Brasília), lidos da API: seguidores no fim do dia e interações do dia.
+model InstagramDay {
+  id        String           @id @default(cuid())
+  accountId String
+  account   InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  date      DateTime         @db.Date
+  followers Int? // total de seguidores (foto tirada na sincronização)
+  follows   Int? // novos seguidores no dia
+  unfollows Int? // deixaram de seguir no dia
+  likes     Int?
+  comments  Int?
+  reach     Int?
+  updatedAt DateTime         @updatedAt
+
+  @@unique([accountId, date])
+  @@map("instagram_days")
+}
+
+/// Cópia das publicações do perfil, para a grade no estilo do Instagram.
+model InstagramMedia {
+  id            String           @id @default(cuid())
+  accountId     String
+  account       InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  igMediaId     String           @unique
+  caption       String?
+  mediaType     String
+  mediaUrl      String?
+  thumbnailUrl  String?
+  permalink     String?
+  timestamp     DateTime
+  likeCount     Int?
+  commentsCount Int?
+  updatedAt     DateTime         @updatedAt
+
+  @@index([accountId, timestamp])
+  @@map("instagram_media")
+}
+
+// ---------------- Radar REC (referências do nicho) ----------------
+
+enum RadarKind {
+  PERFIL
+  HASHTAG
+}
+
+/// Perfil (@usuario) ou hashtag do nicho acompanhado pelo Radar REC.
+model RadarSource {
+  id        String      @id @default(cuid())
+  kind      RadarKind
+  value     String // usuário sem @ ou hashtag sem #, em minúsculas
+  notes     String?
+  items     RadarItem[]
+  createdAt DateTime    @default(now())
+  deletedAt DateTime?
+
+  @@map("radar_sources")
+}
+
+/// Publicação de referência: salva à mão ou trazida pela busca automática.
+model RadarItem {
+  id         String       @id @default(cuid())
+  sourceId   String?
+  source     RadarSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  permalink  String
+  author     String?
+  caption    String?
+  mediaType  String?
+  likes      Int?
+  comments   Int?
+  views      Int?
+  postedAt   DateTime?
+  score      Float? // engajamento em relação à média do perfil (1 = na média)
+  origin     String       @default("MANUAL") // MANUAL ou INSTAGRAM
+  notes      String?
+  ideaPostId String? // post planejado criado a partir desta referência
+  createdAt  DateTime     @default(now())
+  deletedAt  DateTime?
+
+  @@index([createdAt])
+  @@map("radar_items")
+}
+
+/// Método REC · Roteiro gerado pela IA a partir de tópico, título, detalhes e estruturas.
+model Roteiro {
+  id          String    @id @default(cuid())
+  topic       String
+  title       String
+  details     Json      @default("[]")
+  structures  String[]
+  durationSec Int
+  funnels     String[]  @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
+  perfilId    String? // perfil do cliente para quem o roteiro foi feito
+  perfil      PerfilConteudo? @relation(fields: [perfilId], references: [id], onDelete: SetNull)
+  content     String
+  model       String
+  words       Int
+  createdById String?
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  @@index([createdAt])
+  @@map("roteiros")
+}
+
+/// Perfil de conteúdo de um cliente (Método REC): a IA escreve os roteiros para ele.
+model PerfilConteudo {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  instagram    String?
+  niche        String // nicho / segmento
+  city         String?
+  audience     String // público-alvo
+  offer        String? // produtos e serviços
+  differentials String?
+  tone         String? // tom de voz
+  cta          String? // chamada preferida
+  notes        String?
+  roteiros     Roteiro[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("perfis_conteudo")
 }

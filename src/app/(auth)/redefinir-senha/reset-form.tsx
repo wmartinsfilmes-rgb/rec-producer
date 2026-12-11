@@ -40,7 +40,7 @@ export function ResetForm() {
 
   return (
     <Card className="p-6">
-      <h1 className="mb-1 text-xl font-semibold">Definir senha</h1>
+      <h1 className="mb-1 text-2xl font-medium tracking-tight">Definir senha</h1>
       <p className="mb-6 text-sm text-zinc-500">Mínimo de 10 caracteres.</p>
       <form onSubmit={onSubmit} className="space-y-4">
         {error && <Alert>{error}</Alert>}

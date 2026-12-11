@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { MONTHS, MONTHS_SHORT, summarize, todayBR } from "@/lib/finance";
 import { parseYear, yearsWithEntries } from "@/lib/finance-query";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { Button, Card, PageHeader } from "@/components/ui";
 import { MonthChart } from "@/components/finance/month-chart";
@@ -50,10 +50,10 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
       </nav>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Faturamento no ano" cents={total.receitas} hint={`Recebido ${formatBRL(total.recebido)}`} />
-        <Stat label="Custos no ano" cents={total.despesas} hint={`Pago ${formatBRL(total.pago)}`} />
+        <Stat label="Faturamento no ano" cents={total.receitas} hint={<>Recebido <Brl cents={total.recebido} /></>} />
+        <Stat label="Custos no ano" cents={total.despesas} hint={<>Pago <Brl cents={total.pago} /></>} />
         <Stat label="Saldo do ano" cents={total.saldo} tone="auto" />
-        <Stat label="A receber" cents={total.aReceber} hint={total.vencidoReceber ? `${formatBRL(total.vencidoReceber)} vencido` : "Nada vencido"} />
+        <Stat label="A receber" cents={total.aReceber} hint={total.vencidoReceber ? <><Brl cents={total.vencidoReceber} /> vencido</> : "Nada vencido"} />
       </div>
 
       {entries.length > 0 && (
@@ -77,8 +77,8 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
               <div className="flex justify-between border-t border-zinc-100 pt-1 font-semibold dark:border-zinc-800"><dt>Saldo</dt><dd><Money cents={m.saldo} tone="auto" /></dd></div>
               {(m.vencidoReceber > 0 || m.vencidoPagar > 0) && (
                 <div className="pt-1 text-xs text-red-700 dark:text-red-400">
-                  {m.vencidoReceber > 0 && <p>{formatBRL(m.vencidoReceber)} a receber vencido</p>}
-                  {m.vencidoPagar > 0 && <p>{formatBRL(m.vencidoPagar)} a pagar vencido</p>}
+                  {m.vencidoReceber > 0 && <p><Brl cents={m.vencidoReceber} /> a receber vencido</p>}
+                  {m.vencidoPagar > 0 && <p><Brl cents={m.vencidoPagar} /> a pagar vencido</p>}
                 </div>
               )}
             </dl>

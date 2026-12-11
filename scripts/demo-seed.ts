@@ -7,6 +7,7 @@ import { hashPassword } from "better-auth/crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { allPermissions } from "../src/lib/permissions";
+import { seedMarketing } from "./demo-marketing";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -104,6 +105,7 @@ async function main() {
     const due = d(`${year}-${mm}-10`);
     await db.financialEntry.create({ data: { type: "DESPESA", description: "Aluguel do estúdio (exemplo)", counterparty: "Imobiliária Exemplo", amount: 150000, competenceYear: year, competenceMonth: m, dueDate: due, paidAt: due.toISOString().slice(0, 10) < todayStr && m !== today.getUTCMonth() ? due : null, accountId: acc["Conta A (exemplo)"], categoryId: catFixed } });
   }
+  await seedMarketing(db);
   console.log("Dados de demonstração criados. Login: demo@exemplo.local / Demonstracao#2026");
 }
 

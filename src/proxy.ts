@@ -17,5 +17,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
+  // api/marketing/midia fica de fora: o envio de vídeos é grande e a rota confere a sessão sozinha.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/marketing/midia|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
 };

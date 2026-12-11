@@ -1,10 +1,10 @@
 import { todayBR } from "@/lib/finance";
+import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Printer } from "lucide-react";
 import { db } from "@/lib/db";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_TONE, quoteCode, saleCode } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { formatDateTime } from "@/lib/utils";
@@ -52,15 +52,15 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
                     <tr key={i.id}>
                       <td className={tdClass}>{i.description}</td>
                       <td className={`${tdClass} whitespace-nowrap text-right`}>{String(i.quantity).replace(".", ",")} {i.unit}</td>
-                      <td className={`${tdClass} text-right tabular-nums`}>{formatBRL(i.unitPrice)}</td>
-                      <td className={`${tdClass} text-right tabular-nums`}>{formatBRL(i.total)}</td>
+                      <td className={`${tdClass} text-right tabular-nums`}><Brl cents={i.unitPrice} /></td>
+                      <td className={`${tdClass} text-right tabular-nums`}><Brl cents={i.total} /></td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="border-t border-zinc-200 text-sm dark:border-zinc-700">
-                  <tr><td className={tdClass} colSpan={3}>Subtotal</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(q.subtotal)}</td></tr>
-                  {q.discount > 0 && <tr><td className={tdClass} colSpan={3}>Desconto</td><td className={`${tdClass} text-right tabular-nums`}>− {formatBRL(q.discount)}</td></tr>}
-                  <tr className="font-semibold"><td className={tdClass} colSpan={3}>Total</td><td className={`${tdClass} text-right text-base tabular-nums`}>{formatBRL(q.total)}</td></tr>
+                  <tr><td className={tdClass} colSpan={3}>Subtotal</td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={q.subtotal} /></td></tr>
+                  {q.discount > 0 && <tr><td className={tdClass} colSpan={3}>Desconto</td><td className={`${tdClass} text-right tabular-nums`}>− <Brl cents={q.discount} /></td></tr>}
+                  <tr className="font-semibold"><td className={tdClass} colSpan={3}>Total</td><td className={`${tdClass} text-right text-base tabular-nums`}><Brl cents={q.total} /></td></tr>
                 </tfoot>
               </table>
             </div>

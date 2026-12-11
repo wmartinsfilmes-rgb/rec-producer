@@ -37,7 +37,7 @@ export function LoginForm() {
 
   return (
     <Card className="p-6">
-      <h1 className="mb-1 text-xl font-semibold">Entrar</h1>
+      <h1 className="mb-1 text-2xl font-medium tracking-tight">Entrar</h1>
       <p className="mb-6 text-sm text-zinc-500">Use o e-mail e a senha do seu convite.</p>
       <form onSubmit={onSubmit} className="space-y-4">
         {params.get("senha") === "redefinida" && <Alert tone="success">Senha definida. Entre com a nova senha.</Alert>}

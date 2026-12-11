@@ -7,7 +7,7 @@ const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFra
 
 export function MonthChart({ data }: { data: { label: string; receitas: number; despesas: number }[] }) {
   return (
-    <div className="h-64 w-full" role="img" aria-label="Gráfico de faturamento e custos por mês">
+    <div className="valor-grafico h-64 w-full" role="img" aria-label="Gráfico de faturamento e custos por mês">
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
           <CartesianGrid vertical={false} stroke="#e4e4e7" />

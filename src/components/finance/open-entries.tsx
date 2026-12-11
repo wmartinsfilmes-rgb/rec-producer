@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { db } from "@/lib/db";
 import { MONTHS_SHORT, entryStatus, todayBR } from "@/lib/finance";
 import { entryInclude } from "@/lib/finance-query";
-import { formatBRL } from "@/lib/money";
 import { can, type CurrentUser } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Card, Input, PageHeader, Select, Button, tdClass, thClass } from "@/components/ui";
@@ -10,6 +10,9 @@ import { ActionButton } from "@/components/action-buttons";
 import { markPaid } from "@/app/(app)/financeiro/actions";
 import { Money, Stat } from "./money-cell";
 import { StatusBadge } from "./status-badge";
+import { NfCell } from "./nf-cell";
+import { BoletoCell } from "./boleto-cell";
+import { asaasConfigured } from "@/lib/asaas";
 
 /** Contas a receber / a pagar: tudo que está em aberto, vencidos primeiro. */
 export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser; type: "RECEITA" | "DESPESA"; sp: { q?: string; situacao?: string; conta?: string }; basePath: string }) {
@@ -65,7 +68,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
           {filtered && <Link href={basePath} className="text-sm text-zinc-500 hover:underline">Limpar filtros</Link>}
         </form>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <table className={isIn ? "w-full min-w-[960px]" : "w-full min-w-[760px]"}>
             <thead className="border-b border-zinc-200 dark:border-zinc-800">
               <tr>
                 <th className={thClass}>Vencimento</th>
@@ -73,13 +76,14 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
                 <th className={thClass}>Mês</th>
                 <th className={thClass}>Conta</th>
                 <th className={`${thClass} text-right`}>Valor</th>
+                {isIn && <th className={thClass}>NF</th>}
                 <th className={thClass}>Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nada com esses filtros." : `Nada ${isIn ? "a receber" : "a pagar"} em aberto.`}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={isIn ? 7 : 6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nada com esses filtros." : `Nada ${isIn ? "a receber" : "a pagar"} em aberto.`}</td></tr>}
               {rows.map((r) => (
-                <tr key={r.id} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
+                <tr key={r.id} data-entry={r.description} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
                   <td className={`${tdClass} whitespace-nowrap`}>{formatDate(r.dueDate) || <span className="text-zinc-400">Sem data</span>}</td>
                   <td className={tdClass}>
                     <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{r.description}</Link>
@@ -88,9 +92,11 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
                   <td className={tdClass}><Link href={`/financeiro/${r.competenceYear}/${r.competenceMonth}`} className="text-zinc-600 hover:underline">{MONTHS_SHORT[r.competenceMonth - 1]}/{r.competenceYear}</Link></td>
                   <td className={`${tdClass} text-zinc-600`}>{r.account?.name ?? "—"}</td>
                   <td className={`${tdClass} text-right`}><Money cents={r.amount} tone={isIn ? undefined : "out"} /></td>
+                  {isIn && <td className={tdClass}><NfCell id={r.id} value={r.invoiceIssued} canEdit={canEdit} /></td>}
                   <td className={tdClass}>
                     <div className="flex items-center gap-2">
                       <StatusBadge entry={r} today={today} />
+                      {isIn && (r.sale?.paymentMethod === "Boleto" || r.boletoUrl) && <BoletoCell id={r.id} url={r.boletoUrl ?? r.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={canEdit} />}
                       {canEdit && <ActionButton action={markPaid} fields={{ id: r.id, paidAt: toDateInput(today) }} label={isIn ? "Recebi hoje" : "Paguei hoje"} pendingText="…" />}
                     </div>
                   </td>
@@ -99,7 +105,9 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
             </tbody>
           </table>
         </div>
-        {rows.length === 500 && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Mostrando os 500 primeiros. Use os filtros para ver o resto. Total exibido: {formatBRL(sum(rows))}.</p>}
+        {isIn && !asaasConfigured() && rows.some((r) => r.sale?.paymentMethod === "Boleto") && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Para gerar boletos com 1 clique, falta configurar a chave do Asaas no sistema.</p>}
+        {isIn && rows.some((r) => r.invoiceIssued) && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">O botão Gerar NF será ligado ao sistema emissor de notas na fase de Integrações. Por enquanto ele fica desativado.</p>}
+        {rows.length === 500 && <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">Mostrando os 500 primeiros. Use os filtros para ver o resto. Total exibido: <Brl cents={sum(rows)} />.</p>}
       </Card>
     </>
   );

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Brl } from "@/components/finance/money-cell";
 import { useActionState } from "react";
 import { importSpreadsheet } from "@/app/(app)/financeiro/actions";
 import { MONTHS } from "@/lib/finance";
-import { formatBRL } from "@/lib/money";
 import { Alert, Button, Field, Input, tdClass, thClass } from "../ui";
 import { ActionForm, FormMessage } from "../form-bits";
 
@@ -39,10 +39,10 @@ export function ImportForm() {
                   <thead className="bg-zinc-50 dark:bg-zinc-800/50"><tr><th className={thClass}>{y}</th><th className={thClass}>Linhas</th><th className={`${thClass} text-right`}>Total fat</th><th className={`${thClass} text-right`}>Total cust</th><th className={`${thClass} text-right`}>Saldo</th></tr></thead>
                   <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                     {ms.map((m) => (
-                      <tr key={m.month}><td className={tdClass}>{MONTHS[m.month - 1]}</td><td className={tdClass}>{m.rows}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(m.revenue)}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(m.cost)}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(m.revenue - m.cost)}</td></tr>
+                      <tr key={m.month}><td className={tdClass}>{MONTHS[m.month - 1]}</td><td className={tdClass}>{m.rows}</td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={m.revenue} /></td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={m.cost} /></td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={m.revenue - m.cost} /></td></tr>
                     ))}
                   </tbody>
-                  <tfoot className="border-t border-zinc-200 font-semibold dark:border-zinc-700"><tr><td className={tdClass} colSpan={2}>Total {y}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(sum("revenue"))}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(sum("cost"))}</td><td className={`${tdClass} text-right tabular-nums`}>{formatBRL(sum("revenue") - sum("cost"))}</td></tr></tfoot>
+                  <tfoot className="border-t border-zinc-200 font-semibold dark:border-zinc-700"><tr><td className={tdClass} colSpan={2}>Total {y}</td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={sum("revenue")} /></td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={sum("cost")} /></td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={sum("revenue") - sum("cost")} /></td></tr></tfoot>
                 </table>
               </div>
             );
