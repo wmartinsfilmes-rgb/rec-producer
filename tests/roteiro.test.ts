@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, countWords, formatDuracao, formatWordRange, narrationOnly, wordRange } from "../src/lib/roteiro";
+import { buildPrompt, countWords, formatDuracao, inspirePrompt, formatWordRange, narrationOnly, wordRange } from "../src/lib/roteiro";
 
 const script = "## Abertura\n\n[Close na câmera]\n\nO seu vídeo começa aqui.\n\nVeja [aponta para a tela] isto.\n\n## Fechamento\n\nAté o próximo!";
 
@@ -29,5 +29,14 @@ describe("roteiro", () => {
     expect(p).not.toContain("Loops abertos");
     expect(p).toContain("https://www.instagram.com/reel/x/");
     expect(p).toContain("PDF anexado: a.pdf");
+  });
+});
+
+describe("ganchos virais", () => {
+  it("entram no prompt quando a estrutura está marcada e no Inspirar título", () => {
+    const p = buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: ["ganchos"], detalhes: [] });
+    for (const g of ["Recompensa", "Mistério", "Reconhecimento", "Popularidade", "Autoridade", "Disrupção", "engenharia reversa", "não copie as frases"]) expect(p).toContain(g);
+    expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: ["loops"], detalhes: [] })).not.toContain("Recompensa");
+    expect(inspirePrompt("titulo", "vídeo institucional", "")).toContain("Disrupção");
   });
 });

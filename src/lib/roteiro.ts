@@ -1,9 +1,24 @@
 // Método REC · Roteiros: estruturas, faixa de palavras, prompt e "só narração". Sem dependências de servidor.
 
+/**
+ * Ganchos virais do Método REC (configuração enviada pelo Wellington em 11/12/2026).
+ * Os exemplos são só inspiração de FORMA: a IA adapta ao tema, nunca copia.
+ */
+export const GANCHOS_VIRAIS = `Comece direto com um gancho: a primeira frase prende a atenção, sem apresentação nem saudação, e já planta a primeira curiosidade. Escolha o gatilho que mais combina com o tema (ou combine dois):
+• Recompensa: promete um ganho rápido e concreto. Forma: "Me dê 60 segundos que eu vou te ajudar a...". Ex.: "É o fim do filé de frango ressecado. Com essas 10 técnicas você nunca mais vai errar."
+• Mistério: anuncia uma causa ou verdade escondida. Ex.: "O Instagram derrubou o alcance dos seus posts por 3 motivos."; "O que realmente acontece com seu cérebro quando você toma creatina."
+• Reconhecimento: cita uma característica do público para a pessoa sentir que é com ela. Ex.: "Todos os brasileiros que têm casas de aluguel precisam saber disso em 2026 antes que seja tarde."; "Três vitaminas para mulher com cabelo caindo no ralo do banheiro."
+• Popularidade: usa uma pessoa ou assunto popular e vira a leitura comum. Ex.: "O Trump não bloqueou os vistos porque odeia imigrantes. O motivo é muito mais sério." Bom para destravar o perfil.
+• Autoridade: parte da profissão ou de um resultado de quem fala. Ex.: "Produtos que eu jamais usaria na minha pele como dermatologista."; "Como agente de viagem, vou te falar a melhor data para comprar sua viagem."; "Depois de 1 ano sem furar a dieta, preciso falar sobre disciplina."
+• Disrupção: uma afirmação que contraria o senso comum. Ex.: "O Neymar não é pago para jogar futebol."
+Formas de escala: (1) repetir em outro vídeo um tema que já viralizou; (2) a estrutura "não é X, não é Y, não é Z", ex.: "O maior veneno para sua pele não é o sol, não é a idade e muito menos o excesso de maquiagem."
+Criação de headline por engenharia reversa: pegue um gancho viral de outra área e traga para o tema. Ex.: "Quem foi que decidiu que criança precisa estudar em tempo integral?" vira, para arquitetos, "Quem foi que decidiu que as casas deveriam deixar de ser assim e começar a ser assim?".
+Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não copie as frases e não traga fatos, números ou afirmações dos exemplos para o roteiro.`;
+
 export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
 
 /**
- * As 6 estruturas do Método REC. As instruções abaixo são PROVISÓRIAS, tiradas das descrições
+ * As 6 estruturas do Método REC. Ganchos virais já tem a configuração do Wellington; as outras ainda são PROVISÓRIAS, tiradas das descrições
  * da tela; o Wellington vai mandar a configuração definitiva de cada uma.
  */
 export const ESTRUTURAS: Estrutura[] = [
@@ -12,7 +27,7 @@ export const ESTRUTURAS: Estrutura[] = [
     label: "Ganchos virais",
     description: "Abre direto com uma primeira frase que prende e já planta a primeira curiosidade.",
     padrao: true,
-    instrucoes: "Comece direto com uma primeira frase forte que prenda a atenção, sem apresentação nem saudação, e já plante a primeira curiosidade.",
+    instrucoes: GANCHOS_VIRAIS,
   },
   {
     key: "loops",
@@ -175,5 +190,5 @@ export function inspirePrompt(kind: "topico" | "titulo", topic: string, title: s
       ? `Melhore e detalhe este tema de vídeo em 2 ou 3 frases, mantendo a ideia: "${topic.trim()}". Responda só com o tema.`
       : "Sugira um tema de vídeo para o Instagram da REC Producer, produtora de vídeo (bastidores, dicas de vídeo para empresas, produção audiovisual). Descreva em 2 ou 3 frases. Responda só com o tema.";
   }
-  return `Crie um título chamativo e verdadeiro para um vídeo sobre: "${topic.trim()}".${title.trim() ? ` Diferente deste: "${title.trim()}".` : ""} Responda só com o título, sem aspas.`;
+  return `Crie um título chamativo e verdadeiro para um vídeo sobre: "${topic.trim()}".${title.trim() ? ` Diferente deste: "${title.trim()}".` : ""} Use um dos ganchos virais abaixo como inspiração.\n\n${GANCHOS_VIRAIS}\n\nResponda só com o título, sem aspas.`;
 }
