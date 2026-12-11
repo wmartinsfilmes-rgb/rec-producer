@@ -153,6 +153,10 @@ Formato obrigatório:
 - Indicações de cena e de imagem vão sozinhas numa linha, entre colchetes, ex.: [Close nas mãos montando a câmera].
 - Todo o resto é a narração, em parágrafos curtos.
 Não invente dados, números, estudos ou nomes reais; quando citar algo, use só o que estiver nos detalhes fornecidos ou conhecimento geral amplamente aceito.
+Regras obrigatórias de conteúdo do Método REC (valem para todo roteiro):
+1. O conteúdo precisa trazer algo novo para quem assiste.
+2. Baixa carga cognitiva: fale para o público, não para outros profissionais da área. Nada de palavras difíceis nem termos técnicos sem explicação; sempre que usar um termo técnico, explique logo em seguida.
+3. Seja breve, sem encher linguiça: diga a mesma coisa com poucas palavras.
 Responda apenas com o roteiro, sem comentários antes ou depois.`;
 
 export function buildPrompt(input: RoteiroInput) {

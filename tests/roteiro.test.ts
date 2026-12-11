@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, countWords, formatDuracao, inspirePrompt, formatWordRange, narrationOnly, wordRange } from "../src/lib/roteiro";
+import { buildPrompt, countWords, formatDuracao, inspirePrompt, SYSTEM_PROMPT, formatWordRange, narrationOnly, wordRange } from "../src/lib/roteiro";
 
 const script = "## Abertura\n\n[Close na câmera]\n\nO seu vídeo começa aqui.\n\nVeja [aponta para a tela] isto.\n\n## Fechamento\n\nAté o próximo!";
 
@@ -44,5 +44,13 @@ describe("ganchos virais", () => {
     expect(p).toContain("30. Erros que você comete ao fazer");
     expect(p).not.toContain("15. ");
     expect(inspirePrompt("titulo", "vídeo institucional", "")).toContain("Templates de headline do Método REC");
+  });
+});
+
+describe("regras obrigatórias", () => {
+  it("estão no prompt de sistema", () => {
+    expect(SYSTEM_PROMPT).toContain("algo novo");
+    expect(SYSTEM_PROMPT).toContain("explique logo em seguida");
+    expect(SYSTEM_PROMPT).toContain("sem encher linguiça");
   });
 });
