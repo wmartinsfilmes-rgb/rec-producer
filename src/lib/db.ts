@@ -1,11 +1,15 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 function createClient(workers: boolean) {
-  // No Workers uma conexão não pode passar de um pedido para outro: maxUses 1 e um cliente por pedido.
-  const adapter = new PrismaPg(workers ? { connectionString: process.env.DATABASE_URL, maxUses: 1 } : { connectionString: process.env.DATABASE_URL });
-  return new PrismaClient({ adapter });
+  if (!workers) return new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  // No Workers uma conexão não pode passar de um pedido para outro, então cada pedido tem o seu pool.
+  // Dentro do pedido as consultas reaproveitam as mesmas conexões (abrir conexão com o banco é a parte cara).
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 5_000 });
+  pool.on("error", () => {}); // conexão de um pedido já encerrado: ignorada, o próximo pedido abre outra
+  return new PrismaClient({ adapter: new PrismaPg(pool) });
 }
 
 const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
