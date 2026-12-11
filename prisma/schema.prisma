@@ -238,6 +238,7 @@ model Client {
   entries      FinancialEntry[]
   socialPosts  SocialPost[]
   adCampaigns  AdCampaign[]
+  perfilConteudo PerfilConteudo?
   asaasCustomerId String? // cliente correspondente no Asaas
   events       Event[]
   createdAt    DateTime      @default(now())
@@ -767,6 +768,8 @@ model Roteiro {
   structures  String[]
   durationSec Int
   funnels     String[]  @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
+  perfilId    String? // perfil do cliente para quem o roteiro foi feito
+  perfil      PerfilConteudo? @relation(fields: [perfilId], references: [id], onDelete: SetNull)
   content     String
   model       String
   words       Int
@@ -776,4 +779,25 @@ model Roteiro {
 
   @@index([createdAt])
   @@map("roteiros")
+}
+
+/// Perfil de conteúdo de um cliente (Método REC): a IA escreve os roteiros para ele.
+model PerfilConteudo {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  instagram    String?
+  niche        String // nicho / segmento
+  city         String?
+  audience     String // público-alvo
+  offer        String? // produtos e serviços
+  differentials String?
+  tone         String? // tom de voz
+  cta          String? // chamada preferida
+  notes        String?
+  roteiros     Roteiro[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("perfis_conteudo")
 }

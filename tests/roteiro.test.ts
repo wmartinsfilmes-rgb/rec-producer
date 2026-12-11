@@ -52,3 +52,28 @@ describe("regras obrigatórias", () => {
     expect(SYSTEM_PROMPT).toContain("sem encher linguiça");
   });
 });
+
+describe("modelagem da referência", () => {
+  const base = { topic: "Perfil da empresa no Instagram", title: "Título", estruturas: [], seconds: 60, funis: ["TOPO"] as never };
+  it("com a fala do vídeo, manda modelar e inclui a fala", () => {
+    const p = buildPrompt({ ...base, detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/p/x/", note: "Fala fictícia de teste." }] });
+    expect(p).toContain("MODELAGEM DA REFERÊNCIA");
+    expect(p).toContain("Fala fictícia de teste.");
+  });
+  it("sem a fala, não manda modelar", () => {
+    const p = buildPrompt({ ...base, detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/p/x/" }] });
+    expect(p).not.toContain("MODELAGEM DA REFERÊNCIA");
+    expect(p).toContain("fala não informada");
+  });
+});
+
+describe("perfil do cliente", () => {
+  it("entra no prompt com os campos preenchidos e sem os vazios", async () => {
+    const { perfilPrompt } = await import("../src/lib/roteiro");
+    const p = perfilPrompt({ nome: "Cliente Fictício", niche: "Pet shop", audience: "Tutores de cães", tone: "", city: null });
+    expect(p).toContain("- Cliente: Cliente Fictício");
+    expect(p).toContain("- Nicho / segmento: Pet shop");
+    expect(p).not.toContain("Tom de voz");
+    expect(p).not.toContain("Cidade");
+  });
+});

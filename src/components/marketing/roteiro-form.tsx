@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
@@ -39,7 +40,8 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
   );
 }
 
-export function RoteiroForm({ ia }: { ia: boolean }) {
+export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis: { id: string; label: string }[]; perfilInicial?: string }) {
+  const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
@@ -61,7 +63,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
     setWhich(kind);
     setInspMsg(undefined);
     startInspire(async () => {
-      const r = await inspire(kind, topic, title);
+      const r = await inspire(kind, topic, title, perfilId);
       if (r.text) (kind === "topico" ? setTopic : setTitle)(r.text);
       else setInspMsg(r.message);
     });
@@ -81,7 +83,21 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
       )}
       {inspMsg && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{inspMsg}</p>}
 
-      <Step n={1} title="Tópico">
+      <Step n={1} title="Cliente">
+        <label htmlFor="rt-perfil" className="mb-3 block text-sm">Para qual cliente é este roteiro? A IA escreve com o nicho, o público e o tom do perfil dele.</label>
+        {perfis.length ? (
+          <select id="rt-perfil" name="perfilId" required value={perfilId} onChange={(e) => setPerfilId(e.target.value)}
+            className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <option value="" disabled>Escolha o perfil do cliente</option>
+            {perfis.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        ) : (
+          <p className="text-sm text-zinc-500">Nenhum perfil cadastrado. <Link href="/marketing/metodo-rec/perfis/novo" className="text-brand-600 hover:underline">Criar o perfil do cliente</Link></p>
+        )}
+        {state?.errors?.perfilId && <p className="mt-1 text-xs text-red-600">{state.errors.perfilId}</p>}
+      </Step>
+
+      <Step n={2} title="Tópico">
         <div className="mb-3 flex items-center justify-between gap-3">
           <label htmlFor="rt-topic" className="text-sm">Sobre o que é este vídeo?</label>
           <InspireButton label="Inspirar tópico" onClick={() => doInspire("topico")} pending={inspiring && which === "topico"} disabled={!ia || inspiring} />
@@ -90,7 +106,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         {state?.errors?.topic && <p className="mt-1 text-xs text-red-600">{state.errors.topic}</p>}
       </Step>
 
-      <Step n={2} title="Título">
+      <Step n={3} title="Título">
         <div className="mb-3 flex items-center justify-between gap-3">
           <label htmlFor="rt-title" className="text-sm">Qual é o título deste vídeo?</label>
           <InspireButton label="Inspirar título" onClick={() => doInspire("titulo")} pending={inspiring && which === "titulo"} disabled={!ia || inspiring || !topic.trim()} />
@@ -99,7 +115,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         {state?.errors?.title && <p className="mt-1 text-xs text-red-600">{state.errors.title}</p>}
       </Step>
 
-      <Step n={3} title="Etapa do funil">
+      <Step n={4} title="Etapa do funil">
         <p className="mb-3 text-sm">Para quem é este vídeo? Escolha uma ou mais etapas. O roteiro muda o objetivo e a chamada final conforme a escolha.</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FUNIS.map((f) => (
@@ -122,7 +138,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         {(state?.errors?.funis || funis.length === 0) && <p className="mt-2 text-xs text-red-600">{state?.errors?.funis ?? "Escolha pelo menos uma etapa do funil."}</p>}
       </Step>
 
-      <Step n={4} title="Detalhes" badges={<Pill tone="zinc">Opcional</Pill>}>
+      <Step n={5} title="Detalhes" badges={<Pill tone="zinc">Opcional</Pill>}>
         <p className="mb-3 text-sm">Adicione informações específicas do tema com links do Instagram, PDFs ou notas de texto.</p>
         <div className="flex flex-wrap gap-2">
           {[
@@ -145,7 +161,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
                   {x.kind === "INSTAGRAM" && (
                     <>
                       <Input aria-label="Link do Instagram" type="url" value={x.url} onChange={(e) => update(x.id, { url: e.target.value })} placeholder="https://www.instagram.com/reel/..." />
-                      <Input aria-label="O que aproveitar deste vídeo" value={x.note} onChange={(e) => update(x.id, { note: e.target.value })} placeholder="O que aproveitar deste vídeo (opcional)" maxLength={1000} />
+                      <Textarea aria-label="Fala do vídeo de referência" rows={4} value={x.note} onChange={(e) => update(x.id, { note: e.target.value })} placeholder="Cole aqui a fala do vídeo (a IA não abre o Instagram). O roteiro vai modelar esse vídeo: mesma estrutura, trocando só o assunto." maxLength={8000} />
                     </>
                   )}
                   {x.kind === "NOTA" && <Textarea aria-label="Nota de texto" rows={3} value={x.text} onChange={(e) => update(x.id, { text: e.target.value })} maxLength={5000} />}
@@ -158,7 +174,7 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
         )}
       </Step>
 
-      <Step n={5} title="Estruturas" badges={<><Pill tone="green">Novo</Pill><Pill tone="zinc">Opcional</Pill></>}>
+      <Step n={6} title="Estruturas" badges={<><Pill tone="green">Novo</Pill><Pill tone="zinc">Opcional</Pill></>}>
         <p className="mb-3 text-sm">Escolha as estruturas de roteiro que serão aplicadas na geração. A estrutura de retenção recomendada já vem ativada.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {ESTRUTURAS.map((e) => (

@@ -162,9 +162,45 @@ export function funilPrompt(keys: string[]) {
 
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[] };
+/** Perfil do cliente para quem o roteiro é escrito (aba Perfis do Método REC). */
+export type PerfilCliente = {
+  nome: string;
+  instagram?: string | null;
+  niche: string;
+  city?: string | null;
+  audience: string;
+  offer?: string | null;
+  differentials?: string | null;
+  tone?: string | null;
+  cta?: string | null;
+  notes?: string | null;
+};
 
-export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR.
+export const PERFIL_CAMPOS: { key: keyof Omit<PerfilCliente, "nome">; label: string }[] = [
+  { key: "instagram", label: "Instagram" },
+  { key: "niche", label: "Nicho / segmento" },
+  { key: "city", label: "Cidade" },
+  { key: "audience", label: "Público-alvo" },
+  { key: "offer", label: "Produtos e serviços" },
+  { key: "differentials", label: "Diferenciais" },
+  { key: "tone", label: "Tom de voz" },
+  { key: "cta", label: "Chamada preferida" },
+  { key: "notes", label: "Observações" },
+];
+
+export function perfilPrompt(p: PerfilCliente) {
+  const linhas = [`- Cliente: ${p.nome}`];
+  for (const c of PERFIL_CAMPOS) {
+    const v = p[c.key];
+    if (v && String(v).trim()) linhas.push(`- ${c.label}: ${String(v).trim()}`);
+  }
+  return `PERFIL DO CLIENTE (o vídeo será publicado no Instagram deste cliente; escreva como a empresa dele falando com o público dele, com o tom dele, e use a chamada preferida dele no fechamento; não fale da REC Producer):\n${linhas.join("\n")}`;
+}
+
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[]; perfil?: PerfilCliente };
+
+export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR, e escreve roteiros para os clientes dela.
+O roteiro é do cliente indicado no perfil: fale do negócio dele, para o público dele. Só fale da REC Producer se o perfil for o da própria REC.
 Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
 Formato obrigatório:
 - Divida o roteiro em seções com títulos de markdown "## Nome da seção" (ex.: ## Abertura).
@@ -177,6 +213,14 @@ Regras obrigatórias de conteúdo do Método REC (valem para todo roteiro):
 3. Seja breve, sem encher linguiça: diga a mesma coisa com poucas palavras.
 Responda apenas com o roteiro, sem comentários antes ou depois.`;
 
+/** Referência com fala: o roteiro MODELA o vídeo (pedido do Wellington em 11/12), não cria um novo. */
+export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório): não crie um roteiro novo inspirado na referência. Modele o vídeo de referência:
+- Divida a fala da referência em blocos (ex.: gancho, prova ou caso, desenvolvimento, quebra de objeção, virada, chamada) e reproduza os mesmos blocos, na mesma ordem e com o mesmo peso de cada um.
+- Mantenha o mesmo tipo de gancho, o mesmo ritmo de frases, os mesmos recursos (perguntas, contraste, listas, repetições) e o mesmo tipo de chamada final.
+- Troque só o assunto e o recheio, adaptando ao tópico e ao título deste vídeo.
+- Não copie frases da referência palavra por palavra e não use dados, números, nomes ou casos dela como se fossem do cliente; onde a referência usa um caso ou número real, deixe um marcador entre parênteses, como (coloque aqui o seu caso), para o cliente inserir o dele.
+- As estruturas do Método REC abaixo se encaixam dentro dessa modelagem, sem mudar a ordem dos blocos.`;
+
 export function buildPrompt(input: RoteiroInput) {
   const r = wordRange(input.seconds);
   const estruturas = ESTRUTURAS.filter((e) => input.estruturas.includes(e.key));
@@ -186,15 +230,17 @@ export function buildPrompt(input: RoteiroInput) {
     funilPrompt(input.funis),
     `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
   ];
+  if (input.perfil) lines.unshift(perfilPrompt(input.perfil), "");
   const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");
   const notas = input.detalhes.filter((d) => d.kind === "NOTA");
   const pdfs = input.detalhes.filter((d) => d.kind === "PDF");
   if (insta.length || notas.length || pdfs.length) {
     lines.push("", "Detalhes para usar no roteiro:");
-    for (const d of insta) lines.push(`- Referência do Instagram: ${d.url}${d.note ? ` (o que aproveitar: ${d.note})` : ""}`);
+    for (const d of insta) lines.push(`- Referência do Instagram: ${d.url}${d.note ? `\n  Fala do vídeo de referência:\n"""\n${d.note}\n"""` : " (fala não informada: você não consegue abrir o link)"}`);
     for (const d of notas) lines.push(`- Nota: ${d.text}`);
     for (const d of pdfs) lines.push(`- PDF anexado: ${d.name} (use o conteúdo dele)`);
   }
+  if (insta.some((d) => d.note)) lines.push("", MODELAGEM);
   if (estruturas.length) {
     lines.push("", "Estruturas do Método REC a aplicar:");
     for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);
@@ -206,11 +252,14 @@ export function buildPrompt(input: RoteiroInput) {
 }
 
 
-export function inspirePrompt(kind: "topico" | "titulo", topic: string, title: string) {
+export function inspirePrompt(kind: "topico" | "titulo", topic: string, title: string, perfil?: PerfilCliente) {
+  const ctx = perfil ? `${perfilPrompt(perfil)}\n\n` : "";
   if (kind === "topico") {
-    return topic.trim()
+    return ctx + (topic.trim()
       ? `Melhore e detalhe este tema de vídeo em 2 ou 3 frases, mantendo a ideia: "${topic.trim()}". Responda só com o tema.`
-      : "Sugira um tema de vídeo para o Instagram da REC Producer, produtora de vídeo (bastidores, dicas de vídeo para empresas, produção audiovisual). Descreva em 2 ou 3 frases. Responda só com o tema.";
+      : perfil
+        ? "Sugira um tema de vídeo para o Instagram deste cliente, pensando no público dele. Descreva em 2 ou 3 frases. Responda só com o tema."
+        : "Sugira um tema de vídeo para o Instagram da REC Producer, produtora de vídeo (bastidores, dicas de vídeo para empresas, produção audiovisual). Descreva em 2 ou 3 frases. Responda só com o tema.");
   }
-  return `Crie um título chamativo e verdadeiro para um vídeo sobre: "${topic.trim()}".${title.trim() ? ` Diferente deste: "${title.trim()}".` : ""} Use um dos ganchos virais ou templates de headline abaixo como inspiração.\n\n${GANCHOS_VIRAIS}\n\n${headlineTemplatesPrompt()}\n\nResponda só com o título, sem aspas.`;
+  return ctx + `Crie um título chamativo e verdadeiro para um vídeo sobre: "${topic.trim()}".${title.trim() ? ` Diferente deste: "${title.trim()}".` : ""} Use um dos ganchos virais ou templates de headline abaixo como inspiração.\n\n${GANCHOS_VIRAIS}\n\n${headlineTemplatesPrompt()}\n\nResponda só com o título, sem aspas.`;
 }

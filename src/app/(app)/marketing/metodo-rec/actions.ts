@@ -8,18 +8,25 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, type PerfilCliente, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
 
 const MAX_PDF = 10 * 1024 * 1024;
 
+async function loadPerfil(id: string): Promise<(PerfilCliente & { id: string }) | null> {
+  if (!id) return null;
+  const p = await db.perfilConteudo.findFirst({ where: { id, client: { deletedAt: null } }, include: { client: { select: { name: true, tradeName: true } } } });
+  return p ? { ...p, nome: p.client.tradeName || p.client.name } : null;
+}
+
 /** Botão "Inspirar": sugere um tópico ou um título. */
-export async function inspire(kind: "topico" | "titulo", topic: string, title: string): Promise<{ text?: string; message?: string }> {
+export async function inspire(kind: "topico" | "titulo", topic: string, title: string, perfilId = ""): Promise<{ text?: string; message?: string }> {
   return guard(async () => {
     await assertPermission("marketing", "criar");
+    const perfil = await loadPerfil(perfilId);
     if (kind === "titulo" && !topic.trim()) return { message: "Escreva o tópico primeiro." };
     try {
-      const { text } = await generateText({ prompt: inspirePrompt(kind, topic.slice(0, 3000), title.slice(0, 300)), maxTokens: 4096, effort: "low", timeoutMs: 90_000 });
+      const { text } = await generateText({ prompt: inspirePrompt(kind, topic.slice(0, 3000), title.slice(0, 300), perfil ?? undefined), maxTokens: 4096, effort: "low", timeoutMs: 90_000 });
       return { text: text.replace(/^["“]|["”]$/g, "").trim() };
     } catch (e) {
       if (e instanceof IaError) return { message: e.message };
@@ -29,7 +36,7 @@ export async function inspire(kind: "topico" | "titulo", topic: string, title: s
 }
 
 const detalheSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("INSTAGRAM"), url: z.string().trim().regex(/^https:\/\/(www\.)?instagram\.com\/\S+$/i, "Use um link do Instagram (https://www.instagram.com/...)."), note: z.string().trim().max(1000).optional() }),
+  z.object({ kind: z.literal("INSTAGRAM"), url: z.string().trim().regex(/^https:\/\/(www\.)?instagram\.com\/\S+$/i, "Use um link do Instagram (https://www.instagram.com/...)."), note: z.string().transform((v) => v.replace(/\r\n?/g, "\n")).pipe(z.string().trim().max(8000)).optional() }),
   z.object({ kind: z.literal("NOTA"), text: z.string().trim().min(1, "Nota vazia.").max(5000) }),
 ]);
 
@@ -61,6 +68,8 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       const errors = zodErrors(parsed.error);
       return { errors, message: Object.keys(errors).some((k) => k.startsWith("detalhes")) ? "Confira os detalhes: " + Object.entries(errors).find(([k]) => k.startsWith("detalhes"))![1] : "Confira os campos." };
     }
+    const perfil = await loadPerfil(String(formData.get("perfilId") ?? ""));
+    if (!perfil) return { errors: { perfilId: "Escolha o cliente." }, message: "Escolha para qual cliente é o roteiro." };
     const files = formData.getAll("pdf").filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length > 3) return { message: "No máximo 3 PDFs." };
     for (const f of files) {
@@ -73,7 +82,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       pdfs.push({ data, name: f.name.slice(0, 200) });
     }
     const detalhes: Detalhe[] = [...parsed.data.detalhes, ...pdfs.map((p) => ({ kind: "PDF" as const, name: p.name }))];
-    const input = { ...parsed.data, detalhes };
+    const input = { ...parsed.data, detalhes, perfil };
     let result: { text: string; model: string };
     try {
       result = await generateText({ system: SYSTEM_PROMPT, prompt: buildPrompt(input), pdfs });
@@ -90,13 +99,14 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           structures: input.estruturas,
           durationSec: input.seconds,
           funnels: FUNIL_KEYS.filter((k) => input.funis.includes(k)),
+          perfilId: perfil.id,
           content: result.text,
           model: result.model,
           words: countWords(narrationOnly(result.text)),
           createdById: me.id,
         },
       });
-      await audit({ userId: me.id, action: "create", entity: "Roteiro", entityId: r.id, summary: `Gerou o roteiro "${r.title}"` }, tx);
+      await audit({ userId: me.id, action: "create", entity: "Roteiro", entityId: r.id, summary: `Gerou o roteiro "${r.title}" para ${perfil.nome}` }, tx);
       return r;
     });
     revalidatePath("/marketing/metodo-rec");
