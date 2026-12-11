@@ -17,7 +17,6 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
   const r = await db.roteiro.findFirst({ where: { id, deletedAt: null } });
   if (!r) notFound();
   const detalhes = (r.details ?? []) as Detalhe[];
-  const modelos = r.modelIds.length ? await db.roteiroModelo.findMany({ where: { id: { in: r.modelIds } }, select: { id: true, name: true, deletedAt: true } }) : [];
   const estruturas = ESTRUTURAS.filter((e) => r.structures.includes(e.key)).map((e) => e.label);
   const fileName = r.title.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) || "roteiro";
   return (
@@ -31,14 +30,6 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
           <div><p className="eyebrow mb-1">Etapa do funil</p><p>{funilLabels(r.funnels)}</p></div>
           <div><p className="eyebrow mb-1">Duração</p><p>{formatDuracao(r.durationSec)}</p></div>
           {estruturas.length > 0 && <div><p className="eyebrow mb-1">Estruturas</p><p>{estruturas.join(", ")}</p></div>}
-          {modelos.length > 0 && (
-            <div>
-              <p className="eyebrow mb-1">Modelos de referência</p>
-              <ul className="space-y-1">
-                {modelos.map((m) => <li key={m.id}>{m.deletedAt ? `${m.name} (excluído)` : <Link href={`/marketing/metodo-rec/modelos/${m.id}`} className="text-brand-600 hover:underline">{m.name}</Link>}</li>)}
-              </ul>
-            </div>
-          )}
           {detalhes.length > 0 && (
             <div>
               <p className="eyebrow mb-1">Detalhes</p>

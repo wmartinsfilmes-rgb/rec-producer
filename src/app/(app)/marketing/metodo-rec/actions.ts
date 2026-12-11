@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, MAX_MODELOS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
 
 const MAX_PDF = 10 * 1024 * 1024;
@@ -39,7 +39,6 @@ const schema = z.object({
   seconds: z.coerce.number().int().min(DURACAO_MIN).max(DURACAO_MAX).refine((n) => n % DURACAO_PASSO === 0),
   funis: z.array(z.enum(FUNIL_KEYS)).min(1, "Escolha pelo menos uma etapa do funil."),
   estruturas: z.array(z.enum(ESTRUTURAS.map((e) => e.key) as [string, ...string[]])),
-  modelos: z.array(z.string().max(40)).max(MAX_MODELOS, `No máximo ${MAX_MODELOS} modelos.`),
   detalhes: z.array(detalheSchema).max(10, "No máximo 10 detalhes."),
 });
 
@@ -55,7 +54,6 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       title: formData.get("title"),
       seconds: formData.get("seconds"),
       funis: [...new Set(formData.getAll("funil").map(String))],
-      modelos: [...new Set(formData.getAll("modelo").map(String))],
       estruturas: formData.getAll("estruturas").map(String),
       detalhes: detalhesRaw,
     });
@@ -75,10 +73,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       pdfs.push({ data, name: f.name.slice(0, 200) });
     }
     const detalhes: Detalhe[] = [...parsed.data.detalhes, ...pdfs.map((p) => ({ kind: "PDF" as const, name: p.name }))];
-    const modelos = parsed.data.modelos.length
-      ? await db.roteiroModelo.findMany({ where: { id: { in: parsed.data.modelos }, deletedAt: null }, select: { id: true, name: true, content: true } })
-      : [];
-    const input = { ...parsed.data, detalhes, modelos };
+    const input = { ...parsed.data, detalhes };
     let result: { text: string; model: string };
     try {
       result = await generateText({ system: SYSTEM_PROMPT, prompt: buildPrompt(input), pdfs });
@@ -95,7 +90,6 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           structures: input.estruturas,
           durationSec: input.seconds,
           funnels: FUNIL_KEYS.filter((k) => input.funis.includes(k)),
-          modelIds: modelos.map((m) => m.id),
           content: result.text,
           model: result.model,
           words: countWords(narrationOnly(result.text)),

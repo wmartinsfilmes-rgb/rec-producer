@@ -144,7 +144,7 @@ export function funilPrompt(keys: string[]) {
 
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[]; modelos?: { name: string; content: string }[] };
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[] };
 
 export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR.
 Escreva roteiros de vídeo em português do Brasil, com linguagem falada, natural e direta, frases curtas, para ser narrado.
@@ -180,16 +180,12 @@ export function buildPrompt(input: RoteiroInput) {
   if (estruturas.length) {
     lines.push("", "Estruturas do Método REC a aplicar:");
     for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);
-    if (estruturas.some((e) => e.key === "ganchos")) lines.push("", headlineTemplatesPrompt());
   }
-  if (input.modelos?.length) {
-    lines.push("", "Roteiros-modelo do Método REC, para usar como referência de estilo, ritmo, tamanho das frases e estrutura. Não copie frases nem o conteúdo deles; o tema é o deste vídeo.");
-    for (const m of input.modelos) lines.push(`<modelo nome="${m.name.replace(/"/g, "'")}">\n${m.content.trim()}\n</modelo>`);
-  }
+  // Templates de headline do caderno: memória fixa da IA, valem para todo roteiro (não aparecem na tela).
+  lines.push("", headlineTemplatesPrompt());
   return lines.join("\n");
 }
 
-export const MAX_MODELOS = 5;
 
 export function inspirePrompt(kind: "topico" | "titulo", topic: string, title: string) {
   if (kind === "topico") {

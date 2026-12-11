@@ -40,16 +40,6 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await page.locator('[data-nav-group="destaque"]').first().getByRole("link", { name: "Método REC" }).click();
     await expect(page.getByRole("heading", { name: "Método REC" })).toBeVisible();
 
-    // modelo de roteiro guardado na aba Modelos
-    await page.getByRole("navigation", { name: "Método REC" }).getByRole("link", { name: "Modelos" }).click();
-    await page.getByLabel("Nome do modelo").fill(`Modelo teste ${run}`);
-    await page.getByLabel("Roteiro", { exact: true }).fill("## Abertura\n[Plano aberto]\nFrase curta de modelo fictício.");
-    await page.getByRole("button", { name: "Guardar modelo" }).click();
-    await expect(page.getByText("Modelo guardado.")).toBeVisible();
-    await expect(page.getByRole("link", { name: new RegExp(`Modelo teste ${run}`) })).toBeVisible();
-    await expect(page.getByTestId("templates-headline")).toContainText("Templates de headline (29)");
-    await expect(page.getByTestId("templates-headline")).toContainText("Erros que você comete ao fazer");
-
     await page.goto("/marketing/metodo-rec");
     await page.getByRole("link", { name: "Novo roteiro" }).click();
 
@@ -80,9 +70,6 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await page.getByRole("checkbox", { name: /Fundo de funil/ }).uncheck();
     await expect(page.getByRole("checkbox", { name: /^Todos/ })).not.toBeChecked();
 
-    // modelo de referência
-    await page.getByRole("checkbox", { name: new RegExp(`Modelo teste ${run}`) }).check();
-
     // duração
     await expect(page.getByTestId("faixa-palavras")).toHaveText("15 s · 56–69 palavras");
     await page.getByLabel("Duração do vídeo").fill("90");
@@ -110,7 +97,7 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     expect(prompt).not.toContain("Gatilhos psicológicos");
     expect(prompt).toContain(`https://www.instagram.com/reel/teste${run}/`);
     expect(prompt).toContain("Falar da luz natural.");
-    expect(prompt).toContain(`<modelo nome="Modelo teste ${run}">\n## Abertura\n[Plano aberto]\nFrase curta de modelo fictício.\n</modelo>`);
+    expect(prompt).toContain("Templates de headline do Método REC");
     expect(blocks[0].type).toBe("document");
     expect(blocks[0].source?.media_type).toBe("application/pdf");
 
@@ -123,8 +110,6 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     // baixar .txt
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Baixar .txt" }).click()]);
     expect(download.suggestedFilename()).toBe(`titulo-sugerido-${run}-narracao.txt`);
-
-    await expect(page.getByRole("link", { name: `Modelo teste ${run}` })).toBeVisible();
 
     // aparece na lista
     await page.goto("/marketing/metodo-rec");

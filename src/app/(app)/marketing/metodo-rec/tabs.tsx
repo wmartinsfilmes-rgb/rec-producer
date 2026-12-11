@@ -3,7 +3,6 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { key: "roteiros", href: "/marketing/metodo-rec", label: "Roteiros" },
-  { key: "modelos", href: "/marketing/metodo-rec/modelos", label: "Modelos" },
   { key: "radar", href: "/marketing/metodo-rec/radar", label: "Radar REC" },
 ] as const;
 
