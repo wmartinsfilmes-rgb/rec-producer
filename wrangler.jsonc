@@ -18,12 +18,10 @@
   "routes": [
     { "pattern": "app.recproducer.com.br", "custom_domain": true }
   ],
-  // Fotos e vídeos dos posts.
-  "r2_buckets": [
-    { "binding": "MIDIA", "bucket_name": "rec-producer-midia" }
-  ],
+  // Fotos e vídeos dos posts ficam no Supabase Storage (bucket "midia"); a chave SUPABASE_SECRET_KEY é um segredo do painel.
   "vars": {
-    "BETTER_AUTH_URL": "https://app.recproducer.com.br"
+    "BETTER_AUTH_URL": "https://app.recproducer.com.br",
+    "SUPABASE_URL": "https://squofpkktouuejrjohzv.supabase.co"
   },
   // O banco (Supabase) fica nos EUA: o Cloudflare roda o sistema perto dele quando isso deixa as telas mais rápidas.
   "placement": { "mode": "smart" },
