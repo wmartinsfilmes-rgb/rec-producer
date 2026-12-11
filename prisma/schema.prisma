@@ -767,6 +767,7 @@ model Roteiro {
   structures  String[]
   durationSec Int
   funnels     String[]  @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
+  modelIds    String[]  @default([]) // roteiros-modelo usados como exemplo
   content     String
   model       String
   words       Int
@@ -776,4 +777,17 @@ model Roteiro {
 
   @@index([createdAt])
   @@map("roteiros")
+}
+
+/// Método REC · Roteiro-modelo guardado pelo Wellington para servir de exemplo nas gerações.
+model RoteiroModelo {
+  id        String    @id @default(cuid())
+  name      String
+  content   String
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@map("roteiro_modelos")
 }

@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, formatDuracao, formatWordRange } from "@/lib/roteiro";
+import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, MAX_MODELOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
 import { ActionForm, FormMessage } from "../form-bits";
@@ -39,12 +40,13 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
   );
 }
 
-export function RoteiroForm({ ia }: { ia: boolean }) {
+export function RoteiroForm({ ia, modelos }: { ia: boolean; modelos: { id: string; name: string; notes: string | null }[] }) {
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
   const [seconds, setSeconds] = useState(DURACAO_MIN);
   const [funis, setFunis] = useState<string[]>(["TOPO"]);
+  const [modSel, setModSel] = useState<string[]>([]);
   const toggleFunil = (k: string) => setFunis((xs) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]));
   const [items, setItems] = useState<Item[]>([]);
   const [inspMsg, setInspMsg] = useState<string>();
@@ -171,6 +173,28 @@ export function RoteiroForm({ ia }: { ia: boolean }) {
             </label>
           ))}
         </div>
+      </Step>
+
+      <Step n={6} title="Modelos de referência" badges={<Pill tone="zinc">Opcional</Pill>}>
+        {modelos.length ? (
+          <>
+            <p className="mb-3 text-sm">Escolha até {MAX_MODELOS} roteiros-modelo para a IA seguir o estilo e o ritmo. Ela não copia o conteúdo.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {modelos.map((m) => (
+                <label key={m.id} className="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-3 has-[:checked]:border-zinc-900 dark:border-zinc-800 dark:has-[:checked]:border-zinc-200">
+                  <input type="checkbox" name="modelo" value={m.id} checked={modSel.includes(m.id)} disabled={!modSel.includes(m.id) && modSel.length >= MAX_MODELOS}
+                    onChange={() => setModSel((xs) => (xs.includes(m.id) ? xs.filter((x) => x !== m.id) : [...xs, m.id]))} className="mt-1 size-4 accent-zinc-900" />
+                  <span>
+                    <span className="block font-medium">{m.name}</span>
+                    {m.notes && <span className="block text-sm text-zinc-500">{m.notes}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-zinc-500">Nenhum modelo guardado ainda. <Link href="/marketing/metodo-rec/modelos" className="text-brand-600 hover:underline">Guardar modelos</Link></p>
+        )}
       </Step>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">

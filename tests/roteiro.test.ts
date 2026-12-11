@@ -26,6 +26,9 @@ describe("roteiro", () => {
     const varios = buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["FUNDO", "TOPO"], estruturas: [], detalhes: [] });
     expect(varios).toContain("o vídeo passa por topo de funil, fundo de funil, nesta ordem: 1) atraia");
     expect(varios).toContain("Chamada final: pedir orçamento ou chamar a REC no WhatsApp.");
+    const comModelo = buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: [], detalhes: [], modelos: [{ name: 'Reels "bom"', content: "## Abertura\nTexto" }] });
+    expect(comModelo).toContain(`<modelo nome="Reels 'bom'">\n## Abertura\nTexto\n</modelo>`);
+    expect(comModelo).toContain("Não copie frases");
     expect(p).not.toContain("Loops abertos");
     expect(p).toContain("https://www.instagram.com/reel/x/");
     expect(p).toContain("PDF anexado: a.pdf");
@@ -38,5 +41,8 @@ describe("ganchos virais", () => {
     for (const g of ["Recompensa", "Mistério", "Reconhecimento", "Popularidade", "Autoridade", "Disrupção", "engenharia reversa", "não copie as frases"]) expect(p).toContain(g);
     expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: ["loops"], detalhes: [] })).not.toContain("Recompensa");
     expect(inspirePrompt("titulo", "vídeo institucional", "")).toContain("Disrupção");
+    expect(p).toContain("30. Erros que você comete ao fazer");
+    expect(p).not.toContain("15. ");
+    expect(inspirePrompt("titulo", "vídeo institucional", "")).toContain("Templates de headline do Método REC");
   });
 });
