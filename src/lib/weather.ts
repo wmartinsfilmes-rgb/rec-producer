@@ -12,7 +12,18 @@ export type Weather = {
   days: { date: string; code: number; max: number; min: number; rain: number | null }[];
 };
 
+// Guarda a previsão por 30 min na memória do servidor (no Cloudflare, o cache da rede também ajuda).
+let memo: { at: number; value: Weather } | null = null;
+const TTL = 30 * 60 * 1000;
+
 export async function getWeather(): Promise<Weather | null> {
+  if (memo && Date.now() - memo.at < TTL) return memo.value;
+  const value = await fetchWeather();
+  if (value) memo = { at: Date.now(), value };
+  return value ?? memo?.value ?? null;
+}
+
+async function fetchWeather(): Promise<Weather | null> {
   const u = new URL(API);
   u.searchParams.set("latitude", LAT);
   u.searchParams.set("longitude", LON);
@@ -21,7 +32,7 @@ export async function getWeather(): Promise<Weather | null> {
   u.searchParams.set("timezone", "America/Sao_Paulo");
   u.searchParams.set("forecast_days", "5");
   try {
-    const res = await fetch(u, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(4000) });
+    const res = await fetch(u, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(2500), cf: { cacheTtl: 1800, cacheEverything: true } } as RequestInit);
     if (!res.ok) return null;
     const d = await res.json();
     const c = d.current;
