@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const key = `${randomUUID().replaceAll("-", "")}.${t.ext}`;
   let size: number;
   try {
-    size = await saveStream(key, req.body, t.kind === "VIDEO" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES);
+    size = await saveStream(key, req.body, t.kind === "VIDEO" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES, declared);
   } catch (e) {
     const tooLarge = e instanceof Error && e.message === "TOO_LARGE";
     return NextResponse.json({ error: tooLarge ? (t.kind === "VIDEO" ? "Vídeo acima de 1 GB." : "Foto acima de 30 MB.") : "Falha ao gravar o arquivo." }, { status: tooLarge ? 413 : 500 });

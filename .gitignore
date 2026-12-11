@@ -50,3 +50,10 @@ next-env.d.ts
 
 # arquivos enviados (fotos e vídeos) no modo local
 /storage/
+
+# cloudflare (OpenNext / wrangler)
+/.open-next/
+/.wrangler/
+/prisma/.schema-cloudflare.prisma
+cloudflare-env.d.ts
+.dev.vars

@@ -40,6 +40,8 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
   },
+  // No Cloudflare o IP real do visitante vem em cf-connecting-ip (usado no limite de tentativas).
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   rateLimit: {
     enabled: true,
     window: 60,
