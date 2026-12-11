@@ -20,8 +20,9 @@ Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não
 export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
 
 /**
- * As estruturas do Método REC ("Entrega e fechamento" saiu a pedido do Wellington; a chamada final vem da etapa do funil). Ganchos virais já tem a configuração do Wellington; as outras ainda são PROVISÓRIAS, tiradas das descrições
- * da tela; o Wellington vai mandar a configuração definitiva de cada uma.
+ * As estruturas do Método REC ("Entrega e fechamento" saiu a pedido do Wellington; a chamada final vem da etapa do funil).
+ * Ganchos virais: configuração do Wellington. Loops abertos, Ordem estratégica e Peso emocional: escritos pelo Claude a
+ * pedido dele (11/12/2026). Gatilhos psicológicos: PROVISÓRIO até ele mandar a configuração.
  */
 export const ESTRUTURAS: Estrutura[] = [
   {
@@ -36,14 +37,26 @@ export const ESTRUTURAS: Estrutura[] = [
     label: "Loops abertos",
     description: "Planta perguntas que o espectador precisa ver respondidas, para assistir até o fim.",
     padrao: true,
-    instrucoes: "Abra perguntas ao longo do roteiro que só serão respondidas mais adiante, para o espectador querer assistir até o fim. Feche todas antes do final.",
+    instrucoes: `Prenda a atenção até o fim com perguntas abertas que só são respondidas mais adiante:
+• Abra o primeiro loop logo depois do gancho, nos primeiros segundos: diga o que a pessoa vai descobrir, sem entregar ("e o terceiro é o que quase ninguém faz").
+• Antes de fechar um loop, abra o próximo ("isso explica o primeiro problema, mas o maior vem agora").
+• Em listas, segure o item mais forte para o final e avise que ele vem ("o número 3 é o que mais muda o resultado").
+• Use pontes curtas entre as partes: "só que tem um detalhe", "e aqui está o ponto", "mas isso não é tudo".
+• Em vídeos de até 30 segundos, basta um loop; em vídeos maiores, um a cada 20 ou 30 segundos.
+• Feche todos os loops antes do fim. Nunca prometa algo que o vídeo não entrega.`,
   },
   {
     key: "ordem",
     label: "Ordem estratégica",
     description: "Organiza seus pontos para o interesse crescer em vez de cair.",
     padrao: true,
-    instrucoes: "Ordene os pontos para o interesse crescer: comece com um ponto bom, deixe o mais forte para o final e evite queda de ritmo no meio.",
+    instrucoes: `Organize os pontos para o interesse crescer em vez de cair:
+• Abra com um ponto forte e fácil de entender, logo depois do gancho.
+• Deixe o ponto mais forte ou surpreendente para o final; o segundo melhor vai no começo.
+• Vá do simples para o complexo e do conhecido para o novo, um ponto por vez.
+• Corte o que não leva ao próximo ponto; nada de repetir ideia já dita.
+• Varie o ritmo: alterne frases curtas com uma explicação e um exemplo concreto.
+• Quando o vídeo tiver vários pontos, numere ("primeiro", "o segundo", "e o último") para a pessoa saber onde está.`,
   },
 
   {
@@ -51,7 +64,12 @@ export const ESTRUTURAS: Estrutura[] = [
     label: "Peso emocional",
     description: "Faz cada ponto parecer importante, não só informação.",
     padrao: false,
-    instrucoes: "Dê peso emocional a cada ponto: mostre por que ele importa na vida de quem assiste, com situações concretas, não só informação.",
+    instrucoes: `Faça cada ponto parecer importante, não só informação:
+• Para cada ponto, mostre o que a pessoa ganha ou perde na vida real ("é isso que faz o cliente fechar ou sumir").
+• Use cenas concretas do dia a dia do público, com detalhes que ele reconhece, em vez de ideias abstratas.
+• Fale com a pessoa ("você"), no presente, como numa conversa.
+• Mostre o antes e o depois: como é sem resolver e como fica depois de resolver.
+• Use contraste e consequência, sem exagero nem drama falso, e sem inventar histórias reais.`,
   },
   {
     key: "gatilhos",
