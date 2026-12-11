@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { MEDIA_LIMIT, MEDIA_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, mediaError } from "@/lib/marketing";
-import { removeFile, saveStream } from "@/lib/media-storage";
+import { removeFile, saveStream, storageMaxBytes } from "@/lib/media-storage";
 import { can, getCurrentUser } from "@/lib/session";
 
 // Envio de UM arquivo por pedido, com o corpo cru (sem formulário), gravado direto em disco.
@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
     size = await saveStream(key, req.body, t.kind === "VIDEO" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES, declared);
   } catch (e) {
     const tooLarge = e instanceof Error && e.message === "TOO_LARGE";
-    return NextResponse.json({ error: tooLarge ? (t.kind === "VIDEO" ? "Vídeo acima de 1 GB." : "Foto acima de 30 MB.") : "Falha ao gravar o arquivo." }, { status: tooLarge ? 413 : 500 });
+    const limitMb = Math.round(Math.min(t.kind === "VIDEO" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES, storageMaxBytes()) / 1024 / 1024);
+    const limitLabel = limitMb >= 1024 ? `${Math.round(limitMb / 1024)} GB` : `${limitMb} MB`;
+    return NextResponse.json({ error: tooLarge ? `${t.kind === "VIDEO" ? "Vídeo" : "Foto"} acima de ${limitLabel}.` : "Falha ao gravar o arquivo." }, { status: tooLarge ? 413 : 500 });
   }
   if (size === 0) {
     await removeFile(key);

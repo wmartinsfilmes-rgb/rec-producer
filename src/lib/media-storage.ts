@@ -6,20 +6,88 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-// Arquivos dos posts. No Cloudflare Workers ficam no R2 (bucket ligado como MIDIA no wrangler.jsonc);
-// no Mac e nos testes, na pasta local storage/midia (fora do Git). A interface é a mesma.
-type R2Like = {
-  put(key: string, value: ReadableStream, opts?: object): Promise<unknown>;
-  get(key: string, opts?: { range?: { offset: number; length: number } }): Promise<{ body: ReadableStream; size: number } | null>;
+// Arquivos dos posts. Onde ficam:
+// - SUPABASE_URL + SUPABASE_SECRET_KEY definidos: Supabase Storage, bucket "midia" (publicação grátis);
+// - no Cloudflare com o bucket R2 ligado como MIDIA: R2;
+// - senão (Mac e testes): pasta local storage/midia, fora do Git. A interface é a mesma.
+type Remote = {
+  put(key: string, value: ReadableStream, size: number): Promise<void>;
+  get(key: string, range?: { offset: number; length: number }): Promise<{ body: ReadableStream } | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(key: string): Promise<void>;
 };
 
-function bucket(): R2Like | null {
+const SUPABASE_BUCKET = "midia";
+
+function supabaseStorage(url: string, secret: string): Remote {
+  const base = `${url.replace(/\/$/, "")}/storage/v1/object`;
+  const auth = { Authorization: `Bearer ${secret}`, apikey: secret };
+  return {
+    async put(key, value, size) {
+      const res = await fetch(`${base}/${SUPABASE_BUCKET}/${key}`, {
+        method: "POST",
+        headers: { ...auth, "Content-Length": String(size), "x-upsert": "false" },
+        body: value,
+        // necessário no Node para enviar um corpo em stream
+        ...({ duplex: "half" } as object),
+      });
+      if (!res.ok) throw new Error(res.status === 413 ? "TOO_LARGE" : `Storage ${res.status}`);
+    },
+    async get(key, range) {
+      const res = await fetch(`${base}/authenticated/${SUPABASE_BUCKET}/${key}`, {
+        headers: range ? { ...auth, Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } : auth,
+      });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok || !res.body) throw new Error(`Storage ${res.status}`);
+      return { body: res.body };
+    },
+    async head(key) {
+      const res = await fetch(`${base}/authenticated/${SUPABASE_BUCKET}/${key}`, { headers: { ...auth, Range: "bytes=0-0" } });
+      if (res.status === 400 || res.status === 404) return null;
+      if (!res.ok) throw new Error(`Storage ${res.status}`);
+      await res.body?.cancel();
+      const total = res.headers.get("content-range")?.split("/")[1];
+      const size = Number(total ?? res.headers.get("content-length"));
+      return Number.isFinite(size) ? { size } : null;
+    },
+    async delete(key) {
+      const res = await fetch(`${base}/${SUPABASE_BUCKET}/${key}`, { method: "DELETE", headers: auth });
+      if (!res.ok && res.status !== 400 && res.status !== 404) throw new Error(`Storage ${res.status}`);
+    },
+  };
+}
+
+type R2Binding = {
+  put(key: string, value: ReadableStream): Promise<unknown>;
+  get(key: string, opts?: { range?: { offset: number; length: number } }): Promise<{ body: ReadableStream } | null>;
+  head(key: string): Promise<{ size: number } | null>;
+  delete(key: string): Promise<void>;
+};
+
+function r2Storage(b: R2Binding): Remote {
+  return {
+    async put(key, value) {
+      await b.put(key, value);
+    },
+    get: (key, range) => b.get(key, range ? { range } : undefined),
+    head: (key) => b.head(key),
+    delete: (key) => b.delete(key),
+  };
+}
+
+function remote(): Remote | null {
+  const url = process.env.SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (url && secret) return supabaseStorage(url, secret);
   if (typeof navigator === "undefined" || navigator.userAgent !== "Cloudflare-Workers") return null;
-  const env = getCloudflareContext().env as unknown as { MIDIA?: R2Like };
-  if (!env.MIDIA) throw new Error("Bucket R2 MIDIA não configurado.");
-  return env.MIDIA;
+  const env = getCloudflareContext().env as unknown as { MIDIA?: R2Binding };
+  if (!env.MIDIA) throw new Error("Armazenamento de mídia não configurado (SUPABASE_URL e SUPABASE_SECRET_KEY).");
+  return r2Storage(env.MIDIA);
+}
+
+/** Maior arquivo aceito pelo armazenamento em nuvem (o Supabase grátis aceita até 50 MB por arquivo). */
+export function storageMaxBytes() {
+  return process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY ? 50 * 1024 * 1024 : Infinity;
 }
 
 const ROOT = process.env.MEDIA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "storage", "midia");
@@ -31,15 +99,19 @@ function filePath(key: string) {
 
 /** Grava o corpo do pedido em disco, sem carregar tudo na memória. Para se passar de maxBytes. */
 export async function saveStream(key: string, body: ReadableStream<Uint8Array>, maxBytes: number, declaredBytes = 0) {
-  const r2 = bucket();
+  const r2 = remote();
   if (r2) {
     filePath(key);
-    // O R2 precisa saber o tamanho antes: usa o Content-Length enviado pelo navegador.
+    // O armazenamento em nuvem precisa saber o tamanho antes: usa o Content-Length enviado pelo navegador.
     if (!declaredBytes) throw new Error("NO_LENGTH");
-    if (declaredBytes > maxBytes) throw new Error("TOO_LARGE");
-    const FLS = (globalThis as unknown as { FixedLengthStream: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+    if (declaredBytes > Math.min(maxBytes, storageMaxBytes())) throw new Error("TOO_LARGE");
+    const FLS = (globalThis as unknown as { FixedLengthStream?: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+    if (!FLS) {
+      await r2.put(key, body, declaredBytes);
+      return declaredBytes;
+    }
     const fixed = new FLS(declaredBytes);
-    await Promise.all([body.pipeTo(fixed.writable), r2.put(key, fixed.readable)]);
+    await Promise.all([body.pipeTo(fixed.writable), r2.put(key, fixed.readable, declaredBytes)]);
     return declaredBytes;
   }
   await mkdir(ROOT, { recursive: true });
@@ -59,7 +131,7 @@ export async function saveStream(key: string, body: ReadableStream<Uint8Array>, 
 }
 
 export async function removeFile(key: string) {
-  const r2 = bucket();
+  const r2 = remote();
   if (r2) {
     filePath(key);
     return r2.delete(key);
@@ -69,7 +141,7 @@ export async function removeFile(key: string) {
 
 /** Lê o arquivo, com suporte a Range (necessário para o vídeo avançar e voltar no navegador). */
 export async function readFile(key: string, range: string | null) {
-  const r2 = bucket();
+  const r2 = remote();
   const p = filePath(key);
   const size = r2 ? (await r2.head(key))?.size : (await stat(p)).size;
   if (size === undefined) throw new Error("NOT_FOUND");
@@ -81,7 +153,7 @@ export async function readFile(key: string, range: string | null) {
     end = Math.min(end, size - 1);
     if (start > end) return { status: 416 as const, size };
     if (r2) {
-      const obj = await r2.get(key, { range: { offset: start, length: end - start + 1 } });
+      const obj = await r2.get(key, { offset: start, length: end - start + 1 });
       if (!obj) throw new Error("NOT_FOUND");
       return { status: 206 as const, size, start, end, stream: obj.body };
     }

@@ -38,13 +38,13 @@ O sistema roda no Cloudflare Workers com o adaptador OpenNext, em `https://app.r
    - comando de build: `pnpm cf:build`
    - comando de deploy: `pnpm cf:deploy`
    - variável de build (Secret): `DIRECT_URL`
-3. Segredos do Worker (Settings > Variables and Secrets, tipo **Secret**): `DATABASE_URL` (Transaction pooler, porta 6543), `BETTER_AUTH_SECRET`, `SETUP_TOKEN` e, quando usados, `ZERNIO_API_KEY`, `ANTHROPIC_API_KEY`, `EMAIL_*`, `ASAAS_*`, `INSTAGRAM_*`. `BETTER_AUTH_URL` já vem do `wrangler.jsonc`.
-4. Fotos e vídeos dos posts ficam no R2, bucket `rec-producer-midia` (binding `MIDIA`).
+3. Segredos do Worker (Settings > Variables and Secrets, tipo **Secret**): `DATABASE_URL` (Transaction pooler, porta 6543), `BETTER_AUTH_SECRET`, `SETUP_TOKEN` e, quando usados, `ZERNIO_API_KEY`, `ANTHROPIC_API_KEY`, `EMAIL_*`, `ASAAS_*`, `INSTAGRAM_*`, além de `SUPABASE_SECRET_KEY` (fotos e vídeos). `BETTER_AUTH_URL` e `SUPABASE_URL` já vêm do `wrangler.jsonc`.
+4. Fotos e vídeos dos posts ficam no Supabase Storage, bucket privado `midia` (grátis: 1 GB no total, até 50 MB por arquivo).
 5. O domínio `app.recproducer.com.br` é criado pelo próprio deploy (rota `custom_domain` no `wrangler.jsonc`).
 6. Abra `/instalacao`, informe o `SETUP_TOKEN` e crie o primeiro administrador com a senha dele.
 
 Testar no simulador do Workers: crie `.dev.vars` (mesmas variáveis, banco local) e rode `pnpm cf:build && pnpm exec wrangler dev --local-upstream localhost:8787`.
-O tamanho do sistema publicado (~5,3 MB compactado) exige o plano Workers Paid.
+Roda no plano grátis do Workers (limite de 10 ms de CPU por pedido).
 
 ## Fases
 
