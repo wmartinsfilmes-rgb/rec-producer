@@ -18,7 +18,7 @@ Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não
 export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
 
 /**
- * As 6 estruturas do Método REC. Ganchos virais já tem a configuração do Wellington; as outras ainda são PROVISÓRIAS, tiradas das descrições
+ * As estruturas do Método REC ("Entrega e fechamento" saiu a pedido do Wellington; a chamada final vem da etapa do funil). Ganchos virais já tem a configuração do Wellington; as outras ainda são PROVISÓRIAS, tiradas das descrições
  * da tela; o Wellington vai mandar a configuração definitiva de cada uma.
  */
 export const ESTRUTURAS: Estrutura[] = [
@@ -43,13 +43,7 @@ export const ESTRUTURAS: Estrutura[] = [
     padrao: true,
     instrucoes: "Ordene os pontos para o interesse crescer: comece com um ponto bom, deixe o mais forte para o final e evite queda de ritmo no meio.",
   },
-  {
-    key: "entrega",
-    label: "Entrega e fechamento",
-    description: "Cumpre a promessa da abertura e leva o espectador para o próximo vídeo.",
-    padrao: true,
-    instrucoes: "Cumpra exatamente a promessa feita na abertura e feche com uma chamada clara para o espectador seguir o perfil ou ver o próximo vídeo.",
-  },
+
   {
     key: "emocional",
     label: "Peso emocional",
