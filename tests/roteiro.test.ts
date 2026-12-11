@@ -36,7 +36,7 @@ describe("ganchos virais", () => {
   it("entram no prompt quando a estrutura está marcada e no Inspirar título", () => {
     const p = buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: ["ganchos"], detalhes: [] });
     for (const g of ["Recompensa", "Mistério", "Reconhecimento", "Popularidade", "Autoridade", "Disrupção", "engenharia reversa", "não copie as frases"]) expect(p).toContain(g);
-    expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: ["loops"], detalhes: [] })).not.toContain("Recompensa");
+    expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: [], detalhes: [] })).toContain("Recompensa");
     expect(inspirePrompt("titulo", "vídeo institucional", "")).toContain("Disrupção");
     expect(p).toContain("30. Erros que você comete ao fazer");
     expect(buildPrompt({ topic: "T", title: "T", seconds: 30, funis: ["TOPO"], estruturas: [], detalhes: [] })).toContain("Templates de headline do Método REC");

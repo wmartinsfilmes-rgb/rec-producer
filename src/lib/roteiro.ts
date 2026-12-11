@@ -29,7 +29,7 @@ export const ESTRUTURAS: Estrutura[] = [
     label: "Ganchos virais",
     description: "Abre direto com uma primeira frase que prende e já planta a primeira curiosidade.",
     padrao: true,
-    instrucoes: GANCHOS_VIRAIS,
+    instrucoes: "Comece direto com um gancho forte (use os gatilhos de gancho viral da memória do Método REC), sem apresentação nem saudação, e já plante a primeira curiosidade.",
   },
   {
     key: "loops",
@@ -182,6 +182,7 @@ export function buildPrompt(input: RoteiroInput) {
     for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);
   }
   // Templates de headline do caderno: memória fixa da IA, valem para todo roteiro (não aparecem na tela).
+  lines.push("", `Gatilhos de gancho viral do Método REC (memória fixa, use como inspiração):\n${GANCHOS_VIRAIS}`);
   lines.push("", headlineTemplatesPrompt());
   return lines.join("\n");
 }
