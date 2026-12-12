@@ -109,7 +109,8 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
     return { novas: 0, erro };
   }
 
-  const midias = juntarMidias(resp);
+  // Só Reels e Carrossel (pedido do Wellington): fotos únicas não entram.
+  const midias = juntarMidias(resp).filter((m) => tipoDaMidia(m.mediaType) !== "POST");
   const ids = midias.map((m) => m.id!);
   const links = midias.map((m) => m.permalink!);
   const existentes = await db.radarItem.findMany({
