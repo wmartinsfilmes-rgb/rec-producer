@@ -6,6 +6,8 @@ import { POST_FORMAT_LABELS, POST_STATUS_LABELS, dayBR } from "@/lib/marketing";
 import { can, requirePermission } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Button, Card, PageHeader } from "@/components/ui";
+import { perfilSelecionado, perfisInstagram } from "@/lib/instagram-perfis";
+import { PerfilPicker } from "@/components/marketing/perfil-picker";
 
 export const metadata = { title: "Calendário de postagens" };
 
@@ -19,7 +21,7 @@ const CHIP: Record<string, string> = {
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ mes?: string; perfil?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
   const today = todayBR();
@@ -29,9 +31,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // Limites do mês no horário de Brasília (UTC−3).
   const start = new Date(Date.UTC(year, month - 1, 1, 3));
   const end = new Date(Date.UTC(year, month, 1, 3));
-  const [posts, ideas] = await Promise.all([
-    db.socialPost.findMany({ where: { deletedAt: null, scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, include: { _count: { select: { media: true } } } }),
-    db.socialPost.findMany({ where: { deletedAt: null, scheduledAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
+  // sem ?perfil: todos os perfis; "rec": só a produtora; senão, o cliente escolhido
+  const todos = !sp.perfil || sp.perfil === "todos";
+  const perfil = todos ? null : await perfilSelecionado(sp.perfil);
+  const byPerfil = perfil ? { clientId: perfil.clientId } : {};
+  const [posts, ideas, perfis] = await Promise.all([
+    db.socialPost.findMany({ where: { deletedAt: null, ...byPerfil, scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, include: { _count: { select: { media: true } } } }),
+    db.socialPost.findMany({ where: { deletedAt: null, ...byPerfil, scheduledAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
+    perfisInstagram(),
   ]);
   const byDay = new Map<string, typeof posts>();
   for (const p of posts) {
@@ -46,22 +53,28 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const next = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
   const todayKey = today.toISOString().slice(0, 10);
   const canCreate = can(me, "marketing", "criar");
-  const here = `/marketing/calendario?mes=${year}-${pad(month)}`;
+  const pq = perfil ? `&perfil=${perfil.clientId ?? "rec"}` : "";
+  const here = `/marketing/calendario?mes=${year}-${pad(month)}${pq}`;
+  const novo = (extra: string) => `/marketing/instagram/novo?${extra}${perfil?.clientId ? `cliente=${perfil.clientId}&` : ""}voltar=${encodeURIComponent(here)}`;
 
   return (
     <>
       <PageHeader
         eyebrow="Marketing"
-        title="Calendário de postagens"
+        title={perfil ? `Calendário de postagens · ${perfil.name}` : "Calendário de postagens"}
         description={canCreate ? `Clique num dia para criar o post daquela data. ${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.` : `${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.`}
-        actions={canCreate && <Link href={`/marketing/instagram/novo?voltar=${encodeURIComponent(here)}`}><Button><Plus className="size-4" />Novo post</Button></Link>}
+        actions={canCreate && <Link href={novo("")}><Button><Plus className="size-4" />Novo post</Button></Link>}
       />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <span className="text-sm text-zinc-500">Perfil:</span>
+        <PerfilPicker options={perfis} value={perfil ? perfil.clientId ?? "rec" : "todos"} path="/marketing/calendario" keep={{ mes: `${year}-${pad(month)}` }} allLabel="Todos os perfis" />
+      </div>
       <div className="grid gap-6 xl:grid-cols-[1fr_260px]">
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-            <Link href={`/marketing/calendario?mes=${prev}`} aria-label="Mês anterior" className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"><ChevronLeft className="size-4" /></Link>
+            <Link href={`/marketing/calendario?mes=${prev}${pq}`} aria-label="Mês anterior" className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"><ChevronLeft className="size-4" /></Link>
             <h2 className="font-medium">{MONTHS[month - 1]} de {year}</h2>
-            <Link href={`/marketing/calendario?mes=${next}`} aria-label="Próximo mês" className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"><ChevronRight className="size-4" /></Link>
+            <Link href={`/marketing/calendario?mes=${next}${pq}`} aria-label="Próximo mês" className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"><ChevronRight className="size-4" /></Link>
           </div>
           <div className="grid grid-cols-7 border-b border-zinc-200 dark:border-zinc-800">
             {WEEK.map((d) => <p key={d} className="eyebrow px-2 py-2 text-center">{d}</p>)}
@@ -75,7 +88,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   {d && (
                     <>
                       {canCreate && (
-                        <Link href={`/marketing/instagram/novo?data=${key}&voltar=${encodeURIComponent(here)}`} aria-label={`Novo post em ${d}/${month}`} className="absolute inset-0" />
+                        <Link href={novo(`data=${key}&`)} aria-label={`Novo post em ${d}/${month}`} className="absolute inset-0" />
                       )}
                       <div className="pointer-events-none relative mb-1 flex items-center justify-between">
                         <span className={cn("grid size-6 place-items-center rounded-full text-xs", key === todayKey ? "bg-accent-500 font-medium text-white" : "text-zinc-500")}>{d}</span>

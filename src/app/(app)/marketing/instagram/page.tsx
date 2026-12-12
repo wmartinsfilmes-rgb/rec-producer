@@ -8,24 +8,30 @@ import { formatDateTime } from "@/lib/utils";
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
 import { InstagramCharts, InstagramGrid, SyncButtons } from "@/components/marketing/instagram-panel";
 import { instagramConfigured, redirectUri } from "@/lib/instagram";
+import { perfilQuery, perfilSelecionado, perfisInstagram } from "@/lib/instagram-perfis";
+import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { todayBR } from "@/lib/finance";
 
 export const metadata = { title: "Instagram" };
 const nf = new Intl.NumberFormat("pt-BR");
 
-export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; conectado?: string; erro?: string }> }) {
+export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; conectado?: string; erro?: string; perfil?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
-  const where: Prisma.SocialPostWhereInput = { deletedAt: null };
+  const perfil = await perfilSelecionado(sp.perfil);
+  const pq = perfilQuery(perfil.clientId);
+  const where: Prisma.SocialPostWhereInput = { deletedAt: null, clientId: perfil.clientId };
   if (sp.q) where.OR = [{ title: { contains: sp.q, mode: "insensitive" } }, { caption: { contains: sp.q, mode: "insensitive" } }];
   if (sp.etapa && sp.etapa in POST_STATUS_LABELS) where.status = sp.etapa as never;
   if (sp.formato && sp.formato in POST_FORMAT_LABELS) where.format = sp.formato as never;
   const [rows, counts, published] = await Promise.all([
     db.socialPost.findMany({ where, orderBy: [{ scheduledAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: 200, include: { client: { select: { name: true, tradeName: true } } } }),
-    db.socialPost.groupBy({ by: ["status"], where: { deletedAt: null }, _count: true }),
-    db.socialPost.aggregate({ where: { deletedAt: null, status: "PUBLICADO" }, _sum: { likes: true, comments: true, reach: true }, _count: true }),
+    db.socialPost.groupBy({ by: ["status"], where: { deletedAt: null, clientId: perfil.clientId }, _count: true }),
+    db.socialPost.aggregate({ where: { deletedAt: null, clientId: perfil.clientId, status: "PUBLICADO" }, _sum: { likes: true, comments: true, reach: true }, _count: true }),
   ]);
+  const perfis = await perfisInstagram();
   const acc = await db.instagramAccount.findFirst({
+    where: { clientId: perfil.clientId },
     include: { days: { orderBy: { date: "asc" }, where: { date: { gte: new Date(todayBR().getTime() - 400 * 86400_000) } } }, media: { orderBy: { timestamp: "desc" }, take: 36 } },
   });
   const canEdit = can(me, "marketing", "editar");
@@ -36,14 +42,19 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
       <PageHeader
         eyebrow="Marketing"
         title="Instagram"
-        description="Perfil, desempenho e a pauta de conteúdo da produtora."
+        description={perfil.clientId ? `Perfil, desempenho e a pauta de conteúdo de ${perfil.name}.` : "Perfil, desempenho e a pauta de conteúdo da produtora."}
         actions={
           <>
-            <Link href="/marketing/calendario"><Button variant="secondary"><CalendarDays className="size-4" />Calendário</Button></Link>
-            {can(me, "marketing", "criar") && <Link href="/marketing/instagram/novo"><Button><Plus className="size-4" />Novo post</Button></Link>}
+            <Link href={`/marketing/calendario${pq ? `?${pq}` : "?perfil=rec"}`}><Button variant="secondary"><CalendarDays className="size-4" />Calendário</Button></Link>
+            {can(me, "marketing", "criar") && <Link href={`/marketing/instagram/novo${perfil.clientId ? `?cliente=${perfil.clientId}&voltar=${encodeURIComponent(`/marketing/instagram?${pq}`)}` : ""}`}><Button><Plus className="size-4" />Novo post</Button></Link>}
           </>
         }
       />
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <span className="text-sm text-zinc-500">Perfil:</span>
+        <PerfilPicker options={perfis} value={perfil.clientId ?? "rec"} path="/marketing/instagram" />
+        <span className="text-xs text-zinc-500">{perfis.filter((o) => o.username).length} de {perfis.length} com Instagram conectado</span>
+      </div>
       {sp.conectado && <div className="mb-4"><Alert tone="success">Instagram conectado.</Alert></div>}
       {erro && <div className="mb-4"><Alert>{erro}</Alert></div>}
 
@@ -53,8 +64,12 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
             <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-10 sm:px-10">
               <span aria-hidden className="grid size-24 shrink-0 place-items-center self-center rounded-full bg-gradient-to-tr from-accent-500 via-accent-600 to-brand-600 p-[3px] sm:size-32">
                 <span className="grid size-full place-items-center rounded-full bg-white p-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon.png" alt="" className="size-full object-contain" />
+                  {perfil.clientId ? (
+                    <span className="text-3xl font-medium text-brand-700 sm:text-4xl">{acc.username.slice(0, 1).toUpperCase()}</span>
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src="/icon.png" alt="" className="size-full object-contain" />
+                  )}
                 </span>
               </span>
               <div className="min-w-0 flex-1 space-y-3">
@@ -76,7 +91,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
                   {acc.lastSyncAt ? `Atualizado em ${formatDateTime(acc.lastSyncAt)}.` : "Ainda não sincronizado."}
                   {acc.lastSyncError && <span className="text-red-600"> Última tentativa falhou: {acc.lastSyncError}</span>}
                 </p>
-                <SyncButtons canEdit={canEdit} />
+                <SyncButtons canEdit={canEdit} accountId={acc.id} username={acc.username} />
               </div>
             </div>
           </Card>
@@ -96,12 +111,19 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
         </>
       ) : (
         <Card className="mb-8 p-6" data-testid="conectar-instagram">
-          <h2 className="text-lg font-medium">Conectar o Instagram da produtora</h2>
+          <h2 className="text-lg font-medium">{perfil.clientId ? `Conectar o Instagram de ${perfil.name}` : "Conectar o Instagram da produtora"}</h2>
           <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
             Com a conta conectada, esta aba mostra o perfil no formato do Instagram, as publicações e gráficos de curtidas, comentários e seguidores por dia, semana e mês. A conta precisa ser profissional (empresa ou criador de conteúdo).
           </p>
           {instagramConfigured() ? (
-            canEdit && <a href="/api/instagram/conectar" className="mt-4 inline-block"><Button>Entrar com o Instagram</Button></a>
+            canEdit && (
+              <>
+                <a href={`/api/instagram/conectar${pq ? `?${pq}` : ""}`} className="mt-4 inline-block"><Button>Entrar com o Instagram</Button></a>
+                <p className="mt-2 max-w-2xl text-xs text-zinc-500">
+                  Entre com o login e a senha do Instagram {perfil.clientId ? "do cliente" : "da produtora"}. Antes, a conta precisa ter aceitado o convite de testador do app da Meta (no Instagram: Configurações, Apps e sites, Convites de testador).
+                </p>
+              </>
+            )
           ) : (
             <div className="mt-4 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/50">
               <p className="font-medium">Falta configurar o app da Meta (uma vez só):</p>
@@ -119,7 +141,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
       <h2 className="mb-3 text-lg font-medium">Planejamento de conteúdo</h2>
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(["IDEIA", "PRODUCAO", "AGENDADO", "PUBLICADO"] as const).map((s) => (
-          <Link key={s} href={`/marketing/instagram?etapa=${s}`}>
+          <Link key={s} href={`/marketing/instagram?etapa=${s}${pq ? `&${pq}` : ""}`}>
             <Card className="p-4 transition-colors hover:border-brand-300">
               <p className="eyebrow">{POST_STATUS_LABELS[s]}</p>
               <p className="mt-1 text-2xl font-medium">{count(s)}</p>
@@ -134,6 +156,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
       )}
       <Card>
         <form className="grid gap-2 border-b border-zinc-200 p-3 sm:grid-cols-4 dark:border-zinc-800">
+          {perfil.clientId && <input type="hidden" name="perfil" value={perfil.clientId} />}
           <Input name="q" defaultValue={sp.q} placeholder="Título ou legenda…" className="sm:col-span-2" />
           <Select name="etapa" defaultValue={sp.etapa ?? ""} aria-label="Etapa">
             <option value="">Todas as etapas</option>

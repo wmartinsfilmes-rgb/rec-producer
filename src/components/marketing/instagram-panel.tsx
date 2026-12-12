@@ -11,15 +11,15 @@ import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 const nf = new Intl.NumberFormat("pt-BR");
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 
-export function SyncButtons({ canEdit }: { canEdit: boolean }) {
+export function SyncButtons({ canEdit, accountId, username }: { canEdit: boolean; accountId: string; username: string }) {
   const [s1, sync, p1] = useActionState(syncNow, undefined);
   const [s2, disc, p2] = useActionState(disconnectInstagram, undefined);
   if (!canEdit) return null;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <ActionForm action={sync} pending={p1}><SubmitButton variant="secondary" pendingText="Atualizando…"><RefreshCw className="size-4" />Atualizar agora</SubmitButton></ActionForm>
-        <ActionForm action={disc} pending={p2} confirmMessage="Desconectar o Instagram? Os números já guardados serão apagados."><SubmitButton variant="secondary" pendingText="…">Desconectar</SubmitButton></ActionForm>
+        <ActionForm action={sync} pending={p1}><input type="hidden" name="accountId" value={accountId} /><SubmitButton variant="secondary" pendingText="Atualizando…"><RefreshCw className="size-4" />Atualizar agora</SubmitButton></ActionForm>
+        <ActionForm action={disc} pending={p2} confirmMessage={`Desconectar o Instagram @${username}? Os números já guardados dele serão apagados (os posts planejados continuam).`}><input type="hidden" name="accountId" value={accountId} /><SubmitButton variant="secondary" pendingText="…">Desconectar</SubmitButton></ActionForm>
       </div>
       <FormMessage state={s1 ?? s2} />
     </div>
