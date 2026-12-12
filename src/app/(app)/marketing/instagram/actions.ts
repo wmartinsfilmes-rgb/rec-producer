@@ -53,18 +53,21 @@ async function contaDaChave(chave: string) {
 export async function addPerfilZernio(_: FormState | undefined, formData: FormData): Promise<FormState> {
   return guard(async () => {
     const me = await assertPermission("marketing", "editar");
-    const rawClient = String(formData.get("clientId") ?? "");
+    const nome = String(formData.get("cliente") ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
     const chave = lerChave(formData);
     const errors: Record<string, string> = {};
-    if (!rawClient) errors.clientId = "Escolha o cliente.";
+    if (nome.length < 2) errors.cliente = "Escreva o nome do cliente.";
     if (chave.length < 10) errors.chave = "Cole a chave de API do Zernio desse cliente.";
     if (Object.keys(errors).length) return { errors };
-    const clientId = rawClient === "rec" ? null : rawClient;
-    if (clientId) {
-      const cli = await db.client.findFirst({ where: { id: clientId, deletedAt: null }, select: { id: true, instagramAccount: { select: { fonte: true, username: true } } } });
-      if (!cli) return { errors: { clientId: "Cliente não encontrado." } };
-      if (cli.instagramAccount?.fonte === "zernio") return { errors: { clientId: `Esse cliente já tem o perfil @${cli.instagramAccount.username}. Para mudar, use "Trocar chave" nele.` } };
-    }
+    const produtora = /^rec( producer)?( \(produtora\))?$/i.test(nome);
+    // O nome digitado liga o perfil ao cliente do CRM com o mesmo nome (ou nome fantasia); se não houver, o cliente é criado.
+    const clienteCrm = produtora ? null : await db.client.findFirst({
+      where: { deletedAt: null, OR: [{ tradeName: { equals: nome, mode: "insensitive" } }, { name: { equals: nome, mode: "insensitive" } }] },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, instagramAccount: { select: { fonte: true, username: true } } },
+    });
+    if (clienteCrm?.instagramAccount?.fonte === "zernio") return { errors: { cliente: `Esse cliente já tem o perfil @${clienteCrm.instagramAccount.username}. Para mudar, use "Trocar chave" nele.` } };
+    if (produtora && (await db.instagramAccount.findFirst({ where: { fonte: "zernio", clientId: null }, select: { id: true } }))) return { errors: { cliente: "A produtora já tem perfil cadastrado." } };
     let c;
     try {
       c = await contaDaChave(chave);
@@ -75,6 +78,12 @@ export async function addPerfilZernio(_: FormState | undefined, formData: FormDa
     const existente = await db.instagramAccount.findUnique({ where: { igUserId }, include: { client: { select: { name: true, tradeName: true } } } });
     if (existente?.fonte === "zernio") {
       return { errors: { chave: `O Instagram @${existente.username} já está cadastrado${existente.client ? ` no perfil de ${existente.client.tradeName ?? existente.client.name}` : ""}.` } };
+    }
+    let clientId: string | null = clienteCrm?.id ?? null;
+    if (!produtora && !clientId) {
+      const novo = await db.client.create({ data: { name: nome, instagram: c.username ? `@${c.username}` : null, source: "Instagram (Zernio)" }, select: { id: true } });
+      await audit({ userId: me.id, action: "create", entity: "Client", entityId: novo.id, summary: `Criou o cliente ${nome} ao cadastrar o perfil do Instagram` });
+      clientId = novo.id;
     }
     // Se esse Instagram já existia pela conexão antiga (app da Meta), reaproveita o registro e o histórico guardado.
     if (clientId) await db.instagramAccount.updateMany({ where: { clientId, fonte: "meta", NOT: { igUserId } }, data: { clientId: null } });

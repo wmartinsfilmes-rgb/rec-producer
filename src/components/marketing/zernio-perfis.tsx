@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { addPerfilZernio, disconnectInstagram, syncNow, trocarChaveZernio } from "@/app/(app)/marketing/instagram/actions";
-import { Field, Input, Select } from "../ui";
+import { Field, Input } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
 /** Cadastro de um perfil: cliente + chave de API do Zernio desse cliente. */
@@ -14,12 +14,12 @@ export function NovoPerfilZernio({ clients, temProdutora }: { clients: { id: str
     <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-4">
       <FormMessage state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Cliente" htmlFor="zp-client" error={e.clientId} hint="Cadastrado em Clientes.">
-          <Select id="zp-client" name="clientId" required defaultValue="">
-            <option value="" disabled>Escolha o cliente</option>
-            {!temProdutora && <option value="rec">REC Producer (a produtora)</option>}
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </Select>
+        <Field label="Cliente" htmlFor="zp-client" error={e.cliente} hint="Escreva o nome. Se já existir em Clientes, o perfil fica ligado a ele; se não, o cliente é criado.">
+          <Input id="zp-client" name="cliente" required maxLength={200} autoComplete="off" list="zp-clientes" placeholder="Nome do cliente" />
+          <datalist id="zp-clientes">
+            {!temProdutora && <option value="REC Producer" />}
+            {clients.map((c) => <option key={c.id} value={c.label} />)}
+          </datalist>
         </Field>
         <Field label="Chave de API do Zernio" htmlFor="zp-chave" error={e.chave} hint="No Zernio do cliente: Settings > API keys. Fica guardada criptografada.">
           <Input id="zp-chave" name="chave" type="password" required autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" />

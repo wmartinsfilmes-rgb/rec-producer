@@ -50,11 +50,13 @@ test("perfis do Instagram: cadastra o cliente com a chave do Zernio, puxa os dad
     await expect(page.getByRole("heading", { name: "Perfis do Instagram" })).toBeVisible();
 
     // chave errada: o Zernio recusa e nada é salvo
-    await page.getByLabel("Cliente").selectOption("e2e_cli_zernio");
+    // o nome é digitado; bate com o cliente do CRM mesmo em minúsculas
+    await page.getByLabel("Cliente").fill("loja zernio");
     await page.getByLabel("Chave de API do Zernio").fill("chave-errada-123456");
     await page.getByRole("button", { name: "Cadastrar perfil" }).click();
     await expect(page.getByText(/chave do Zernio é inválida/)).toBeVisible();
     expect((await sql(`SELECT count(*)::int AS n FROM instagram_accounts`)).rows[0].n).toBe(0);
+    expect((await sql(`SELECT count(*)::int AS n FROM clients WHERE name ILIKE 'loja zernio%'`)).rows[0].n).toBe(1);
 
     // chave certa: cadastra, puxa perfil e publicações
     await page.getByLabel("Chave de API do Zernio").fill(CHAVE_BOA);
@@ -85,8 +87,12 @@ test("perfis do Instagram: cadastra o cliente com a chave do Zernio, puxa os dad
     await expect(page.getByText("Chave trocada.")).toBeVisible();
     expect(auth.at(-1)).toBe(`Bearer ${CHAVE_NOVA}`);
 
-    // o cliente já com perfil some da lista de cadastro
-    await expect(page.getByLabel("Cliente").locator("option", { hasText: "Loja Zernio" })).toHaveCount(0);
+    // o cliente já com perfil some das sugestões e não pode ganhar outro perfil
+    await expect(page.locator('#zp-clientes option[value="Loja Zernio"]')).toHaveCount(0);
+    await page.getByLabel("Cliente").fill("Loja Zernio");
+    await page.getByLabel("Chave de API do Zernio").fill(CHAVE_BOA);
+    await page.getByRole("button", { name: "Cadastrar perfil" }).click();
+    await expect(page.getByText(/Esse cliente já tem o perfil @loja.zernio/)).toBeVisible();
   } finally {
     server.close();
     await sql(`DELETE FROM instagram_accounts`);
