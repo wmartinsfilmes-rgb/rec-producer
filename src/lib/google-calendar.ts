@@ -16,6 +16,8 @@ const TZ = "America/Sao_Paulo";
 const PAST_DAYS = 30;
 const FUTURE_DAYS = 365;
 const STALE_MS = 5 * 60_000;
+/** Cor dos compromissos do sistema no Google Agenda: 10 = verde "Manjericão". */
+const GREEN = "10";
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export const googleRedirectUri = () => `${appUrl()}/api/google/retorno`;
@@ -101,7 +103,7 @@ class Client {
 
 type LocalEvent = { title: string; startsAt: Date; endsAt: Date | null; allDay: boolean; location: string | null; notes: string | null; kind: string; client?: { name: string; tradeName: string | null } | null };
 type GEvent = {
-  id: string; status?: string; updated?: string; summary?: string; description?: string; location?: string;
+  id: string; status?: string; updated?: string; colorId?: string; summary?: string; description?: string; location?: string;
   start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string };
   extendedProperties?: { private?: Record<string, string> };
 };
@@ -113,7 +115,7 @@ const nextDay = (day: string) => new Date(Date.UTC(+day.slice(0, 4), +day.slice(
 export function toGoogle(e: LocalEvent, eventId: string) {
   const client = e.client ? e.client.tradeName ?? e.client.name : null;
   const description = [client && `Cliente: ${client}`, e.notes].filter(Boolean).join("\n\n") || undefined;
-  const base = { summary: e.title, location: e.location ?? undefined, description, extendedProperties: { private: { recId: eventId, recKind: e.kind } } };
+  const base = { colorId: GREEN, summary: e.title, location: e.location ?? undefined, description, extendedProperties: { private: { recId: eventId, recKind: e.kind } } };
   if (e.allDay) {
     const day = dayKeyBR(e.startsAt);
     return { ...base, start: { date: day }, end: { date: nextDay(e.endsAt ? dayKeyBR(e.endsAt) : day) } };
@@ -236,6 +238,14 @@ export async function syncGoogle(opts: { force?: boolean } = {}) {
       if (g.status === "cancelled") continue;
       seen.add(g.id);
       const mine = byG.get(g.id);
+      if (mine && !mine.deletedAt && g.extendedProperties?.private?.recId && g.colorId !== GREEN) {
+        // enviado pelo sistema antes de existir a cor: deixa verde no Google
+        const p: GEvent | null = await c.call(`/events/${encodeURIComponent(g.id)}`, { method: "PATCH", body: JSON.stringify({ colorId: GREEN }) }).catch(() => null);
+        if (p?.updated && mine.googleUpdated === g.updated) {
+          await db.event.update({ where: { id: mine.id }, data: { googleUpdated: p.updated } });
+          continue;
+        }
+      }
       if (mine?.deletedAt) {
         // excluído aqui, mas ainda está no Google (a exclusão lá tinha falhado): tenta de novo
         await c.call(`/events/${encodeURIComponent(g.id)}`, { method: "DELETE" }).catch(() => undefined);

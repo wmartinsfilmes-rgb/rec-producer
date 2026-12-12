@@ -1,13 +1,9 @@
 // Rótulos e regras da Agenda (sem banco).
 
 export const EVENT_KIND_LABELS = { GRAVACAO: "Gravação", REUNIAO: "Reunião", ENTREGA: "Entrega", VISITA: "Visita técnica", OUTRO: "Outro" } as const;
-export const EVENT_KIND_CHIP: Record<keyof typeof EVENT_KIND_LABELS, string> = {
-  GRAVACAO: "bg-accent-50 text-accent-700",
-  REUNIAO: "bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-100",
-  ENTREGA: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  VISITA: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  OUTRO: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-};
+// Todos os compromissos em verde (pedido do Wellington, 12/12); o tipo continua escrito no rótulo.
+const GREEN = "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300";
+export const EVENT_KIND_CHIP: Record<keyof typeof EVENT_KIND_LABELS, string> = { GRAVACAO: GREEN, REUNIAO: GREEN, ENTREGA: GREEN, VISITA: GREEN, OUTRO: GREEN };
 
 /** Instante UTC de um dia (AAAA-MM-DD) e hora (HH:mm) em Brasília. */
 export function brDateTime(day: string, time: string) {

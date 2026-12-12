@@ -11,6 +11,7 @@ describe("Google Agenda: conversão", () => {
     expect(g.end).toEqual({ dateTime: "2026-12-15T14:00:00.000Z", timeZone: "America/Sao_Paulo" });
     expect(g.description).toBe("Cliente: Padaria X\n\nlevar luz");
     expect(g.extendedProperties.private).toEqual({ recId: "ev1", recKind: "GRAVACAO" });
+    expect(g.colorId).toBe("10");
   });
   it("dia todo usa datas (fim exclusivo)", () => {
     const g = toGoogle({ title: "Entrega", startsAt: new Date("2026-12-31T03:00:00Z"), endsAt: null, allDay: true, location: null, notes: null, kind: "ENTREGA" }, "ev2");
