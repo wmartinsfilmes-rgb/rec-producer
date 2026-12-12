@@ -62,9 +62,9 @@ export default async function PerfisInstagramPage() {
           <ol className="mb-4 mt-2 list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
             <li>No Zernio do cliente, conecte o Instagram dele (conta profissional: empresa ou criador).</li>
             <li>Em Settings &gt; API keys, crie uma chave e copie.</li>
-            <li>Escolha o cliente abaixo e cole a chave. O sistema confere a chave e já puxa perfil, seguidores e publicações.</li>
+            <li>Escreva o nome do cliente abaixo e cole a chave. O sistema confere a chave e já puxa perfil, seguidores e publicações.</li>
           </ol>
-          <NovoPerfilZernio clients={clientes.map((c) => ({ id: c.id, label: c.tradeName ? `${c.tradeName} (${c.name})` : c.name }))} temProdutora={temProdutora} />
+          <NovoPerfilZernio clients={clientes.map((c) => ({ id: c.id, label: c.tradeName ?? c.name }))} temProdutora={temProdutora} />
         </Card>
       )}
     </>
