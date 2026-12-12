@@ -103,7 +103,9 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   await expect(visita.getByRole("button", { name: "Mudar data ou texto" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Ligar alterações" }).click();
-  await expect(page.getByTestId("alteracoes-cliente")).toContainText("ligadas");
+  // "desligadas" também contém "ligadas": espera o botão trocar
+  await expect(page.getByRole("button", { name: "Desligar alterações" })).toBeVisible();
+  await expect(page.getByTestId("alteracoes-cliente")).toContainText("Alterações do cliente: ligadas");
 
   await visita.reload();
   // só o post que ainda não foi ao Instagram pode ser mudado
@@ -129,7 +131,7 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   // desligando, o cliente volta a só ver
   await page.goto(`/marketing/calendario?mes=${mes}&perfil=e2e_la_conta`);
   await page.getByRole("button", { name: "Desligar alterações" }).click();
-  await expect(page.getByTestId("alteracoes-cliente")).toContainText("desligadas");
+  await expect(page.getByRole("button", { name: "Ligar alterações" })).toBeVisible();
   await visita.reload();
   await expect(visita.getByRole("button", { name: "Mudar data ou texto" })).toHaveCount(0);
   await cliente.close();
