@@ -7,6 +7,7 @@ import { MONTHS, summarize, todayBR } from "@/lib/finance";
 import { Money } from "@/components/finance/money-cell";
 import { DayList } from "@/components/agenda/day-list";
 import { dayItems } from "@/lib/agenda-query";
+import { syncGoogleIfStale } from "@/lib/google-calendar";
 import { getUrgencies } from "@/lib/urgencies";
 import { getWeather } from "@/lib/weather";
 import { WeatherCard } from "@/components/weather-card";
@@ -19,6 +20,8 @@ export default async function DashboardPage() {
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth() + 1;
   const todayKey = today.toISOString().slice(0, 10);
+  // Google Agenda: traz as novidades antes (no máximo a cada 5 min; não trava a tela se o Google falhar).
+  if (can(me, "agenda", "ver")) await syncGoogleIfStale();
   // Tudo em paralelo: tempo, urgências, financeiro e agenda.
   const [weather, urgencies, finance, agenda] = await Promise.all([
     getWeather(),

@@ -21,7 +21,9 @@
   // Fotos e vídeos dos posts ficam no Supabase Storage (bucket "midia"); a chave SUPABASE_SECRET_KEY é um segredo do painel.
   "vars": {
     "BETTER_AUTH_URL": "https://app.recproducer.com.br",
-    "SUPABASE_URL": "https://squofpkktouuejrjohzv.supabase.co"
+    "SUPABASE_URL": "https://squofpkktouuejrjohzv.supabase.co",
+    // Google Agenda: o ID do cliente não é segredo; a chave GOOGLE_CLIENT_SECRET é um segredo do painel.
+    "GOOGLE_CLIENT_ID": "1085694997839-srnvki319e7ilbmipube3niin65q4be9.apps.googleusercontent.com"
   },
   // O banco (Supabase) fica em us-west-2 (Oregon). Cada tela faz várias consultas: rodar o sistema ao lado
   // do banco deixa cada consulta em ~2 ms em vez de ~150 ms (ida e volta Brasil–EUA).

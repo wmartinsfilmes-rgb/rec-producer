@@ -643,7 +643,9 @@ model Event {
   clientId      String?
   client        Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
   notes         String?
-  googleEventId String?
+  googleEventId String?   @unique
+  /// Campo "updated" do Google na última sincronização (evita regravar o que não mudou).
+  googleUpdated String?
   createdById   String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -651,6 +653,21 @@ model Event {
 
   @@index([startsAt])
   @@map("events")
+}
+
+/// Conta Google ligada à Agenda (uma só para a produtora). O refresh token fica cifrado.
+model GoogleCalendar {
+  id            String    @id @default(cuid())
+  email         String
+  calendarId    String    @default("primary")
+  tokenEnc      String
+  connectedById String?
+  lastSyncAt    DateTime?
+  lastSyncError String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("google_calendars")
 }
 
 /// Conta do Instagram conectada pelo login oficial da Meta. O token fica cifrado.
