@@ -2,15 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { encryptToken, exchangeCode, fetchProfile, sharedAccountId, syncInstagram } from "@/lib/instagram";
-import { perfilSelecionado } from "@/lib/instagram-perfis";
+import { clientePeloArroba } from "@/lib/instagram-perfis";
 import { can, getCurrentUser } from "@/lib/session";
 
 export async function GET(req: NextRequest) {
-  const { clientId, name } = await perfilSelecionado(req.cookies.get("ig_perfil")?.value);
   const back = (q: string) => {
-    const r = NextResponse.redirect(new URL(`/marketing/instagram?${q}${clientId ? `&perfil=${clientId}` : ""}`, req.url));
+    const r = NextResponse.redirect(new URL(`/marketing/instagram?${q}`, req.url));
     r.cookies.delete({ name: "ig_state", path: "/api/instagram" });
-    r.cookies.delete({ name: "ig_perfil", path: "/api/instagram" });
     return r;
   };
   const me = await getCurrentUser();
@@ -23,18 +21,17 @@ export async function GET(req: NextRequest) {
   try {
     const { token, expiresAt } = await exchangeCode(code.replace(/#_$/, ""));
     const p = await fetchProfile(token, await sharedAccountId(token));
-    const acc = await db.$transaction(async (tx) => {
-      // cada perfil (produtora ou cliente) tem uma conta: a anterior dele é trocada pela nova
-      await tx.instagramAccount.deleteMany({ where: { clientId, igUserId: { not: p.user_id } } });
-      return tx.instagramAccount.upsert({
-        where: { igUserId: p.user_id },
-        create: { igUserId: p.user_id, clientId, username: p.username, tokenEnc: encryptToken(token), tokenExpiresAt: expiresAt, connectedById: me.id },
-        update: { clientId, username: p.username, tokenEnc: encryptToken(token), tokenExpiresAt: expiresAt, connectedById: me.id },
-      });
+    const existing = await db.instagramAccount.findUnique({ where: { igUserId: p.user_id }, select: { id: true } });
+    // conta nova: liga sozinha ao cliente do CRM que tem este @ no cadastro; conta já conectada mantém o vínculo
+    const clientId = existing ? undefined : await clientePeloArroba(p.username);
+    const acc = await db.instagramAccount.upsert({
+      where: { igUserId: p.user_id },
+      create: { igUserId: p.user_id, clientId: clientId ?? null, username: p.username, tokenEnc: encryptToken(token), tokenExpiresAt: expiresAt, connectedById: me.id },
+      update: { username: p.username, tokenEnc: encryptToken(token), tokenExpiresAt: expiresAt, connectedById: me.id },
     });
-    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `Conectou o Instagram @${p.username} (${name})` });
+    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `Conectou o Instagram @${p.username}` });
     await syncInstagram(acc.id).catch(() => undefined);
-    return back("conectado=1");
+    return back(`conectado=1&perfil=${acc.id}`);
   } catch {
     return back("erro=troca");
   }
