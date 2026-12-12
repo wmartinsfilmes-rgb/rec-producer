@@ -7,7 +7,7 @@ import { Alert, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { PerfilForm } from "@/components/marketing/perfil-form";
 import { deletePerfil } from "../actions";
-import { clientOptions } from "../clients";
+import { perfilIgOptions } from "../clients";
 
 export const metadata = { title: "Perfil do cliente" };
 
@@ -32,7 +32,7 @@ export default async function PerfilPage({ params, searchParams }: { params: Pro
         {sp.salvo && <Alert tone="success">Perfil salvo.</Alert>}
         <Card className="p-5">
           {editar ? (
-            <PerfilForm clients={await clientOptions(p.clientId)} discovery={discoveryConfigured()} values={p} />
+            <PerfilForm perfis={await perfilIgOptions(p.clientId)} discovery={discoveryConfigured()} values={p} />
           ) : (
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {([["Instagram", p.instagram], ["Nicho", p.niche], ["Cidade", p.city], ["Público-alvo", p.audience], ["Produtos e serviços", p.offer], ["Diferenciais", p.differentials], ["Tom de voz", p.tone], ["Chamada preferida", p.cta], ["Observações", p.notes]] as const).map(([k, val]) => val ? (

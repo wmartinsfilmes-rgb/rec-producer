@@ -1,6 +1,13 @@
 import http from "node:http";
 import { expect, test } from "@playwright/test";
+import pg from "pg";
 import { loginAdmin } from "./helpers";
+
+async function sql(q: string, params: unknown[] = []) {
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL?.replace(/\?.*$/, "") });
+  await c.connect();
+  try { return await c.query(q, params); } finally { await c.end(); }
+}
 
 // IA SIMULADA (Claude): o servidor precisa subir com ANTHROPIC_API_KEY=chave-de-teste
 // ANTHROPIC_BASE_URL=http://127.0.0.1:4014 e o teste rodar com E2E_IA=1. Somente dados fictícios.
@@ -55,20 +62,22 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await page.getByLabel("Razão social").fill(`Padaria Fictícia ${run} Ltda`);
     await page.getByRole("button", { name: "Salvar cliente" }).click();
     await expect(page.getByText("Cliente cadastrado.")).toBeVisible();
+    // perfil do Instagram (Zernio) ligado ao cliente, como em Marketing > Instagram > Perfis do Instagram
+    await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, fonte, "tokenEnc", "tokenExpiresAt", "updatedAt") SELECT $1, $1, id, $2, 'zernio', 'x', now() + interval '1 year', now() FROM clients WHERE name = $3`, [`e2e_rt_${run}`, `padaria_${run}`, `Padaria Fictícia ${run} Ltda`]);
     await page.goto("/marketing/metodo-rec/perfis");
     await page.getByRole("link", { name: "Novo perfil" }).click();
-    await page.getByLabel("Cliente", { exact: true }).selectOption({ label: `Padaria Fictícia ${run} Ltda` });
+    await page.getByLabel("Perfil do Instagram").selectOption({ label: `@padaria_${run} · Padaria Fictícia ${run} Ltda` });
     await page.getByLabel("@ para puxar").fill(`@padaria_${run}`);
     await page.getByRole("button", { name: "Puxar do Instagram" }).click();
     await expect(page.getByText(`Rascunho montado a partir de @padaria_${run}.`)).toBeVisible();
     await expect(page.getByLabel("Nicho / segmento")).toHaveValue(`Padaria artesanal ${run}`);
-    await expect(page.getByLabel("Cliente", { exact: true })).toHaveValue(/.+/);
+    await expect(page.getByLabel("Perfil do Instagram")).toHaveValue(/.+/);
     expect(metaCalls[1].url).toBe(`/api/v1/accounts/conta-ig-teste/instagram/business-discovery?username=padaria_${run}&limit=12`);
     expect(metaCalls[1].auth).toBe("Bearer chave-de-teste");
     await page.getByLabel("Tom de voz (opcional)").fill("Acolhedor e simples");
     await page.getByRole("button", { name: "Criar perfil" }).click();
     await expect(page.getByText("Perfil salvo.")).toBeVisible();
-    await expect(page.getByLabel("Instagram (opcional)")).toHaveValue(`@padaria_${run}`);
+    await expect(page.getByLabel("@ do Instagram")).toHaveValue(`@padaria_${run}`);
     await page.getByRole("main").getByRole("link", { name: "Novo roteiro" }).click();
     await expect(page.getByLabel(/Para qual cliente é este roteiro/)).toHaveValue(/.+/);
     await page.locator('[data-nav-group="destaque"]').first().getByRole("link", { name: "Método REC" }).click();
