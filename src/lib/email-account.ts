@@ -4,8 +4,9 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 
 /**
- * Conta de e-mail da REC (Hostinger, Locaweb ou outro provedor com IMAP/SMTP).
- * Tudo vem do .env, que o próprio Wellington preenche:
+ * Conta de e-mail da REC (well@recproducer.com.br, no Titan; serve qualquer provedor com IMAP/SMTP).
+ * No ar (Cloudflare), usuário e servidores ficam em "vars" no wrangler.jsonc e a senha EMAIL_SENHA é um
+ * segredo que o próprio Wellington cola no painel. No computador, tudo vem do .env:
  *   EMAIL_USUARIO, EMAIL_SENHA, EMAIL_IMAP_HOST, EMAIL_SMTP_HOST
  *   opcionais: EMAIL_IMAP_PORTA (993), EMAIL_SMTP_PORTA (465), EMAIL_NOME, EMAIL_SEGURO (sim|nao, só "nao" em testes)
  */
@@ -101,19 +102,32 @@ export async function readMessage(uid: number): Promise<FullMessage | null> {
   });
 }
 
-/** Envia pelo SMTP da conta e guarda uma cópia na pasta Enviados (quando o provedor tiver). */
-export async function sendFromAccount(mail: { to: string; subject: string; text: string; inReplyTo?: string | null }) {
+function smtpTransport() {
   const cfg = config();
   if (!cfg) throw new Error("E-mail não configurado.");
-  const transport = nodemailer.createTransport({
-    host: cfg.smtp.host,
-    port: cfg.smtp.port,
-    secure: cfg.secure && cfg.smtp.port === 465,
-    requireTLS: cfg.secure && cfg.smtp.port !== 465,
-    ignoreTLS: !cfg.secure,
-    auth: { user: cfg.user, pass: cfg.pass },
-    connectionTimeout: 10_000,
-  });
+  return {
+    cfg,
+    transport: nodemailer.createTransport({
+      host: cfg.smtp.host,
+      port: cfg.smtp.port,
+      secure: cfg.secure && cfg.smtp.port === 465,
+      requireTLS: cfg.secure && cfg.smtp.port !== 465,
+      ignoreTLS: !cfg.secure,
+      auth: { user: cfg.user, pass: cfg.pass },
+      connectionTimeout: 10_000,
+    }),
+  };
+}
+
+/** E-mails automáticos do sistema (convite, redefinição de senha), saindo do endereço da REC. */
+export async function sendSystemMail(mail: { to: string; subject: string; text: string; html: string }) {
+  const { cfg, transport } = smtpTransport();
+  await transport.sendMail({ from: { name: cfg.name, address: cfg.user }, ...mail });
+}
+
+/** Envia pelo SMTP da conta e guarda uma cópia na pasta Enviados (quando o provedor tiver). */
+export async function sendFromAccount(mail: { to: string; subject: string; text: string; inReplyTo?: string | null }) {
+  const { cfg, transport } = smtpTransport();
   const message = {
     from: { name: cfg.name, address: cfg.user },
     to: mail.to,
