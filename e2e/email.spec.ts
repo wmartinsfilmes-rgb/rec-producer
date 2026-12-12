@@ -28,6 +28,8 @@ test("e-mail: item no topo do menu, escreve com modelo e registra no histórico"
 
   await page.goto("/email");
   await expect(page.getByTestId("caixa-de-entrada")).toBeVisible();
+  await page.getByRole("link", { name: "Escrever e-mail" }).click();
+  await expect(page).toHaveURL("/email/novo");
   const btn = page.getByRole("button", { name: "Abrir no meu e-mail" });
   await expect(btn).toBeDisabled();
   await page.getByLabel("Para quem").selectOption({ label: `${CLIENTE} · ${EMAIL}` });
@@ -35,6 +37,7 @@ test("e-mail: item no topo do menu, escreve com modelo e registra no histórico"
   await page.getByLabel("Mensagem").fill("Olá! Segue a proposta.");
   await btn.click();
   await expect(page.getByText("Registrado no histórico do cliente.")).toBeVisible();
+  await page.goto("/email");
   await expect(page.getByText(`E-mail para ${EMAIL}: Proposta ${run}`).first()).toBeVisible();
 
   await page.goto(clientUrl);

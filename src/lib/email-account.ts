@@ -1,6 +1,7 @@
 import "server-only";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
+import tls from "node:tls";
 import nodemailer from "nodemailer";
 
 /**
@@ -129,9 +130,26 @@ function smtpTransport() {
       ignoreTLS: !cfg.secure,
       auth: { user: cfg.user, pass: cfg.pass },
       connectionTimeout: 10_000,
-    }),
+      // nome usado no EHLO (no Workers não há nome de máquina, e "localhost" é recusado por alguns servidores)
+      name: cfg.user.split("@")[1] || "localhost",
+      // No Cloudflare Workers o nodemailer trocaria o nome do servidor pelo IP antes de abrir o TLS,
+      // e o certificado (emitido para smtp.titan.email) não confere com o IP. Aqui a conexão TLS é
+      // aberta direto pelo nome, como a do IMAP.
+      ...(isWorkers && cfg.secure && cfg.smtp.port === 465
+        ? {
+            getSocket: (_o: unknown, cb: (err: Error | null, s?: { connection: tls.TLSSocket; secured: boolean }) => void) => {
+              const socket = tls.connect({ host: cfg.smtp.host, port: cfg.smtp.port, servername: cfg.smtp.host });
+              let done = false;
+              socket.once("secureConnect", () => { if (!done) { done = true; cb(null, { connection: socket, secured: true }); } });
+              socket.once("error", (e) => { if (!done) { done = true; cb(e); } });
+            },
+          }
+        : {}),
+    } as Parameters<typeof nodemailer.createTransport>[0]),
   };
 }
+
+const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 
 /** E-mails automáticos do sistema (convite, redefinição de senha), saindo do endereço da REC. */
 export async function sendSystemMail(mail: { to: string; subject: string; text: string; html: string }) {

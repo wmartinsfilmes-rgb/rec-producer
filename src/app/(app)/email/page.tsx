@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { Inbox, PenSquare } from "lucide-react";
 import { db } from "@/lib/db";
 import { emailAddress, emailConfigured, listInbox, type InboxItem } from "@/lib/email-account";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
-import { Badge, Card, PageHeader } from "@/components/ui";
-import { EmailComposer } from "@/components/email-composer";
+import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { composerData } from "./data";
 
 export const metadata = { title: "E-mail" };
@@ -13,7 +12,7 @@ export const metadata = { title: "E-mail" };
 export default async function EmailPage() {
   const me = await requirePermission("email", "ver");
   const direct = emailConfigured();
-  const [{ recipients, templates, byEmail }, recent, inbox] = await Promise.all([
+  const [{ byEmail }, recent, inbox] = await Promise.all([
     composerData(),
     db.interaction.findMany({ where: { type: "EMAIL" }, orderBy: { occurredAt: "desc" }, take: 10, include: { client: { select: { name: true, tradeName: true } } } }),
     direct ? listInbox(30).then((items) => ({ items }), () => ({ error: true as const })) : null,
@@ -21,14 +20,18 @@ export default async function EmailPage() {
   const canSend = direct ? can(me, "email", "criar") : true;
   return (
     <>
-      <PageHeader title="E-mail" description={direct ? `Conta ${emailAddress()}` : "Escreva para clientes e contatos e acompanhe o que foi enviado."} />
+      <PageHeader
+        title="E-mail"
+        description={direct ? `Conta ${emailAddress()}` : "Escreva para clientes e contatos e acompanhe o que foi enviado."}
+        actions={canSend && <Link href="/email/novo"><Button><PenSquare className="size-4" />Escrever e-mail</Button></Link>}
+      />
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-6">
           <Card className="p-0" data-testid="caixa-de-entrada">
             <h2 className="flex items-center gap-2 border-b border-zinc-200 px-5 py-3 font-medium dark:border-zinc-800"><Inbox className="size-4 text-brand-600" />Caixa de entrada</h2>
             {!inbox ? (
               <p className="p-5 text-sm text-zinc-600 dark:text-zinc-400">
-                A caixa de entrada aparece aqui quando a conta de e-mail da REC estiver conectada (falta cadastrar a senha do e-mail, EMAIL_SENHA, no painel do Cloudflare). Até lá, o botão abaixo abre o seu programa de e-mail com tudo preenchido.
+                A caixa de entrada aparece aqui quando a conta de e-mail da REC estiver conectada (falta cadastrar a senha do e-mail, EMAIL_SENHA, no painel do Cloudflare). Até lá, o botão Escrever e-mail abre o seu programa de e-mail com tudo preenchido.
               </p>
             ) : "error" in inbox ? (
               <p className="p-5 text-sm text-red-600">Não consegui abrir a caixa de entrada. Confira se a senha do e-mail (EMAIL_SENHA, no painel do Cloudflare) está certa.</p>
@@ -40,12 +43,6 @@ export default async function EmailPage() {
               <p className="p-5 text-sm text-zinc-500">Caixa de entrada vazia.</p>
             )}
           </Card>
-          {canSend && (
-            <Card className="p-5">
-              <h2 className="mb-4 font-medium">Escrever e-mail</h2>
-              <EmailComposer recipients={recipients} templates={templates} canLog={can(me, "clientes", "editar")} direct={direct} />
-            </Card>
-          )}
         </div>
         <Card className="self-start">
           <h2 className="border-b border-zinc-200 px-5 py-3 font-medium dark:border-zinc-800">Últimos e-mails registrados</h2>
