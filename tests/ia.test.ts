@@ -29,6 +29,14 @@ describe("IA grátis (Workers AI)", () => {
     expect(input.messages[0]).toEqual({ role: "system", content: "sys" });
     expect(input.messages[1].content).toContain("pedido");
     expect(input.messages[1].content).toContain("texto do pdf");
+    expect(input.chat_template_kwargs).toEqual({ enable_thinking: true });
+  });
+
+  it("Inspirar (effort low) vai sem raciocínio", async () => {
+    const run = vi.fn().mockResolvedValue({ choices: [{ message: { content: "Tema" }, finish_reason: "stop" }] });
+    env.AI = { run, toMarkdown: vi.fn() };
+    await generateText({ prompt: "x", effort: "low", maxTokens: 4096 });
+    expect(run.mock.calls[0][1].chat_template_kwargs).toEqual({ enable_thinking: false });
   });
 
   it("cota do dia esgotada vira mensagem simples", async () => {

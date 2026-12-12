@@ -14,8 +14,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  */
 export const IA_MODEL = "claude-opus-5-5";
 export const WORKERS_AI_MODELO_PADRAO = "@cf/google/gemma-4-26b-a4b-it";
-/** Limite de saída no Workers AI: um roteiro de 4 min tem ~1.000 palavras (~2 mil tokens). */
-const WORKERS_AI_MAX_SAIDA = 8192;
+/** Limite de saída no Workers AI (inclui o "raciocínio" do modelo): um roteiro de 4 min tem ~1.000 palavras (~2 mil tokens). */
+const WORKERS_AI_MAX_SAIDA = 16384;
 /** Texto de cada PDF que vai para a IA grátis (o resto é cortado para não gastar a cota do dia). */
 const PDF_MAX_CHARS = 30_000;
 
@@ -85,6 +85,9 @@ async function generateWorkersAi(ai: AiBinding, opts: GenOpts) {
       messages: [...(opts.system ? [{ role: "system", content: opts.system }] : []), { role: "user", content: prompt }],
       max_completion_tokens: Math.min(opts.maxTokens ?? WORKERS_AI_MAX_SAIDA, WORKERS_AI_MAX_SAIDA),
       temperature: 0.7,
+      // Pedidos curtos (Inspirar, rascunho de perfil: effort "low") vão sem raciocínio, para responder em segundos.
+      // O roteiro raciocina antes de escrever, o que ajuda a modelar a referência bloco a bloco.
+      chat_template_kwargs: { enable_thinking: opts.effort !== "low" },
     })) as ChatOut;
   } catch (e) {
     console.error("Workers AI:", e instanceof Error ? e.message : e);
