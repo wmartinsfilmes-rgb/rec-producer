@@ -17,11 +17,14 @@ async function sql(q: string, params: unknown[] = []) {
 
 test("instagram sem conexão mostra o passo a passo, sem números inventados", async ({ page }) => {
   await sql(`DELETE FROM instagram_accounts`);
+  // conta antiga do app da Meta fica guardada no banco, mas fora da tela
+  await sql(`INSERT INTO instagram_accounts (id, "igUserId", username, "tokenEnc", "tokenExpiresAt", "createdAt", "updatedAt") VALUES ('e2e_ig_meta', '555', 'antiga.meta', 'x', now(), now(), now())`);
   await loginAdmin(page);
   await page.goto("/marketing/instagram");
+  await expect(page.getByText("antiga.meta")).toHaveCount(0);
   const card = page.getByTestId("conectar-instagram");
   await expect(card).toContainText("Conectar um Instagram");
-  await expect(card).toContainText("/api/instagram/retorno");
+  await expect(card).toContainText("Zernio");
   // conectar não pede cliente: não há seletor de cliente na tela
   await expect(page.getByTestId("perfil-picker")).toHaveCount(0);
   await expect(page.getByTestId("perfil-instagram")).toHaveCount(0);
@@ -30,8 +33,8 @@ test("instagram sem conexão mostra o passo a passo, sem números inventados", a
 test("instagram conectado: perfil, gráficos por dia/semana/mês e grade", async ({ page }) => {
   test.skip(!dbUrl, "sem DATABASE_URL");
   await sql(`DELETE FROM instagram_accounts`);
-  await sql(`INSERT INTO instagram_accounts (id, "igUserId", username, name, biography, "followersCount", "followsCount", "mediaCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt")
-             VALUES ('e2e_ig', '999', 'perfil.exemplo', 'Perfil Exemplo', 'Bio de exemplo', 1234, 56, 2, 'x', now() + interval '50 days', now(), now(), now())`);
+  await sql(`INSERT INTO instagram_accounts (fonte, id, "igUserId", username, name, biography, "followersCount", "followsCount", "mediaCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt")
+             VALUES ('zernio', 'e2e_ig', '999', 'perfil.exemplo', 'Perfil Exemplo', 'Bio de exemplo', 1234, 56, 2, 'x', now() + interval '50 days', now(), now(), now())`);
   const today = new Date(Date.now() - 3 * 3600_000);
   for (let i = 0; i < 10; i++) {
     const d = new Date(today.getTime() - i * 86400_000).toISOString().slice(0, 10);
@@ -63,9 +66,9 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
   await sql(`INSERT INTO clients (id, name, "tradeName", active, "createdAt", "updatedAt") VALUES
              ('e2e_cli_ig', 'Cliente Insta Ltda', 'Loja Exemplo', true, now(), now()),
              ('e2e_cli_sem', 'Cliente Sem Instagram', NULL, true, now(), now())`);
-  await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, "followersCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt") VALUES
-             ('e2e_ig_rec', '777', NULL, 'rec.exemplo', 144, 'x', now() + interval '50 days', now(), now() - interval '1 day', now()),
-             ('e2e_ig_cli', '888', 'e2e_cli_ig', 'loja.exemplo', 321, 'x', now() + interval '50 days', now(), now(), now())`);
+  await sql(`INSERT INTO instagram_accounts (fonte, id, "igUserId", "clientId", username, "followersCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt") VALUES
+             ('zernio', 'e2e_ig_rec', '777', NULL, 'rec.exemplo', 144, 'x', now() + interval '50 days', now(), now() - interval '1 day', now()),
+             ('zernio', 'e2e_ig_cli', '888', 'e2e_cli_ig', 'loja.exemplo', 321, 'x', now() + interval '50 days', now(), now(), now())`);
   const when = new Date(Date.now() + 2 * 86400_000).toISOString();
   await sql(`INSERT INTO social_posts (id, title, format, status, "scheduledAt", "clientId", "createdAt", "updatedAt") VALUES
              ('e2e_mc1', 'Post da loja exemplo', 'REELS', 'AGENDADO', $1, 'e2e_cli_ig', now(), now()),

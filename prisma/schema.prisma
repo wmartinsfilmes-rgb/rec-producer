@@ -12,16 +12,16 @@ datasource db {
 // ---------- Acesso (tabelas usadas pelo Better Auth) ----------
 
 model User {
-  id            String    @id @default(cuid())
+  id            String           @id @default(cuid())
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String           @unique
+  emailVerified Boolean          @default(false)
   image         String?
-  active        Boolean   @default(true)
+  active        Boolean          @default(true)
   roleId        String?
-  role          Role?     @relation(fields: [roleId], references: [id])
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  role          Role?            @relation(fields: [roleId], references: [id])
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   sessions      Session[]
   accounts      Account[]
   permissions   UserPermission[]
@@ -170,30 +170,30 @@ enum EmployeeStatus {
 }
 
 model Employee {
-  id             String         @id @default(cuid())
-  name           String
-  cpf            String? // único entre não excluídos (índice parcial na migration)
-  email          String?
-  phone          String?
-  position       String? // cargo
-  employmentType EmploymentType @default(CLT)
-  status         EmployeeStatus @default(ATIVO)
-  hiredAt        DateTime?      @db.Date
-  terminatedAt   DateTime?      @db.Date
-  birthDate      DateTime?      @db.Date
-  address        String?
-  notes          String?
-  departmentId   String?
-  department     Department?    @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
-  managedDepartment Department? @relation("DepartmentManager")
-  userId         String?        @unique
-  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  clients        Client[]
-  quotes         Quote[]        @relation("QuoteSeller")
-  sales          Sale[]         @relation("SaleSeller")
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  deletedAt      DateTime?
+  id                String         @id @default(cuid())
+  name              String
+  cpf               String? // único entre não excluídos (índice parcial na migration)
+  email             String?
+  phone             String?
+  position          String? // cargo
+  employmentType    EmploymentType @default(CLT)
+  status            EmployeeStatus @default(ATIVO)
+  hiredAt           DateTime?      @db.Date
+  terminatedAt      DateTime?      @db.Date
+  birthDate         DateTime?      @db.Date
+  address           String?
+  notes             String?
+  departmentId      String?
+  department        Department?    @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
+  managedDepartment Department?    @relation("DepartmentManager")
+  userId            String?        @unique
+  user              User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clients           Client[]
+  quotes            Quote[]        @relation("QuoteSeller")
+  sales             Sale[]         @relation("SaleSeller")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  deletedAt         DateTime?
 
   @@index([departmentId])
   @@index([status])
@@ -208,43 +208,43 @@ enum ClientType {
 }
 
 model Client {
-  id           String        @id @default(cuid())
-  type         ClientType    @default(PJ)
-  name         String // nome (PF) ou razão social (PJ)
-  tradeName    String? // nome fantasia
-  document     String? // CPF ou CNPJ, só dígitos; único entre não excluídos (índice parcial)
-  email        String?
-  phone        String?
-  whatsapp     String?
-  website      String?
-  instagram    String?
-  zipCode      String?
-  street       String?
-  number       String?
-  complement   String?
-  district     String?
-  city         String?
-  state        String? // UF
-  source       String? // origem do cliente
-  notes        String?
-  active       Boolean       @default(true)
-  ownerId      String? // funcionário responsável pelo relacionamento
-  owner        Employee?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  contacts     Contact[]
-  interactions Interaction[]
-  quotes       Quote[]
-  sales        Sale[]
-  contracts    Contract[]
-  entries      FinancialEntry[]
-  socialPosts  SocialPost[]
+  id               String            @id @default(cuid())
+  type             ClientType        @default(PJ)
+  name             String // nome (PF) ou razão social (PJ)
+  tradeName        String? // nome fantasia
+  document         String? // CPF ou CNPJ, só dígitos; único entre não excluídos (índice parcial)
+  email            String?
+  phone            String?
+  whatsapp         String?
+  website          String?
+  instagram        String?
+  zipCode          String?
+  street           String?
+  number           String?
+  complement       String?
+  district         String?
+  city             String?
+  state            String? // UF
+  source           String? // origem do cliente
+  notes            String?
+  active           Boolean           @default(true)
+  ownerId          String? // funcionário responsável pelo relacionamento
+  owner            Employee?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts         Contact[]
+  interactions     Interaction[]
+  quotes           Quote[]
+  sales            Sale[]
+  contracts        Contract[]
+  entries          FinancialEntry[]
+  socialPosts      SocialPost[]
   instagramAccount InstagramAccount?
-  adCampaigns  AdCampaign[]
-  perfilConteudo PerfilConteudo?
-  asaasCustomerId String? // cliente correspondente no Asaas
-  events       Event[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  deletedAt    DateTime?
+  adCampaigns      AdCampaign[]
+  perfilConteudo   PerfilConteudo?
+  asaasCustomerId  String? // cliente correspondente no Asaas
+  events           Event[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  deletedAt        DateTime?
 
   @@index([name])
   @@index([active])
@@ -377,25 +377,25 @@ enum SaleStatus {
 }
 
 model Sale {
-  id            String     @id @default(cuid())
-  number        Int        @unique @default(autoincrement())
+  id            String           @id @default(cuid())
+  number        Int              @unique @default(autoincrement())
   clientId      String
-  client        Client     @relation(fields: [clientId], references: [id])
-  quoteId       String?    @unique
-  quote         Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  client        Client           @relation(fields: [clientId], references: [id])
+  quoteId       String?          @unique
+  quote         Quote?           @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   description   String
-  saleDate      DateTime   @db.Date
+  saleDate      DateTime         @db.Date
   total         Int
   paymentMethod String?
   paymentTerms  String?
-  status        SaleStatus @default(ATIVA)
+  status        SaleStatus       @default(ATIVA)
   notes         String?
   sellerId      String?
-  seller        Employee?  @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  seller        Employee?        @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
   contracts     Contract[]
   entries       FinancialEntry[]
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   deletedAt     DateTime?
 
   @@index([clientId])
@@ -542,22 +542,22 @@ enum PostStatus {
 
 /// Post planejado para o Instagram da produtora (ou de um cliente).
 model SocialPost {
-  id          String     @id @default(cuid())
+  id          String      @id @default(cuid())
   title       String
-  format      PostFormat @default(REELS)
-  status      PostStatus @default(IDEIA)
+  format      PostFormat  @default(REELS)
+  status      PostStatus  @default(IDEIA)
   scheduledAt DateTime? // data e hora previstas (UTC)
   caption     String?
   clientId    String? // vazio = perfil da própria produtora
-  client      Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  client      Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
   link        String? // link do post publicado
   likes       Int?
   comments    Int?
   reach       Int?
   notes       String?
   media       PostMedia[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?
 
   @@index([scheduledAt])
@@ -671,29 +671,32 @@ model GoogleCalendar {
   @@map("google_calendars")
 }
 
-/// Conta do Instagram conectada pelo login oficial da Meta. O token fica cifrado.
+/// Perfil do Instagram: pelo Zernio (chave de API cifrada em tokenEnc) ou, antigo, pelo app da Meta.
 /// Uma conta por cliente; clientId vazio = Instagram da própria produtora.
 model InstagramAccount {
-  id             String           @id @default(cuid())
-  igUserId       String           @unique
-  clientId       String?          @unique
-  client         Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  username       String
-  name           String?
-  biography      String?
-  website        String?
-  followersCount Int?
-  followsCount   Int?
-  mediaCount     Int?
-  tokenEnc       String
-  tokenExpiresAt DateTime
-  connectedById  String?
-  lastSyncAt     DateTime?
-  lastSyncError  String?
-  days           InstagramDay[]
-  media          InstagramMedia[]
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id              String           @id @default(cuid())
+  igUserId        String           @unique
+  clientId        String?          @unique
+  client          Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  username        String
+  name            String?
+  biography       String?
+  website         String?
+  followersCount  Int?
+  followsCount    Int?
+  mediaCount      Int?
+  /// "zernio" (chave de API do Zernio do cliente, guardada em tokenEnc) ou "meta" (conexão antiga pelo app da Meta, desligada)
+  fonte           String           @default("meta")
+  zernioAccountId String?
+  tokenEnc        String
+  tokenExpiresAt  DateTime
+  connectedById   String?
+  lastSyncAt      DateTime?
+  lastSyncError   String?
+  days            InstagramDay[]
+  media           InstagramMedia[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@map("instagram_accounts")
 }
@@ -782,20 +785,20 @@ model RadarItem {
 
 /// Método REC · Roteiro gerado pela IA a partir de tópico, título, detalhes e estruturas.
 model Roteiro {
-  id          String    @id @default(cuid())
+  id          String          @id @default(cuid())
   topic       String
   title       String
-  details     Json      @default("[]")
+  details     Json            @default("[]")
   structures  String[]
   durationSec Int
-  funnels     String[]  @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
+  funnels     String[]        @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
   perfilId    String? // perfil do cliente para quem o roteiro foi feito
   perfil      PerfilConteudo? @relation(fields: [perfilId], references: [id], onDelete: SetNull)
   content     String
   model       String
   words       Int
   createdById String?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime        @default(now())
   deletedAt   DateTime?
 
   @@index([createdAt])
@@ -804,21 +807,21 @@ model Roteiro {
 
 /// Perfil de conteúdo de um cliente (Método REC): a IA escreve os roteiros para ele.
 model PerfilConteudo {
-  id           String    @id @default(cuid())
-  clientId     String    @unique
-  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  instagram    String?
-  niche        String // nicho / segmento
-  city         String?
-  audience     String // público-alvo
-  offer        String? // produtos e serviços
+  id            String    @id @default(cuid())
+  clientId      String    @unique
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  instagram     String?
+  niche         String // nicho / segmento
+  city          String?
+  audience      String // público-alvo
+  offer         String? // produtos e serviços
   differentials String?
-  tone         String? // tom de voz
-  cta          String? // chamada preferida
-  notes        String?
-  roteiros     Roteiro[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  tone          String? // tom de voz
+  cta           String? // chamada preferida
+  notes         String?
+  roteiros      Roteiro[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@map("perfis_conteudo")
 }
