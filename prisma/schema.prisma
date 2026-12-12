@@ -542,23 +542,27 @@ enum PostStatus {
 
 /// Post planejado para o Instagram da produtora (ou de um cliente).
 model SocialPost {
-  id          String      @id @default(cuid())
-  title       String
-  format      PostFormat  @default(REELS)
-  status      PostStatus  @default(IDEIA)
-  scheduledAt DateTime? // data e hora previstas (UTC)
-  caption     String?
-  clientId    String? // vazio = perfil da própria produtora
-  client      Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  link        String? // link do post publicado
-  likes       Int?
-  comments    Int?
-  reach       Int?
-  notes       String?
-  media       PostMedia[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  deletedAt   DateTime?
+  id           String      @id @default(cuid())
+  title        String
+  format       PostFormat  @default(REELS)
+  status       PostStatus  @default(IDEIA)
+  scheduledAt  DateTime? // data e hora previstas (UTC)
+  caption      String?
+  clientId     String? // vazio = perfil da própria produtora
+  client       Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  link         String? // link do post publicado
+  likes        Int?
+  comments     Int?
+  reach        Int?
+  notes        String?
+  media        PostMedia[]
+  /// Publicação pelo Zernio: id do post lá, situação (scheduled, publishing, published, failed...) e o motivo de falha
+  zernioPostId String?
+  zernioStatus String?
+  zernioError  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
 
   @@index([scheduledAt])
   @@map("social_posts")

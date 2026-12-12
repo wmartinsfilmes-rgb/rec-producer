@@ -8,6 +8,9 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { PostForm } from "@/components/marketing/forms";
 import { deletePost, movePost } from "../../actions";
+import { PublicarInstagram } from "@/components/marketing/publicar-instagram";
+import { atualizarPostZernio, daParaAgendar, pendenteNoZernio, perfilDoPost } from "@/lib/zernio-instagram";
+import { formatDateTime } from "@/lib/utils";
 
 export const metadata = { title: "Post" };
 
@@ -22,8 +25,16 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const sp = await searchParams;
   const back = sp.voltar?.startsWith("/marketing") ? sp.voltar : "/marketing/instagram";
-  const p = await db.socialPost.findFirst({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } });
+  let p = await db.socialPost.findFirst({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } });
   if (!p) notFound();
+  // Enviado ao Zernio e já passou da hora: confere se saiu (vira "Publicado" com o link).
+  if (p.zernioPostId && pendenteNoZernio(p.zernioStatus, p.scheduledAt)) {
+    await atualizarPostZernio(p.id).catch(() => null);
+    p = (await db.socialPost.findFirst({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } }))!;
+  }
+  const perfil = await perfilDoPost(p.clientId);
+  const situacao = p.zernioStatus;
+  const SITUACAO: Record<string, string> = { scheduled: "Agendado no Instagram", publishing: "Publicando no Instagram…", pending: "Enviando ao Instagram…", processing: "Publicando no Instagram…", uploading: "Enviando a mídia…", published: "Publicado no Instagram", failed: "Falhou", partial: "Falhou", cancelled: "Cancelado" };
   const next = NEXT[p.status];
   return (
     <>
@@ -38,6 +49,33 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           </>
         }
       />
+      <Card className="mb-6 p-5 lg:p-6" data-testid="publicar-instagram">
+        <h2 className="text-lg font-medium">Instagram</h2>
+        {perfil ? (
+          <>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Vai para <strong>@{perfil.username}</strong>.{" "}
+              {situacao ? <>Situação: <strong>{SITUACAO[situacao] ?? situacao}</strong>{situacao === "scheduled" && p.scheduledAt ? ` para ${formatDateTime(p.scheduledAt)}` : ""}.</> : "Ainda não foi enviado."}
+              {p.link && situacao === "published" && <> <a href={p.link} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">Ver no Instagram</a></>}
+            </p>
+            {p.zernioError && <p className="mt-1 text-sm text-red-600">Motivo: {p.zernioError}</p>}
+            {situacao === "scheduled" && <p className="mt-1 text-xs text-zinc-500">Mudanças feitas no post depois de agendar não vão para o Instagram: cancele e agende de novo.</p>}
+            <div className="mt-3">
+              <PublicarInstagram
+                id={p.id}
+                situacao={situacao}
+                quando={p.scheduledAt ? formatDateTime(p.scheduledAt) : null}
+                podeAgendar={daParaAgendar(p.scheduledAt)}
+                canEdit={can(me, "marketing", "editar")}
+              />
+            </div>
+          </>
+        ) : (
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            {p.clientId ? "Este cliente" : "A produtora"} ainda não tem perfil do Instagram cadastrado. Cadastre em <Link href="/marketing/instagram/perfis" className="text-brand-700 hover:underline">Perfis do Instagram</Link> para publicar daqui.
+          </p>
+        )}
+      </Card>
       <Card className="p-5 lg:p-6">
         <PostForm
           back={back}

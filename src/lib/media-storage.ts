@@ -166,3 +166,22 @@ export async function readFile(key: string, range: string | null) {
   }
   return { status: 200 as const, size, stream: Readable.toWeb(createReadStream(p)) as ReadableStream };
 }
+
+/**
+ * Endereço público e temporário do arquivo, para serviços de fora (ex.: o Zernio baixar a foto ou o vídeo ao publicar).
+ * Só existe com o Supabase Storage; nos outros casos devolve null.
+ */
+export async function signedUrl(key: string, expiresInSec: number) {
+  const url = process.env.SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secret) return null;
+  filePath(key);
+  const res = await fetch(`${url.replace(/\/$/, "")}/storage/v1/object/sign/${SUPABASE_BUCKET}/${key}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${secret}`, apikey: secret, "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: Math.max(60, Math.round(expiresInSec)) }),
+  });
+  const body = (await res.json().catch(() => null)) as { signedURL?: string } | null;
+  if (!res.ok || !body?.signedURL) throw new Error(`Storage ${res.status}`);
+  return `${url.replace(/\/$/, "")}/storage/v1${body.signedURL}`;
+}

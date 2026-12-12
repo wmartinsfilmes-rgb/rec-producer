@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { encryptToken, syncInstagram } from "@/lib/instagram";
-import { contasInstagram, syncZernio, ZernioError } from "@/lib/zernio-instagram";
+import { atualizarPostZernio, cancelarAgendamento, contasInstagram, publicarPost, syncZernio, ZernioError } from "@/lib/zernio-instagram";
 import { assertPermission } from "@/lib/session";
 
 const accountOf = (formData: FormData) => db.instagramAccount.findUnique({ where: { id: String(formData.get("accountId") ?? "") } });
@@ -130,5 +130,63 @@ export async function trocarChaveZernio(_: FormState | undefined, formData: Form
     }
     revalidatePath("/marketing/instagram", "layout");
     return { ok: true, nonce: Date.now(), message: `Chave trocada.${aviso}` };
+  });
+}
+
+// ---------------- Publicar no Instagram pelo Zernio ----------------
+
+function revalidarPost(id: string) {
+  revalidatePath(`/marketing/instagram/${id}`);
+  revalidatePath("/marketing/instagram");
+  revalidatePath("/marketing/calendario");
+}
+
+export async function enviarAoInstagram(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const id = String(formData.get("id") ?? "");
+    const modo = formData.get("modo") === "agendar" ? "agendar" : "agora";
+    try {
+      const r = await publicarPost(id, modo);
+      await audit({ userId: me.id, action: "update", entity: "SocialPost", entityId: id, summary: modo === "agendar" ? "Agendou o post no Instagram (Zernio)" : "Mandou publicar o post no Instagram (Zernio)" });
+      revalidarPost(id);
+      if (r.falhou) return { message: `O Instagram recusou: ${r.erro ?? "motivo não informado"}` };
+      if (r.status === "published") return { ok: true, message: "Publicado no Instagram." };
+      return { ok: true, message: modo === "agendar" ? "Agendado no Instagram. Ele sai sozinho na data do post." : "Enviado. O Instagram leva alguns instantes para publicar; atualize a página para ver o link." };
+    } catch (e) {
+      revalidarPost(id);
+      return { message: e instanceof ZernioError ? e.message : "Não foi possível enviar ao Instagram agora. Tente de novo." };
+    }
+  });
+}
+
+export async function conferirNoInstagram(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    await assertPermission("marketing", "ver");
+    const id = String(formData.get("id") ?? "");
+    try {
+      const r = await atualizarPostZernio(id);
+      revalidarPost(id);
+      if (!r) return { message: "Este post não foi enviado pelo sistema." };
+      if (r.falhou) return { message: `O Instagram recusou: ${r.erro ?? "motivo não informado"}` };
+      return { ok: true, message: r.status === "published" ? "Publicado no Instagram." : "Ainda não foi publicado." };
+    } catch (e) {
+      return { message: e instanceof ZernioError ? e.message : "Não foi possível consultar o Zernio agora." };
+    }
+  });
+}
+
+export async function cancelarNoInstagram(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const id = String(formData.get("id") ?? "");
+    try {
+      await cancelarAgendamento(id);
+      await audit({ userId: me.id, action: "update", entity: "SocialPost", entityId: id, summary: "Cancelou o agendamento do post no Instagram (Zernio)" });
+      revalidarPost(id);
+      return { ok: true, message: "Agendamento cancelado. O post voltou para Em produção." };
+    } catch (e) {
+      return { message: e instanceof ZernioError ? e.message : "Não foi possível cancelar agora. Tente de novo." };
+    }
   });
 }
