@@ -29,7 +29,11 @@
     "EMAIL_USUARIO": "well@recproducer.com.br",
     "EMAIL_NOME": "REC Producer",
     "EMAIL_IMAP_HOST": "imap.titan.email",
-    "EMAIL_SMTP_HOST": "smtp.titan.email"
+    "EMAIL_SMTP_HOST": "smtp.titan.email",
+    // Instagram (app da Meta "REC Producer Sistema", login unificado). Os IDs não são segredo;
+    // a chave INSTAGRAM_APP_SECRET é um segredo do painel. Sem ela, a aba Instagram mostra o passo a passo.
+    "INSTAGRAM_APP_ID": "1166410515984539",
+    "INSTAGRAM_CONFIG_ID": "2088835475086020"
   },
   // O banco (Supabase) fica em us-west-2 (Oregon). Cada tela faz várias consultas: rodar o sistema ao lado
   // do banco deixa cada consulta em ~2 ms em vez de ~150 ms (ida e volta Brasil–EUA).

@@ -120,7 +120,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
               <>
                 <a href={`/api/instagram/conectar${pq ? `?${pq}` : ""}`} className="mt-4 inline-block"><Button>Entrar com o Instagram</Button></a>
                 <p className="mt-2 max-w-2xl text-xs text-zinc-500">
-                  Entre com o login e a senha do Instagram {perfil.clientId ? "do cliente" : "da produtora"}. Antes, a conta precisa ter aceitado o convite de testador do app da Meta (no Instagram: Configurações, Apps e sites, Convites de testador).
+                  Entre com o Instagram ou o Facebook {perfil.clientId ? "do cliente" : "da produtora"} e escolha a conta que vai ficar ligada a este perfil. Enquanto o app da Meta não estiver publicado, quem entra precisa ter uma função no app (administrador ou testador).
                 </p>
               </>
             )
@@ -128,9 +128,9 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
             <div className="mt-4 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/50">
               <p className="font-medium">Falta configurar o app da Meta (uma vez só):</p>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
-                <li>Em developers.facebook.com, crie um app e adicione o produto Instagram, opção &quot;API com login do Instagram&quot;.</li>
-                <li>Em &quot;URIs de redirecionamento do OAuth&quot;, cadastre: <code className="break-all font-mono text-xs">{redirectUri()}</code></li>
-                <li>Coloque o ID e a chave secreta do app do Instagram nas configurações do sistema (INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET).</li>
+                <li>Em developers.facebook.com, crie um app com o caso de uso &quot;Gerenciar mensagens e conteúdo no Instagram&quot; e abra &quot;Configuração da API com login unificado&quot;.</li>
+                <li>Crie a configuração de login e cadastre o URL de redirecionamento: <code className="break-all font-mono text-xs">{redirectUri()}</code></li>
+                <li>No painel do Cloudflare, informe o ID do app, o ID da configuração e a chave secreta do app (INSTAGRAM_APP_ID, INSTAGRAM_CONFIG_ID e INSTAGRAM_APP_SECRET).</li>
               </ol>
               <p className="mt-2 text-xs text-zinc-500">A Meta só aceita endereço com https, então a conexão é feita com o sistema já publicado.</p>
             </div>
