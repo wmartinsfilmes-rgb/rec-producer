@@ -77,3 +77,28 @@ export function juntarMidias(r: { topMedia?: HashtagMidia[]; recentMedia?: Hasht
   return [...map.values()];
 }
 
+
+/** Pedido para a IA explicar uma publicação do radar e sugerir roteiros (a IA só vê a legenda e os números). */
+export function analisePrompt(p: { caption?: string | null; mediaType?: string | null; likes?: number | null; comments?: number | null; views?: number | null; hashtag?: string | null; inTop?: boolean; author?: string | null; notes?: string | null }) {
+  const tipo = p.mediaType === "REELS" ? "Reels (vídeo)" : p.mediaType === "CARROSSEL" ? "Carrossel" : "Post (foto)";
+  const numeros = [p.views != null && `${p.views} visualizações`, p.likes != null && `${p.likes} curtidas`, p.comments != null && `${p.comments} comentários`].filter(Boolean).join(", ") || "sem números";
+  return `Você ajuda uma produtora de vídeo brasileira (REC Producer) que cria conteúdo para clientes no Instagram.
+Analise esta publicação encontrada no Instagram${p.hashtag ? ` pela hashtag #${p.hashtag}` : ""}. Você NÃO vê a imagem nem o vídeo: use só a legenda e os números. Não invente o que aparece no vídeo.
+
+Formato: ${tipo}${p.inTop ? " (está entre as mais populares da hashtag)" : ""}
+Números: ${numeros}
+${p.author ? `Perfil: @${p.author}\n` : ""}Legenda:
+"""
+${(p.caption ?? "").slice(0, 2500) || "(sem legenda)"}
+"""
+${p.notes ? `Observação da equipe: ${p.notes.slice(0, 500)}\n` : ""}
+Responda em português do Brasil, curto e direto, exatamente com estes títulos:
+Por que funcionou:
+(2 a 4 frases: gancho, tema, emoção, chamada para ação, uso de hashtags; diga se os números são altos ou baixos)
+Gancho que dá para copiar:
+(1 frase de abertura pronta para usar nos 3 primeiros segundos)
+Ideias de roteiro para clientes:
+1. (ideia curta, com formato e duração)
+2. (ideia curta, com formato e duração)
+3. (ideia curta, com formato e duração)`;
+}

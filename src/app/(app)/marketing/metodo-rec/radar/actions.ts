@@ -7,7 +7,8 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { normalizeProfile, parseHashtags, parsePostUrl } from "@/lib/radar";
+import { analisePrompt, normalizeProfile, parseHashtags, parsePostUrl } from "@/lib/radar";
+import { generateText, iaConfigured, IaError } from "@/lib/ia";
 import { assertPermission } from "@/lib/session";
 import { buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
 import { optionalText } from "@/lib/validators";
@@ -105,6 +106,25 @@ export async function saveReference(_: FormState, formData: FormData): Promise<F
   });
 }
 
+/** Análise da IA grátis (Workers AI): por que o post funcionou, gancho e ideias de roteiro. Guarda o resultado. */
+export async function analyzeItem(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    const it = await db.radarItem.findFirst({ where: { id: String(formData.get("id")), deletedAt: null }, include: { source: { select: { value: true } } } });
+    if (!it) return { message: "Não encontrado." };
+    if (!iaConfigured()) return { message: "A IA ainda não está ligada no sistema." };
+    try {
+      const { text } = await generateText({ prompt: analisePrompt({ ...it, hashtag: it.source?.value }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
+      await db.radarItem.update({ where: { id: it.id }, data: { analysis: text.slice(0, 6000), analyzedAt: new Date() } });
+    } catch (e) {
+      if (e instanceof IaError) return { message: e.message };
+      throw e;
+    }
+    rv();
+    return { ok: true, nonce: Date.now() };
+  });
+}
+
 export async function removeItem(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
     await assertPermission("marketing", "excluir");
@@ -129,7 +149,7 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
           title: `Ideia inspirada em ${it.author ? `@${it.author}` : "referência do radar"}`,
           format: it.mediaType === "REELS" ? "REELS" : "CARROSSEL",
           status: "IDEIA",
-          notes: `Referência do Radar REC: ${it.permalink}${it.notes ? `\n${it.notes}` : ""}`,
+          notes: `Referência do Radar REC: ${it.permalink}${it.notes ? `\n${it.notes}` : ""}${it.analysis ? `\n\nAnálise da IA:\n${it.analysis}` : ""}`,
         },
       });
       await tx.radarItem.update({ where: { id: it.id }, data: { ideaPostId: post.id } });

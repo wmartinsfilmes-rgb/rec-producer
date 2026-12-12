@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { juntarMidias, normalizeHashtag, normalizeProfile, parseHashtags, tipoDaMidia, parsePostUrl, viralScore } from "../src/lib/radar";
+import { analisePrompt, juntarMidias, normalizeHashtag, normalizeProfile, parseHashtags, tipoDaMidia, parsePostUrl, viralScore } from "../src/lib/radar";
 
 describe("radar", () => {
   it("normaliza perfis", () => {
@@ -31,6 +31,14 @@ describe("radar", () => {
     });
     expect(r.map((m) => [m.id, m.inTop])).toEqual([["1", true], ["3", false]]);
     expect([tipoDaMidia("VIDEO"), tipoDaMidia("CAROUSEL_ALBUM"), tipoDaMidia("IMAGE"), tipoDaMidia(null)]).toEqual(["REELS", "CARROSSEL", "POST", "POST"]);
+  });
+  it("monta o pedido de análise só com legenda e números", () => {
+    const p = analisePrompt({ caption: "Olha esse casamento!", mediaType: "REELS", likes: 900, comments: 40, hashtag: "casamento", inTop: true });
+    expect(p).toContain("Reels (vídeo) (está entre as mais populares da hashtag)");
+    expect(p).toContain("900 curtidas, 40 comentários");
+    expect(p).toContain("#casamento");
+    expect(p).toContain("Ideias de roteiro para clientes:");
+    expect(analisePrompt({})).toContain("(sem legenda)");
   });
   it("entende links de publicação", () => {
     expect(parsePostUrl("https://www.instagram.com/reel/AbC_12-3/?igsh=xyz")).toEqual({ permalink: "https://www.instagram.com/reel/AbC_12-3/", mediaType: "REELS", author: null });
