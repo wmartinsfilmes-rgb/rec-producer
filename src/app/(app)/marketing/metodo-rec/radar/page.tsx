@@ -6,7 +6,8 @@ import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader, Select, Button } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { ReferenceForm, SourceForm } from "@/components/marketing/radar-forms";
-import { itemToIdea, removeItem, removeSource } from "./actions";
+import { itemToIdea, refreshRadar, removeItem, removeSource } from "./actions";
+import { RADAR_INTERVALO_MIN } from "@/lib/radar-busca";
 import { MetodoTabs } from "../tabs";
 
 export const metadata = { title: "Radar REC · Método REC" };
@@ -19,7 +20,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
     db.radarSource.findMany({ where: { deletedAt: null, kind: "HASHTAG" }, orderBy: [{ kind: "asc" }, { value: "asc" }], include: { _count: { select: { items: { where: { deletedAt: null } } } } } }),
     db.radarItem.findMany({
       where: { deletedAt: null, ...(sp.fonte && { sourceId: sp.fonte }) },
-      orderBy: sp.ordem === "engajamento" ? [{ score: { sort: "desc", nulls: "last" } }, { likes: { sort: "desc", nulls: "last" } }] : [{ createdAt: "desc" }],
+      orderBy: sp.ordem === "engajamento" ? [{ score: { sort: "desc", nulls: "last" } }, { likes: { sort: "desc", nulls: "last" } }, { comments: { sort: "desc", nulls: "last" } }] : [{ postedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      include: { source: { select: { value: true } } },
       take: 100,
     }),
   ]);
@@ -37,23 +39,35 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             {sources.length ? (
               <ul className="mb-4 space-y-1.5 text-sm" data-testid="fontes">
                 {sources.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2">
-                    <Link href={`/marketing/metodo-rec/radar?fonte=${s.id}`} className="flex min-w-0 items-center gap-1.5 hover:underline" title={s.notes ?? undefined}>
-                      <Hash className="size-3.5 shrink-0 text-zinc-400" />
-                      <span className="truncate">{s.value}</span>
-                      <span className="text-xs text-zinc-500">({s._count.items})</span>
-                    </Link>
-                    {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar #${s.value} do radar?`} />}
+                  <li key={s.id}>
+                    <div className="flex items-center justify-between gap-2">
+                      <Link href={`/marketing/metodo-rec/radar?fonte=${s.id}`} className="flex min-w-0 items-center gap-1.5 hover:underline" title={s.notes ?? undefined}>
+                        <Hash className="size-3.5 shrink-0 text-zinc-400" />
+                        <span className="truncate">{s.value}</span>
+                        <span className="text-xs text-zinc-500">({s._count.items})</span>
+                      </Link>
+                      {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar #${s.value} do radar? As publicações já encontradas continuam salvas.`} />}
+                    </div>
+                    {s.checkError ? (
+                      <p className="mt-0.5 pl-5 text-xs text-red-600">{s.checkError}</p>
+                    ) : (
+                      <p className="mt-0.5 pl-5 text-xs text-zinc-500">{s.checkedAt ? `Olhado no Instagram ${formatDateTime(s.checkedAt)}` : "Ainda não olhado no Instagram"}</p>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : <p className="mb-4 text-sm text-zinc-500">Adicione os temas da REC em forma de hashtag, como #videomaker ou #filmagemdecasamento. O radar olha o Instagram inteiro nesses temas.</p>}
             {canCreate && <SourceForm />}
+            {sources.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                <ActionButton action={refreshRadar} fields={{}} label="Atualizar agora" pendingText="Olhando o Instagram…" />
+              </div>
+            )}
           </Card>
           <Card className="p-5 text-sm">
-            <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Busca automática e Muse</h2>
-            <p className="text-zinc-600 dark:text-zinc-400">O Instagram não entrega para sistemas uma lista geral de &quot;virais&quot;. O que ele entrega é a lista das publicações mais populares de cada hashtag, vindas de qualquer perfil. É isso que o radar vai trazer sozinho para os temas acima, depois que a conta da REC for conectada e a Meta aprovar o acesso (até 30 temas por semana).</p>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">O Muse, a inteligência artificial da Meta, entra em seguida para explicar por que cada conteúdo funcionou e sugerir ideias para a REC. O acesso dos desenvolvedores ao Muse ainda é por lista de espera.</p>
+            <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Como o radar funciona</h2>
+            <p className="text-zinc-600 dark:text-zinc-400">A cada {RADAR_INTERVALO_MIN} minutos o sistema olha no Instagram cada tema acima e guarda as publicações públicas que usam a hashtag, de qualquer perfil. O que o Instagram libera: as mais populares e as publicadas nas últimas 24 horas. Como o radar olha o tempo todo e vai acumulando, pega praticamente tudo.</p>
+            <p className="mt-2 text-zinc-600 dark:text-zinc-400">Regras do Instagram: ele não informa o @ de quem postou (abra o link para ver), cada Instagram conectado pode vigiar até 30 hashtags diferentes por semana, e precisa estar ligado no Zernio pelo login do Facebook (Marketing &gt; Instagram &gt; Perfis).</p>
           </Card>
         </div>
 
@@ -82,14 +96,17 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                   <li key={it.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                        {it.author ? `@${it.author}` : "Perfil não informado"}
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:bg-zinc-800">{it.mediaType === "REELS" ? "Reels" : "Post"}</span>
+                        {it.author ? `@${it.author}` : it.origin === "INSTAGRAM" ? "Publicação no Instagram" : "Perfil não informado"}
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:bg-zinc-800">{it.mediaType === "REELS" ? "Reels" : it.mediaType === "CARROSSEL" ? "Carrossel" : "Post"}</span>
                         {it.score != null && it.score >= 2 && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">{it.score}× a média</span>}
+                        {it.inTop && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">Entre as mais populares</span>}
                         {it.origin === "MANUAL" && <span className="text-xs font-normal text-zinc-500">salva pela equipe · {formatDateTime(it.createdAt)}</span>}
+                        {it.origin === "INSTAGRAM" && <span className="text-xs font-normal text-zinc-500">achada pelo radar{it.source ? ` em #${it.source.value}` : ""}{it.postedAt ? ` · postada ${formatDateTime(it.postedAt)}` : ""}</span>}
                       </p>
                       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                         {[it.views != null && `${nf.format(it.views)} visualizações`, it.likes != null && `${nf.format(it.likes)} curtidas`, it.comments != null && `${nf.format(it.comments)} comentários`].filter(Boolean).join(" · ") || "Sem números informados"}
                       </p>
+                      {it.caption && <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{it.caption}</p>}
                       {it.notes && <p className="mt-1 text-sm">{it.notes}</p>}
                       <a href={it.permalink} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Ver no Instagram <ExternalLink className="size-3.5" /></a>
                     </div>
@@ -100,7 +117,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
-            ) : <p className="p-8 text-center text-sm text-zinc-500">Nenhuma referência ainda. Salve a primeira acima.</p>}
+            ) : <p className="p-8 text-center text-sm text-zinc-500">Nada no radar ainda. As publicações aparecem aqui quando o Instagram devolver posts com os seus temas, ou quando você salvar uma acima.</p>}
           </Card>
         </div>
       </div>

@@ -12,7 +12,8 @@ export function SourceForm() {
     <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-3">
       <FormMessage state={state} />
       <input type="hidden" name="kind" value="HASHTAG" />
-      <Field label="Tema (hashtag)" htmlFor="src-value" error={e.value}><Input id="src-value" name="value" required maxLength={100} placeholder="#videomaker" /></Field>
+      <Field label="Tema (hashtag)" htmlFor="src-value" error={e.value}><Input id="src-value" name="value" required maxLength={1000} placeholder="#videomaker #casamento" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>
+      <p className="-mt-1 text-xs text-zinc-500">Pode pôr vários de uma vez, separados por espaço.</p>
       <Field label="Observação (opcional)" htmlFor="src-notes"><Input id="src-notes" name="notes" maxLength={300} placeholder="Ex.: vídeos de casamento" /></Field>
       <SubmitButton>Adicionar tema</SubmitButton>
     </ActionForm>

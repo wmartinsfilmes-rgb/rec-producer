@@ -16,13 +16,18 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await page.getByRole("navigation", { name: "Método REC" }).getByRole("link", { name: "Radar REC" }).click();
   await expect(page).toHaveURL(/\/marketing\/metodo-rec\/radar$/);
 
-  await page.getByLabel("Tema (hashtag)").fill("video maker");
+  await page.getByLabel("Tema (hashtag)").fill("video-maker");
   await page.getByRole("button", { name: "Adicionar tema" }).click();
-  await expect(page.getByText("Hashtag sem espaços")).toBeVisible();
+  await expect(page.getByText("não serve como hashtag")).toBeVisible();
   await page.getByLabel("Tema (hashtag)").fill(`#${TEMA.toUpperCase()}`);
   await page.getByRole("button", { name: "Adicionar tema" }).click();
   await expect(page.getByText(`#${TEMA} adicionado ao radar.`)).toBeVisible();
   await expect(page.getByTestId("fontes")).toContainText(TEMA);
+  // Vários temas de uma vez, inclusive um que já está no radar.
+  await page.getByLabel("Tema (hashtag)").fill(`#${TEMA} #${TEMA}b,#${TEMA}c`);
+  await page.getByRole("button", { name: "Adicionar tema" }).click();
+  await expect(page.getByText(`#${TEMA}b, #${TEMA}c adicionados ao radar.`)).toBeVisible();
+  await expect(page.getByTestId("fontes")).toContainText(`${TEMA}c`);
 
   await page.getByLabel("Link da publicação").fill("https://www.instagram.com/exemplo/");
   await page.getByRole("button", { name: "Salvar referência" }).click();
