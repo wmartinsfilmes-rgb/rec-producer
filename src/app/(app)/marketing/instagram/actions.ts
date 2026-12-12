@@ -5,7 +5,8 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form";
-import { syncInstagram } from "@/lib/instagram";
+import { encryptToken, syncInstagram } from "@/lib/instagram";
+import { contasInstagram, syncZernio, ZernioError } from "@/lib/zernio-instagram";
 import { assertPermission } from "@/lib/session";
 
 const accountOf = (formData: FormData) => db.instagramAccount.findUnique({ where: { id: String(formData.get("accountId") ?? "") } });
@@ -16,12 +17,12 @@ export async function syncNow(_: FormState | undefined, formData: FormData): Pro
     const acc = await accountOf(formData);
     if (!acc) return { message: "Nenhuma conta conectada." };
     try {
-      await syncInstagram(acc.id);
+      await (acc.fonte === "zernio" ? syncZernio(acc.id) : syncInstagram(acc.id));
     } catch (e) {
-      revalidatePath("/marketing/instagram");
-      return { message: `O Instagram não respondeu: ${(e as Error).message}` };
+      revalidatePath("/marketing/instagram", "layout");
+      return { message: e instanceof ZernioError ? (e as Error).message : `O Instagram não respondeu: ${(e as Error).message}` };
     }
-    revalidatePath("/marketing/instagram");
+    revalidatePath("/marketing/instagram", "layout");
     return { ok: true, message: "Dados atualizados." };
   });
 }
@@ -33,7 +34,92 @@ export async function disconnectInstagram(_: FormState | undefined, formData: Fo
     if (!acc) return { message: "Nenhuma conta conectada." };
     await db.instagramAccount.delete({ where: { id: acc.id } });
     await audit({ userId: me.id, action: "delete", entity: "Instagram", entityId: acc.id, summary: `Desconectou o Instagram @${acc.username}` });
-    revalidatePath("/marketing/instagram");
-    return { ok: true, message: "Instagram desconectado. Os posts planejados continuam guardados." };
+    revalidatePath("/marketing/instagram", "layout");
+    return { ok: true, message: "Perfil removido. Os posts planejados continuam guardados." };
+  });
+}
+
+const SEM_VALIDADE = () => new Date(Date.now() + 10 * 365 * 86400_000);
+const lerChave = (formData: FormData) => String(formData.get("chave") ?? "").trim();
+
+/** Confere a chave no Zernio e devolve o Instagram conectado nela (o primeiro, se houver mais de um). */
+async function contaDaChave(chave: string) {
+  const contas = await contasInstagram(chave);
+  if (!contas.length) throw new ZernioError("Essa chave funciona, mas não há Instagram conectado na conta do Zernio dela. Conecte o Instagram no Zernio e tente de novo.");
+  return contas[0];
+}
+
+/** Novo perfil: cliente do CRM (ou a produtora) + chave de API do Zernio desse cliente. */
+export async function addPerfilZernio(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const rawClient = String(formData.get("clientId") ?? "");
+    const chave = lerChave(formData);
+    const errors: Record<string, string> = {};
+    if (!rawClient) errors.clientId = "Escolha o cliente.";
+    if (chave.length < 10) errors.chave = "Cole a chave de API do Zernio desse cliente.";
+    if (Object.keys(errors).length) return { errors };
+    const clientId = rawClient === "rec" ? null : rawClient;
+    if (clientId) {
+      const cli = await db.client.findFirst({ where: { id: clientId, deletedAt: null }, select: { id: true, instagramAccount: { select: { fonte: true, username: true } } } });
+      if (!cli) return { errors: { clientId: "Cliente não encontrado." } };
+      if (cli.instagramAccount?.fonte === "zernio") return { errors: { clientId: `Esse cliente já tem o perfil @${cli.instagramAccount.username}. Para mudar, use "Trocar chave" nele.` } };
+    }
+    let c;
+    try {
+      c = await contaDaChave(chave);
+    } catch (e) {
+      return { errors: { chave: e instanceof ZernioError ? e.message : "Não foi possível conferir a chave." } };
+    }
+    const igUserId = c.platformUserId || `zernio:${c._id}`;
+    const existente = await db.instagramAccount.findUnique({ where: { igUserId }, include: { client: { select: { name: true, tradeName: true } } } });
+    if (existente?.fonte === "zernio") {
+      return { errors: { chave: `O Instagram @${existente.username} já está cadastrado${existente.client ? ` no perfil de ${existente.client.tradeName ?? existente.client.name}` : ""}.` } };
+    }
+    // Se esse Instagram já existia pela conexão antiga (app da Meta), reaproveita o registro e o histórico guardado.
+    if (clientId) await db.instagramAccount.updateMany({ where: { clientId, fonte: "meta", NOT: { igUserId } }, data: { clientId: null } });
+    const data = { fonte: "zernio", zernioAccountId: c._id, clientId, username: c.username ?? "instagram", name: c.displayName ?? null, followersCount: c.followersCount ?? null, tokenEnc: encryptToken(chave), tokenExpiresAt: SEM_VALIDADE(), connectedById: me.id, lastSyncError: null };
+    const acc = existente
+      ? await db.instagramAccount.update({ where: { id: existente.id }, data })
+      : await db.instagramAccount.create({ data: { igUserId, ...data } });
+    await audit({ userId: me.id, action: "create", entity: "Instagram", entityId: acc.id, summary: `Cadastrou o perfil do Instagram @${acc.username} (Zernio)` });
+    let aviso = "";
+    try {
+      await syncZernio(acc.id);
+    } catch (e) {
+      aviso = ` Não consegui puxar os números agora: ${(e as Error).message}`;
+    }
+    revalidatePath("/marketing/instagram", "layout");
+    return { ok: true, nonce: Date.now(), message: `Perfil @${acc.username} cadastrado.${aviso}` };
+  });
+}
+
+/** Troca a chave do Zernio de um perfil (o Instagram da nova chave pode ser outro). */
+export async function trocarChaveZernio(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const acc = await accountOf(formData);
+    if (!acc || acc.fonte !== "zernio") return { message: "Perfil não encontrado." };
+    const chave = lerChave(formData);
+    if (chave.length < 10) return { message: "Cole a nova chave de API do Zernio." };
+    let c;
+    try {
+      c = await contaDaChave(chave);
+    } catch (e) {
+      return { message: e instanceof ZernioError ? e.message : "Não foi possível conferir a chave." };
+    }
+    const igUserId = c.platformUserId || `zernio:${c._id}`;
+    const outro = await db.instagramAccount.findUnique({ where: { igUserId }, select: { id: true, username: true } });
+    if (outro && outro.id !== acc.id) return { message: `O Instagram @${outro.username} dessa chave já está em outro registro.` };
+    await db.instagramAccount.update({ where: { id: acc.id }, data: { igUserId, zernioAccountId: c._id, username: c.username ?? acc.username, tokenEnc: encryptToken(chave), lastSyncError: null } });
+    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `Trocou a chave do Zernio do perfil @${c.username ?? acc.username}` });
+    let aviso = "";
+    try {
+      await syncZernio(acc.id);
+    } catch (e) {
+      aviso = ` Não consegui puxar os números agora: ${(e as Error).message}`;
+    }
+    revalidatePath("/marketing/instagram", "layout");
+    return { ok: true, nonce: Date.now(), message: `Chave trocada.${aviso}` };
   });
 }

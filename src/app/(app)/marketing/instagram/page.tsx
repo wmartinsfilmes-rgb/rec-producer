@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { POST_FORMAT_LABELS, POST_STATUS_LABELS, POST_STATUS_TONE } from "@/lib/marketing";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
-import { Alert, Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
+import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
 import { InstagramCharts, InstagramGrid, SyncButtons } from "@/components/marketing/instagram-panel";
-import { instagramConfigured, redirectUri } from "@/lib/instagram";
 import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { todayBR } from "@/lib/finance";
@@ -15,7 +14,7 @@ import { todayBR } from "@/lib/finance";
 export const metadata = { title: "Instagram" };
 const nf = new Intl.NumberFormat("pt-BR");
 
-export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; conectado?: string; erro?: string; perfil?: string }> }) {
+export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; perfil?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
   const [perfis, conta] = await Promise.all([perfisInstagram(), contaSelecionada(sp.perfil)]);
@@ -36,8 +35,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
     where: { id: conta?.id ?? "" },
     include: { days: { orderBy: { date: "asc" }, where: { date: { gte: new Date(todayBR().getTime() - 400 * 86400_000) } } }, media: { orderBy: { timestamp: "desc" }, take: 36 } },
   });
-  const erro = { cancelado: "A conexão foi cancelada no Instagram.", estado: "A conexão expirou. Tente de novo.", troca: "O Instagram recusou a conexão. Confira o app da Meta e tente de novo.", config: "O app da Meta ainda não foi configurado no sistema." }[sp.erro ?? ""];
-  const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
+    const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
   return (
     <>
       <PageHeader
@@ -59,12 +57,8 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
             <span className="text-xs text-zinc-500">{perfis.length} {perfis.length === 1 ? "Instagram conectado" : "Instagrams conectados"}</span>
           </div>
         ) : <span className="text-sm text-zinc-500">Nenhum Instagram conectado ainda.</span>}
-        {canEdit && instagramConfigured() && conta && (
-          <a href="/api/instagram/conectar" data-testid="conectar-novo"><Button variant="secondary"><Plus className="size-4" />Conectar Instagram</Button></a>
-        )}
+        <Link href="/marketing/instagram/perfis" data-testid="gerenciar-perfis"><Button variant="secondary"><Users className="size-4" />Perfis do Instagram</Button></Link>
       </div>
-      {sp.conectado && <div className="mb-4"><Alert tone="success">Instagram conectado.</Alert></div>}
-      {erro && <div className="mb-4"><Alert>{erro}</Alert></div>}
 
       {acc ? (
         <>
@@ -109,7 +103,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
             {acc.days.length ? (
               <InstagramCharts rows={acc.days.map((d) => ({ date: d.date.toISOString().slice(0, 10), followers: d.followers, follows: d.follows, unfollows: d.unfollows, likes: d.likes, comments: d.comments }))} />
             ) : <p className="text-sm text-zinc-500">Os gráficos aparecem depois da primeira atualização.</p>}
-            <p className="mt-2 text-xs text-zinc-500">Números lidos do Instagram. O histórico começa 30 dias antes da conexão; seguidores ganhos e perdidos só aparecem em contas com 100 seguidores ou mais.</p>
+            <p className="mt-2 text-xs text-zinc-500">Números lidos pelo Zernio (podem atrasar até 48 horas). Curtidas e comentários somam os posts publicados em cada dia; seguidores ganhos e perdidos só aparecem em contas com 100 seguidores ou mais.</p>
           </section>
 
           <section className="mb-10">
@@ -123,26 +117,10 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
           <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
             Com a conta conectada, esta aba mostra o perfil no formato do Instagram, as publicações e gráficos de curtidas, comentários e seguidores por dia, semana e mês. A conta precisa ser profissional (empresa ou criador de conteúdo).
           </p>
-          {instagramConfigured() ? (
-            canEdit && (
-              <>
-                <a href="/api/instagram/conectar" className="mt-4 inline-block"><Button>Conectar Instagram</Button></a>
-                <p className="mt-2 max-w-2xl text-xs text-zinc-500">
-                  Entre com o Instagram ou o Facebook que administra a conta. Se o cadastro de um cliente no CRM tiver o mesmo @ no campo Instagram, a conta fica ligada a ele sozinha. Enquanto o app da Meta não estiver publicado, quem entra precisa ter uma função no app (administrador ou testador).
-                </p>
-              </>
-            )
-          ) : (
-            <div className="mt-4 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/50">
-              <p className="font-medium">Falta configurar o app da Meta (uma vez só):</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
-                <li>Em developers.facebook.com, crie um app com o caso de uso &quot;Gerenciar mensagens e conteúdo no Instagram&quot; e abra &quot;Configuração da API com login unificado&quot;.</li>
-                <li>Crie a configuração de login e cadastre o URL de redirecionamento: <code className="break-all font-mono text-xs">{redirectUri()}</code></li>
-                <li>No painel do Cloudflare, informe o ID do app, o ID da configuração e a chave secreta do app (INSTAGRAM_APP_ID, INSTAGRAM_CONFIG_ID e INSTAGRAM_APP_SECRET).</li>
-              </ol>
-              <p className="mt-2 text-xs text-zinc-500">A Meta só aceita endereço com https, então a conexão é feita com o sistema já publicado.</p>
-            </div>
-          )}
+          <p className="mt-3 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+            Cada cliente conecta o Instagram numa conta do Zernio, e a chave de API dessa conta é cadastrada em Perfis do Instagram.
+          </p>
+          {canEdit && <Link href="/marketing/instagram/perfis" className="mt-4 inline-block"><Button>Cadastrar perfil</Button></Link>}
         </Card>
       )}
 
