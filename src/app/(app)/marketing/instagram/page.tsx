@@ -167,7 +167,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
                 <tr key={p.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
                   <td className={tdClass}>
                     <Link href={`/marketing/instagram/${p.id}`} className="font-medium hover:underline">{p.title}</Link>
-                    <p className="text-xs text-zinc-500">{p.client ? p.client.tradeName ?? p.client.name : "Perfil da produtora"}</p>
+                    <p className="text-xs text-zinc-500">{p.client ? p.client.tradeName ?? p.client.name : "Perfil da produtora"}{p.sugeridoPeloCliente && <span className="text-accent-700"> · sugestão do cliente</span>}</p>
                   </td>
                   <td className={tdClass}>{POST_FORMAT_LABELS[p.format]}</td>
                   <td className={tdClass}>{p.scheduledAt ? formatDateTime(p.scheduledAt) : <span className="text-zinc-400">Sem data</span>}</td>

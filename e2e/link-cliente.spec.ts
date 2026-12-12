@@ -77,7 +77,7 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   const agora = new Date();
   const futuro = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1, 10, 15)); // dia 10 do mês que vem, 12h em Brasília
   const mes = futuro.toISOString().slice(0, 7);
-  await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_la_%'`);
+  await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_la_%' OR "clientId" = 'e2e_la_cli'`);
   await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_la_conta'`);
   await sql(`DELETE FROM clients WHERE id = 'e2e_la_cli'`);
   await sql(`INSERT INTO clients (id, name, active, "createdAt", "updatedAt") VALUES ('e2e_la_cli', 'Academia Altera', true, now(), now())`);
@@ -124,6 +124,24 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   const log = (await sql(`SELECT before FROM activity_logs WHERE "entityId" = 'e2e_la_1' ORDER BY "createdAt" DESC LIMIT 1`)).rows[0];
   expect(log.before.caption).toBe("Legenda antiga");
 
+  // o cliente sugere um post novo no mês
+  await visita.getByRole("button", { name: "Sugerir um post" }).click();
+  await visita.getByLabel("Ideia do post").fill("Vídeo de aniversário");
+  await visita.locator("#sug-data").fill(`${mes}-15`);
+  await visita.getByLabel("Formato").selectOption("REELS");
+  await visita.getByRole("button", { name: "Enviar sugestão" }).click();
+  await expect(visita.getByText("Sugestão enviada para a REC Producer.")).toBeVisible();
+  await visita.reload();
+  await expect(visita.getByTestId("post-cliente").filter({ hasText: "Vídeo de aniversário" })).toContainText("Sugestão sua");
+  const sug = (await sql(`SELECT id, status, "scheduledAt", "sugeridoPeloCliente" FROM social_posts WHERE "clientId" = 'e2e_la_cli' AND title = 'Vídeo de aniversário'`)).rows[0];
+  expect(sug.status).toBe("IDEIA");
+  expect(sug.sugeridoPeloCliente).toBe(true);
+  expect(new Date(sug.scheduledAt).toISOString()).toBe(`${mes}-15T15:00:00.000Z`);
+  await page.goto(`/marketing/calendario?mes=${mes}&perfil=e2e_la_conta`);
+  await expect(page.locator(`[data-day="${mes}-15"]`).getByLabel("sugestão do cliente")).toBeVisible();
+  await page.goto(`/marketing/instagram/${sug.id}`);
+  await expect(page.getByTestId("sugestao-cliente")).toBeVisible();
+
   // no sistema, o post avisa que o cliente mudou
   await page.goto("/marketing/instagram/e2e_la_1");
   await expect(page.getByTestId("mudanca-cliente")).toContainText("legenda");
@@ -136,7 +154,7 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   await expect(visita.getByRole("button", { name: "Mudar data ou texto" })).toHaveCount(0);
   await cliente.close();
 
-  await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_la_%'`);
+  await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_la_%' OR "clientId" = 'e2e_la_cli'`);
   await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_la_conta'`);
   await sql(`DELETE FROM clients WHERE id = 'e2e_la_cli'`);
 });
