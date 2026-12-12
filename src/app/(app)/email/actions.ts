@@ -6,7 +6,7 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { type FormState, zodErrors } from "@/lib/form";
-import { emailConfigured, sendFromAccount } from "@/lib/email-account";
+import { emailConfigured, sendFromAccount, type OutgoingAttachment } from "@/lib/email-account";
 import { isEmail } from "@/lib/email-link";
 import { assertPermission } from "@/lib/session";
 
@@ -36,6 +36,9 @@ const sendSchema = z.object({
   inReplyTo: z.string().max(500).optional(),
 });
 
+/** Limite da soma dos anexos (o Titan aceita até 25 MB por e-mail; a codificação aumenta ~35%). */
+const MAX_ATTACH_BYTES = 15 * 1024 * 1024;
+
 /** Envia pela conta da REC (SMTP) e registra no histórico do cliente, quando o destinatário é cliente ou contato. */
 export async function sendEmail(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
@@ -49,8 +52,15 @@ export async function sendEmail(_: FormState, formData: FormData): Promise<FormS
     });
     if (!parsed.success) return { errors: zodErrors(parsed.error), message: "Confira os campos." };
     const { to, subject, body, inReplyTo } = parsed.data;
+    const files = formData.getAll("anexos").filter((f): f is File => f instanceof File && f.size > 0);
+    const total = files.reduce((n, f) => n + f.size, 0);
+    if (files.length > 10) return { message: "No máximo 10 anexos por e-mail." };
+    if (total > MAX_ATTACH_BYTES) return { message: "Os anexos passam de 15 MB. Para arquivos grandes (vídeos), mande um link do Drive ou WeTransfer." };
+    const attachments: OutgoingAttachment[] = await Promise.all(
+      files.map(async (f) => ({ filename: f.name || "anexo", contentType: f.type || undefined, content: Buffer.from(await f.arrayBuffer()) })),
+    );
     try {
-      await sendFromAccount({ to, subject, text: body, inReplyTo });
+      await sendFromAccount({ to, subject, text: body, inReplyTo, attachments });
     } catch {
       return { message: "Não consegui enviar. Confira se a senha do e-mail (EMAIL_SENHA, no painel do Cloudflare) está certa." };
     }
@@ -60,7 +70,7 @@ export async function sendEmail(_: FormState, formData: FormData): Promise<FormS
         await tx.interaction.create({ data: { clientId, type: "EMAIL", occurredAt: new Date(), summary: `E-mail para ${to}: ${subject}`.slice(0, 1000), authorId: me.id } });
         revalidatePath(`/clientes/${clientId}`);
       }
-      await audit({ userId: me.id, action: "create", entity: "E-mail", entityId: clientId ?? to, summary: `Enviou e-mail para ${to}: ${subject}`.slice(0, 300) }, tx);
+      await audit({ userId: me.id, action: "create", entity: "E-mail", entityId: clientId ?? to, summary: `Enviou e-mail para ${to}: ${subject}${files.length ? ` (${files.length} anexo${files.length > 1 ? "s" : ""})` : ""}`.slice(0, 300) }, tx);
     });
     revalidatePath("/email");
     return { ok: true, nonce: Date.now(), message: clientId ? "E-mail enviado e registrado no histórico do cliente." : "E-mail enviado." };

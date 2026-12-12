@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { Paperclip } from "lucide-react";
 import { emailConfigured, readMessage } from "@/lib/email-account";
 import { can, requirePermission } from "@/lib/session";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatSize } from "@/lib/utils";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { EmailComposer } from "@/components/email-composer";
+import { EmailHtml } from "@/components/email-html";
 import { composerData } from "../../data";
 
 export const metadata = { title: "E-mail" };
@@ -36,10 +37,19 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ u
             <p className="text-zinc-500">Para: {msg.to}</p>
             {msg.date && <p className="text-zinc-500">{formatDateTime(new Date(msg.date))}</p>}
           </div>
-          <div className="whitespace-pre-wrap break-words text-sm leading-relaxed" data-testid="corpo-email">{msg.text || "(mensagem sem texto)"}</div>
+          {msg.html ? (
+            <EmailHtml html={msg.html} />
+          ) : (
+            <div className="whitespace-pre-wrap break-words text-sm leading-relaxed" data-testid="corpo-email">{msg.text || "(mensagem sem texto)"}</div>
+          )}
           {msg.attachments.length > 0 && (
             <ul className="mt-4 space-y-1 border-t border-zinc-200 pt-3 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-              {msg.attachments.map((a, i) => <li key={i} className="flex items-center gap-2"><Paperclip className="size-3.5" />{a}</li>)}
+              {msg.attachments.map((a) => (
+                <li key={a.index}>
+                  <a href={`/email/m/${uid}/anexo/${a.index}`} download className="inline-flex items-center gap-2 text-brand-600 hover:underline"><Paperclip className="size-3.5" />{a.name}</a>
+                  {a.size > 0 && <span className="ml-2 text-zinc-500">{formatSize(a.size)}</span>}
+                </li>
+              ))}
             </ul>
           )}
         </Card>

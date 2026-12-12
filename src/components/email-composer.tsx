@@ -1,11 +1,15 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Paperclip, X } from "lucide-react";
 import { logEmail, sendEmail } from "@/app/(app)/email/actions";
 import { isEmail, mailtoLink } from "@/lib/email-link";
 import { fillTemplate } from "@/lib/marketing";
+import { formatSize } from "@/lib/utils";
 import { Button, Field, Input, Select, Textarea } from "./ui";
 import { ActionForm, FormMessage } from "./form-bits";
+
+const MAX_ATTACH = 15 * 1024 * 1024; // igual a MAX_ATTACH_BYTES em email/actions.ts
 
 export type EmailRecipient = { key: string; clientId: string; clientName: string; greetName: string; email: string; label: string };
 type Template = { id: string; name: string; body: string };
@@ -40,6 +44,9 @@ export function EmailComposer({
   const [logState, log, logPending] = useActionState(logEmail, undefined);
   const [sendState, send, sendPending] = useActionState(sendEmail, undefined);
   const [lastNonce, setLastNonce] = useState<number | undefined>();
+  const [files, setFiles] = useState<File[]>([]);
+  const totalBytes = files.reduce((n, f) => n + f.size, 0);
+  const tooBig = totalBytes > MAX_ATTACH;
   const r = recipients.find((x) => x.key === rKey);
   const to = r ? r.email : manual;
   const valid = isEmail(to);
@@ -50,6 +57,7 @@ export function EmailComposer({
   if (sendState?.ok && sendState.nonce !== lastNonce) {
     setLastNonce(sendState.nonce);
     setBody("");
+    setFiles([]);
     if (!inReplyTo) setSubject("");
   }
 
@@ -64,7 +72,11 @@ export function EmailComposer({
     <ActionForm
       action={(fd) => {
         if (!valid) return;
-        if (direct) return send(fd);
+        if (direct) {
+          fd.delete("anexos");
+          files.forEach((f) => fd.append("anexos", f));
+          return send(fd);
+        }
         window.location.href = mailtoLink(to, subject, body);
         if (r && canLog) log(fd);
       }}
@@ -102,8 +114,40 @@ export function EmailComposer({
       <Field label="Mensagem" htmlFor="em-body" error={state?.errors?.body}>
         <Textarea id="em-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={8} maxLength={20000} />
       </Field>
+      {direct && (
+        <div className="space-y-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
+            <Paperclip className="size-4" />
+            Anexar arquivos
+            <input
+              type="file"
+              multiple
+              className="sr-only"
+              aria-label="Anexar arquivos"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                setFiles((prev) => [...prev, ...picked].slice(0, 10));
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {files.length > 0 && (
+            <ul className="space-y-1 text-sm" data-testid="anexos-escolhidos">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2">
+                  <Paperclip className="size-3.5 text-zinc-500" />
+                  <span className="truncate">{f.name}</span>
+                  <span className="text-zinc-500">{formatSize(f.size)}</span>
+                  <button type="button" aria-label={`Tirar ${f.name}`} className="text-zinc-500 hover:text-red-600" onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}><X className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tooBig && <p className="text-sm text-red-600">Os anexos passam de 15 MB. Para arquivos grandes (vídeos), mande um link do Drive ou WeTransfer.</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={!valid || pending}>{direct ? (pending ? "Enviando..." : "Enviar e-mail") : "Abrir no meu e-mail"}</Button>
+        <Button type="submit" disabled={!valid || pending || tooBig}>{direct ? (pending ? "Enviando..." : "Enviar e-mail") : "Abrir no meu e-mail"}</Button>
         <p className="text-xs text-zinc-500">
           {direct
             ? "Sai pela conta de e-mail da REC. Se for para um cliente ou contato, fica no histórico dele."

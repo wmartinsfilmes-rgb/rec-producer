@@ -31,7 +31,17 @@ export const emailConfigured = () => config() !== null;
 export const emailAddress = () => config()?.user ?? null;
 
 export type InboxItem = { uid: number; fromName: string; fromAddress: string; subject: string; date: string | null; seen: boolean };
-export type FullMessage = InboxItem & { to: string; text: string; attachments: string[]; messageId: string | null };
+export type FullMessage = InboxItem & {
+  to: string;
+  text: string;
+  /** HTML original (sem scripts), com as imagens embutidas no e-mail já convertidas. Exibido só dentro de iframe isolado. */
+  html: string | null;
+  /** Anexos para baixar; index é a posição no e-mail (usada em getAttachment). */
+  attachments: { index: number; name: string; size: number }[];
+  messageId: string | null;
+};
+
+export type OutgoingAttachment = { filename: string; content: Buffer; contentType?: string };
 
 async function withInbox<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
   const cfg = config();
@@ -96,7 +106,11 @@ export async function readMessage(uid: number): Promise<FullMessage | null> {
       seen: true,
       to,
       text: (parsed.text ?? htmlToText(typeof parsed.html === "string" ? parsed.html : "")).trim(),
-      attachments: parsed.attachments.map((a) => a.filename || "anexo"),
+      html: typeof parsed.html === "string" ? displayHtml(parsed.html, parsed.attachments) : null,
+      attachments: parsed.attachments
+        .map((a, index) => ({ a, index }))
+        .filter(({ a }) => !(a.related && a.cid && a.contentType?.startsWith("image/")))
+        .map(({ a, index }) => ({ index, name: a.filename || "anexo", size: a.size ?? a.content?.length ?? 0 })),
       messageId: parsed.messageId ?? null,
     };
   });
@@ -125,14 +139,26 @@ export async function sendSystemMail(mail: { to: string; subject: string; text: 
   await transport.sendMail({ from: { name: cfg.name, address: cfg.user }, ...mail });
 }
 
+/** Um anexo de uma mensagem recebida, para download (não marca como lida). */
+export async function getAttachment(uid: number, index: number) {
+  return withInbox(async (c) => {
+    const dl = await c.download(String(uid), undefined, { uid: true }).catch(() => null);
+    if (!dl?.content) return null;
+    const a = (await simpleParser(dl.content)).attachments[index];
+    if (!a) return null;
+    return { filename: a.filename || "anexo", contentType: a.contentType || "application/octet-stream", content: a.content };
+  });
+}
+
 /** Envia pelo SMTP da conta e guarda uma cópia na pasta Enviados (quando o provedor tiver). */
-export async function sendFromAccount(mail: { to: string; subject: string; text: string; inReplyTo?: string | null }) {
+export async function sendFromAccount(mail: { to: string; subject: string; text: string; inReplyTo?: string | null; attachments?: OutgoingAttachment[] }) {
   const { cfg, transport } = smtpTransport();
   const message = {
     from: { name: cfg.name, address: cfg.user },
     to: mail.to,
     subject: mail.subject,
     text: mail.text,
+    ...(mail.attachments?.length ? { attachments: mail.attachments } : {}),
     ...(mail.inReplyTo ? { inReplyTo: mail.inReplyTo, references: mail.inReplyTo } : {}),
   };
   await transport.sendMail(message);
@@ -157,6 +183,33 @@ async function withSentFolder(fn: (c: ImapFlow, path: string) => Promise<void>) 
   } finally {
     await c.logout().catch(() => {});
   }
+}
+
+const MAX_HTML = 1_500_000; // e-mails maiores aparecem só como texto
+const MAX_INLINE = 3_000_000; // soma das imagens embutidas convertidas
+
+type InlinePart = { cid?: string; contentType?: string; content?: Buffer; related?: boolean };
+
+/**
+ * Prepara o HTML do e-mail para exibição. A segurança de verdade vem do iframe com sandbox (sem scripts,
+ * sem acesso ao sistema) e da regra de conteúdo que bloqueia tudo de fora; aqui só se tira o que não
+ * deve nem chegar lá e se trocam as imagens "cid:" (anexadas ao próprio e-mail) por imagens embutidas.
+ */
+export function displayHtml(html: string, parts: InlinePart[] = []): string | null {
+  if (!html.trim() || html.length > MAX_HTML) return null;
+  const cids = new Map<string, string>();
+  let budget = MAX_INLINE;
+  for (const p of parts) {
+    if (!p.cid || !p.content || !p.contentType?.startsWith("image/") || p.content.length > budget) continue;
+    budget -= p.content.length;
+    cids.set(p.cid.replace(/^<|>$/g, "").toLowerCase(), `data:${p.contentType};base64,${p.content.toString("base64")}`);
+  }
+  return html
+    .replace(/<script[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<(script|iframe|frame|frameset|object|embed|applet|base|meta|link)\b[^>]*>/gi, "")
+    .replace(/<\/(iframe|frameset|object|applet)\s*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/cid:([^"'\s)>]+)/gi, (m, id: string) => cids.get(id.toLowerCase()) ?? m);
 }
 
 export function htmlToText(html: string) {
