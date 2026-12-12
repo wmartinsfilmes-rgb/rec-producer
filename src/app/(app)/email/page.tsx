@@ -28,10 +28,10 @@ export default async function EmailPage() {
             <h2 className="flex items-center gap-2 border-b border-zinc-200 px-5 py-3 font-medium dark:border-zinc-800"><Inbox className="size-4 text-brand-600" />Caixa de entrada</h2>
             {!inbox ? (
               <p className="p-5 text-sm text-zinc-600 dark:text-zinc-400">
-                A caixa de entrada aparece aqui quando a conta de e-mail da REC estiver configurada no arquivo .env (EMAIL_USUARIO, EMAIL_SENHA, EMAIL_IMAP_HOST e EMAIL_SMTP_HOST). Até lá, o botão abaixo abre o seu programa de e-mail com tudo preenchido.
+                A caixa de entrada aparece aqui quando a conta de e-mail da REC estiver conectada (falta cadastrar a senha do e-mail, EMAIL_SENHA, no painel do Cloudflare). Até lá, o botão abaixo abre o seu programa de e-mail com tudo preenchido.
               </p>
             ) : "error" in inbox ? (
-              <p className="p-5 text-sm text-red-600">Não consegui abrir a caixa de entrada. Confira o servidor IMAP, o usuário e a senha no .env.</p>
+              <p className="p-5 text-sm text-red-600">Não consegui abrir a caixa de entrada. Confira se a senha do e-mail (EMAIL_SENHA, no painel do Cloudflare) está certa.</p>
             ) : inbox.items.length ? (
               <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
                 {inbox.items.map((m) => <InboxRow key={m.uid} m={m} client={byEmail.get(m.fromAddress)?.clientName} />)}

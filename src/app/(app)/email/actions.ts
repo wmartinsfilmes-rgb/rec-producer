@@ -52,7 +52,7 @@ export async function sendEmail(_: FormState, formData: FormData): Promise<FormS
     try {
       await sendFromAccount({ to, subject, text: body, inReplyTo });
     } catch {
-      return { message: "Não consegui enviar. Confira o servidor SMTP, o usuário e a senha no .env." };
+      return { message: "Não consegui enviar. Confira se a senha do e-mail (EMAIL_SENHA, no painel do Cloudflare) está certa." };
     }
     const clientId = await findClientByEmail(String(formData.get("clientId") ?? ""), to);
     await db.$transaction(async (tx) => {
