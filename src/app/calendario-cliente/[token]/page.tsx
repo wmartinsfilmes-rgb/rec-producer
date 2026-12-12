@@ -139,7 +139,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
               <a href={p.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">Ver no Instagram <ExternalLink className="size-3.5" /></a>
             )}
             {conta.shareAllowEdit && (clientePodeMudar(p) ? (
-              <AlterarPostCliente token={token} id={p.id} data={toLocalDateTimeInput(p.scheduledAt).slice(0, 10)} hora={toLocalDateTimeInput(p.scheduledAt).slice(11, 16)} legenda={p.caption ?? ""} max={LEGENDA_MAX} />
+              <AlterarPostCliente token={token} id={p.id} data={toLocalDateTimeInput(p.scheduledAt).slice(0, 10)} hora={toLocalDateTimeInput(p.scheduledAt).slice(11, 16)} legenda={p.caption ?? ""} max={LEGENDA_MAX} podeExcluir={p.sugeridoPeloCliente} />
             ) : p.status !== "PUBLICADO" && <p className="mt-3 text-xs text-zinc-500">Já enviado ao Instagram: para mudar, fale com a REC Producer.</p>)}
           </article>
         ))}

@@ -1,21 +1,33 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Pencil } from "lucide-react";
-import { alterarPostCliente } from "@/app/calendario-cliente/[token]/actions";
+import { Pencil, Trash2 } from "lucide-react";
+import { alterarPostCliente, excluirSugestaoCliente } from "@/app/calendario-cliente/[token]/actions";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 import { Button, Field, Input, Textarea } from "../ui";
 
 /** Na página do cliente: mudar dia, hora e legenda de um post (aparece só com as alterações ligadas). */
-export function AlterarPostCliente({ token, id, data, hora, legenda, max }: { token: string; id: string; data: string; hora: string; legenda: string; max: number }) {
+export function AlterarPostCliente({ token, id, data, hora, legenda, max, podeExcluir = false }: { token: string; id: string; data: string; hora: string; legenda: string; max: number; podeExcluir?: boolean }) {
   const [state, action, pending] = useActionState(alterarPostCliente, undefined);
+  const [sExc, excluir, pExc] = useActionState(excluirSugestaoCliente, undefined);
+  const botaoExcluir = podeExcluir && (
+    <ActionForm action={excluir} pending={pExc} confirmMessage="Excluir esta sugestão?">
+      <input type="hidden" name="token" value={token} />
+      <input type="hidden" name="id" value={id} />
+      <SubmitButton variant="secondary" pendingText="Excluindo…"><Trash2 className="size-4" />Excluir</SubmitButton>
+    </ActionForm>
+  );
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState(legenda);
   if (!aberto) {
     return (
       <div className="mt-3 space-y-2">
-        <Button type="button" variant="secondary" onClick={() => setAberto(true)}><Pencil className="size-4" />Mudar data ou texto</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => setAberto(true)}><Pencil className="size-4" />Mudar data ou texto</Button>
+          {botaoExcluir}
+        </div>
         {state?.ok && <FormMessage state={state} />}
+        {sExc && !sExc.ok && <FormMessage state={sExc} />}
       </div>
     );
   }
