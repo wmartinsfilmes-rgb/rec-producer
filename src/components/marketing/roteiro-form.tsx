@@ -78,7 +78,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis
       <input type="hidden" name="detalhes" value={detalhesJson} />
       {!ia && (
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          A IA ainda não está ligada. Coloque a chave ANTHROPIC_API_KEY no arquivo .env para usar o Inspirar e o Gerar roteiro.
+          A IA não está disponível neste endereço. No sistema publicado (app.recproducer.com.br) ela já vem ligada, de graça.
         </p>
       )}
       {inspMsg && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{inspMsg}</p>}
@@ -206,6 +206,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis
           {pending ? "Gerando roteiro… (pode levar 1 minuto)" : "Gerar roteiro"}
         </button>
       </div>
+      {ia && <p className="text-center text-xs text-zinc-500">IA grátis: dá para gerar dezenas de roteiros por dia. Se a cota do dia acabar, ela volta às 21h.</p>}
     </ActionForm>
   );
 }
