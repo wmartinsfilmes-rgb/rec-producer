@@ -18,17 +18,21 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
   const me = await requirePermission("financeiro", "ver");
   const year = parseYear((await params).ano);
   if (!year) notFound();
-  const [entries, years] = await Promise.all([
+  const today = todayBR();
+  // Cartão do mês: mês corrente no ano atual; dezembro em anos passados; janeiro em anos futuros.
+  const featuredMonth = today.getUTCFullYear() === year ? today.getUTCMonth() + 1 : year < today.getUTCFullYear() ? 12 : 1;
+  const [entries, years, lastYearMonth] = await Promise.all([
     db.financialEntry.findMany({ where: { deletedAt: null, competenceYear: year }, select: { type: true, amount: true, paidAt: true, dueDate: true, competenceMonth: true } }),
     yearsWithEntries(),
+    db.financialEntry.aggregate({ where: { deletedAt: null, type: "RECEITA", competenceYear: year - 1, competenceMonth: featuredMonth }, _sum: { amount: true }, _count: true }),
   ]);
-  const today = todayBR();
   const total = summarize(entries, today);
   const months = MONTHS.map((name, i) => ({ name, month: i + 1, ...summarize(entries.filter((e) => e.competenceMonth === i + 1), today), count: entries.filter((e) => e.competenceMonth === i + 1).length }));
   const currentMonth = today.getUTCFullYear() === year ? today.getUTCMonth() + 1 : null;
-  // Cartão do mês: mês corrente no ano atual; dezembro em anos passados; janeiro em anos futuros.
-  const featuredMonth = currentMonth ?? (year < today.getUTCFullYear() ? 12 : 1);
   const featured = months[featuredMonth - 1];
+  // Comparação com o mesmo mês do ano anterior (faturamento).
+  const lastYearCents = lastYearMonth._sum.amount ?? 0;
+  const change = lastYearCents > 0 ? Math.round(((featured.receitas - lastYearCents) / lastYearCents) * 100) : null;
   const allYears = [...new Set([...years, year, today.getUTCFullYear()])].sort();
 
   return (
@@ -55,7 +59,12 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Faturamento no ano" cents={total.receitas} hint={<>Recebido <Brl cents={total.recebido} /></>} />
         <Stat label={`Faturamento em ${featured.name}`} cents={featured.receitas} hint={<>Recebido <Brl cents={featured.recebido} /></>} />
-        <Stat label="Saldo do ano" cents={total.saldo} tone="auto" />
+        <Stat label={`${featured.name} de ${year - 1}`} cents={lastYearCents}
+          hint={!lastYearMonth._count ? `Sem lançamentos em ${featured.name.toLowerCase()} de ${year - 1}`
+            : change === null ? `Sem faturamento em ${featured.name.toLowerCase()} de ${year - 1}`
+            : <span className={change >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
+                {featured.name} de {year}: {change === 0 ? "igual" : `${Math.abs(change).toLocaleString("pt-BR")}% ${change > 0 ? "acima" : "abaixo"}`}
+              </span>} />
         <Stat label="A receber" cents={total.aReceber} hint={total.vencidoReceber ? <><Brl cents={total.vencidoReceber} /> vencido</> : "Nada vencido"} />
       </div>
 
