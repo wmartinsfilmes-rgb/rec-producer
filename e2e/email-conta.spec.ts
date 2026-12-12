@@ -41,7 +41,7 @@ function rawHtml(subject: string, id: string) {
 
 test("e-mail com a conta da REC: caixa de entrada, abrir, responder e enviar", async ({ page }) => {
   const imap = hoodiecrow({
-    plugins: ["ID", "UNSELECT", "SPECIAL-USE", "ENABLE"],
+    plugins: ["ID", "UNSELECT", "SPECIAL-USE", "ENABLE", "MOVE", "UIDPLUS"],
     storage: {
       INBOX: {
         messages: [
@@ -49,7 +49,15 @@ test("e-mail com a conta da REC: caixa de entrada, abrir, responder e enviar", a
           { raw: rawHtml(`Oferta ${run}`, `h${run}`), flags: [] },
         ],
       },
-      "": { separator: "/", folders: { Sent: { "special-use": "\\Sent", messages: [] } } },
+      "": {
+        separator: "/",
+        folders: {
+          Sent: { "special-use": "\\Sent", messages: [] },
+          Drafts: { "special-use": "\\Drafts", messages: [] },
+          Spam: { "special-use": "\\Junk", messages: [] },
+          Trash: { "special-use": "\\Trash", messages: [] },
+        },
+      },
     },
     users: { "rec@exemplo.local": { password: "senha-de-teste" } },
   });
@@ -149,6 +157,67 @@ test("e-mail com a conta da REC: caixa de entrada, abrir, responder e enviar", a
     // histórico do cliente
     await page.goto(clientUrl);
     await expect(page.getByText(`E-mail para ${EMAIL}: Re: Pedido de orcamento ${run}`)).toBeVisible();
+
+    // pastas como no Gmail: Enviados tem a cópia do que saiu
+    await page.goto("/email");
+    await page.getByRole("link", { name: "Enviados" }).click();
+    await expect(page).toHaveURL("/email?pasta=enviados");
+    await expect(inbox.getByText(`Re: Pedido de orcamento ${run}`)).toBeVisible();
+    await expect(inbox.getByText(`Para: ${EMAIL}`)).toBeVisible();
+
+    // marcar como spam e desfazer
+    await page.getByRole("link", { name: "Entrada" }).click();
+    await inbox.getByText(`Oferta ${run}`).click();
+    await page.getByRole("button", { name: "Marcar como spam" }).click();
+    await expect(page.getByText("E-mail movido para o Spam.")).toBeVisible();
+    await expect(inbox.getByText(`Oferta ${run}`)).toHaveCount(0);
+    await page.getByRole("link", { name: "Spam" }).click();
+    await inbox.getByText(`Oferta ${run}`).click();
+    await expect(page.getByRole("link", { name: "extrato.pdf" })).toBeVisible();
+    await page.getByRole("button", { name: "Não é spam" }).click();
+    await expect(page.getByText("E-mail movido para a Entrada.")).toBeVisible();
+    await expect(page.getByText("Nada no Spam.")).toBeVisible();
+
+    // excluir vai para a Lixeira (com confirmação) e dá para restaurar
+    await page.getByRole("link", { name: "Entrada" }).click();
+    await inbox.getByText(`Oferta ${run}`).click();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await expect(page.getByText("E-mail movido para a Lixeira.", { exact: false })).toBeVisible();
+    await expect(inbox.getByText(`Oferta ${run}`)).toHaveCount(0);
+    await page.getByRole("link", { name: "Lixeira" }).click();
+    await inbox.getByText(`Oferta ${run}`).click();
+    await page.getByRole("button", { name: "Restaurar para a Entrada" }).click();
+    await expect(page.getByText("E-mail movido para a Entrada.")).toBeVisible();
+    await page.getByRole("link", { name: "Entrada" }).click();
+    await expect(inbox.getByText(`Oferta ${run}`)).toBeVisible();
+
+    // cancelar a confirmação não move nada
+    await inbox.getByText(`Oferta ${run}`).click();
+    page.once("dialog", (d) => d.dismiss());
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await expect(page.getByTestId("acoes-email")).toBeVisible();
+    await expect(page).toHaveURL(/\/email\/m\//);
+
+    // excluir para sempre só existe dentro da Lixeira
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await expect(page.getByText("E-mail movido para a Lixeira.", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "Lixeira" }).click();
+    await inbox.getByText(`Oferta ${run}`).click();
+    let confirmText = "";
+    page.once("dialog", (d) => { confirmText = d.message(); d.accept(); });
+    await page.getByRole("button", { name: "Excluir para sempre" }).click();
+    await expect(page.getByText("E-mail excluído para sempre.")).toBeVisible();
+    expect(confirmText).toContain("PARA SEMPRE");
+    await expect(page.getByText("A Lixeira está vazia.")).toBeVisible();
+
+    // marcar como não lida
+    await page.getByRole("link", { name: "Entrada" }).click();
+    await inbox.getByText(`Pedido de orcamento ${run}`).click();
+    await page.getByRole("button", { name: "Marcar como não lida" }).click();
+    await expect(page).toHaveURL("/email?pasta=entrada");
+    await expect(inbox.locator("p.font-semibold", { hasText: "Cliente Teste" })).toBeVisible();
   } finally {
     await new Promise((r) => smtp.close(() => r(null)));
     imap.close();

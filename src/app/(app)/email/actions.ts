@@ -6,7 +6,8 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { type FormState, zodErrors } from "@/lib/form";
-import { emailConfigured, sendFromAccount, type OutgoingAttachment } from "@/lib/email-account";
+import { redirect } from "next/navigation";
+import { deleteForever, emailConfigured, FolderMissingError, folderLabel, isFolderKey, markUnread, moveMessage, sendFromAccount, type FolderKey, type OutgoingAttachment } from "@/lib/email-account";
 import { isEmail } from "@/lib/email-link";
 import { assertPermission } from "@/lib/session";
 
@@ -86,4 +87,63 @@ async function findClientByEmail(clientId: string, email: string) {
   const e = { equals: email, mode: "insensitive" as const };
   const c = await db.client.findFirst({ where: { deletedAt: null, OR: [{ email: e }, { contacts: { some: { email: e } } }] }, select: { id: true } });
   return c?.id ?? null;
+}
+
+const MOVE_DONE: Partial<Record<FolderKey, string>> = { lixeira: "movido-lixeira", spam: "movido-spam", entrada: "movido-entrada" };
+
+function readTarget(formData: FormData) {
+  const uid = Number(formData.get("uid"));
+  const from = formData.get("pasta");
+  return Number.isInteger(uid) && uid > 0 && isFolderKey(from) ? { uid, from } : null;
+}
+
+/** Move para Lixeira, Spam ou de volta para a Entrada. Nada é apagado. */
+export async function moveEmail(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const to = formData.get("para");
+    const t = readTarget(formData);
+    if (!t || !isFolderKey(to) || !["lixeira", "spam", "entrada"].includes(to)) return { message: "Pedido inválido." };
+    const me = await assertPermission("email", to === "lixeira" ? "excluir" : "editar");
+    if (!emailConfigured()) return { message: "A conta de e-mail ainda não está configurada." };
+    try {
+      await moveMessage(t.uid, t.from, to);
+    } catch (e) {
+      console.error("[e-mail] falha ao mover:", e instanceof Error ? e.message : e);
+      return { message: e instanceof FolderMissingError ? e.message : `Não consegui mover para ${folderLabel(to)}. Tente de novo.` };
+    }
+    await audit({ userId: me.id, action: "update", entity: "E-mail", entityId: String(t.uid), summary: `Moveu e-mail de ${folderLabel(t.from)} para ${folderLabel(to)}` });
+    redirect(`/email?pasta=${t.from}&ok=${MOVE_DONE[to]}`);
+  });
+}
+
+/** Apaga de vez uma mensagem que já está na Lixeira. */
+export async function deleteEmailForever(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const t = readTarget(formData);
+    if (!t || t.from !== "lixeira") return { message: "Só dá para excluir para sempre o que está na Lixeira." };
+    const me = await assertPermission("email", "excluir");
+    try {
+      await deleteForever(t.uid);
+    } catch (e) {
+      console.error("[e-mail] falha ao excluir:", e instanceof Error ? e.message : e);
+      return { message: "Não consegui excluir. Tente de novo." };
+    }
+    await audit({ userId: me.id, action: "delete", entity: "E-mail", entityId: String(t.uid), summary: "Excluiu e-mail para sempre (da Lixeira)" });
+    redirect("/email?pasta=lixeira&ok=excluido");
+  });
+}
+
+/** Marca como não lida e volta para a pasta. */
+export async function markEmailUnread(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const t = readTarget(formData);
+    if (!t) return { message: "Pedido inválido." };
+    await assertPermission("email", "ver");
+    try {
+      await markUnread(t.uid, t.from);
+    } catch {
+      return { message: "Não consegui marcar como não lida. Tente de novo." };
+    }
+    redirect(`/email?pasta=${t.from}`);
+  });
 }
