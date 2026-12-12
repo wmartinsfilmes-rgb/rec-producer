@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/form";
 import { encryptToken, syncInstagram } from "@/lib/instagram";
 import { atualizarPostZernio, cancelarAgendamento, contasInstagram, publicarPost, syncZernio, ZernioError } from "@/lib/zernio-instagram";
 import { assertPermission } from "@/lib/session";
+import { novoToken } from "@/lib/calendario-compartilhado";
 
 const accountOf = (formData: FormData) => db.instagramAccount.findUnique({ where: { id: String(formData.get("accountId") ?? "") } });
 
@@ -188,5 +189,32 @@ export async function cancelarNoInstagram(_: FormState | undefined, formData: Fo
     } catch (e) {
       return { message: e instanceof ZernioError ? e.message : "Não foi possível cancelar agora. Tente de novo." };
     }
+  });
+}
+
+/** Gera (ou troca) o link de leitura do calendário deste perfil para o cliente. O link anterior para de abrir. */
+export async function gerarLinkCliente(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const acc = await accountOf(formData);
+    if (!acc || acc.fonte !== "zernio") return { message: "Perfil não encontrado." };
+    const trocou = !!acc.shareToken;
+    await db.instagramAccount.update({ where: { id: acc.id }, data: { shareToken: novoToken(), shareCreatedAt: new Date() } });
+    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `${trocou ? "Trocou" : "Gerou"} o link do calendário de @${acc.username} para o cliente` });
+    revalidatePath("/marketing/calendario");
+    return { ok: true, message: trocou ? "Link novo gerado. O link anterior não abre mais." : "Link gerado. Copie e mande para o cliente." };
+  });
+}
+
+/** Desliga o link do cliente: quem tiver o endereço passa a ver "página não encontrada". Os posts não mudam. */
+export async function desligarLinkCliente(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const acc = await accountOf(formData);
+    if (!acc?.shareToken) return { message: "Este perfil não tem link ativo." };
+    await db.instagramAccount.update({ where: { id: acc.id }, data: { shareToken: null, shareCreatedAt: null } });
+    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `Desligou o link do calendário de @${acc.username} para o cliente` });
+    revalidatePath("/marketing/calendario");
+    return { ok: true, message: "Link desligado. Ninguém mais consegue abrir o calendário por ele." };
   });
 }

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { Button, Card, PageHeader } from "@/components/ui";
 import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
+import { LinkCliente } from "@/components/marketing/link-cliente";
+import { shareUrl } from "@/lib/calendario-compartilhado";
 
 export const metadata = { title: "Calendário de postagens" };
 
@@ -41,6 +43,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     db.socialPost.findMany({ where: { deletedAt: null, ...byPerfil, scheduledAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
     perfisInstagram(),
   ]);
+  const canShare = !!conta && can(me, "marketing", "editar");
+  const share = canShare ? await db.instagramAccount.findUnique({ where: { id: conta.id }, select: { shareToken: true, shareCreatedAt: true } }) : null;
   const byDay = new Map<string, typeof posts>();
   for (const p of posts) {
     const k = dayBR(p.scheduledAt!);
@@ -113,6 +117,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         </Card>
         <div className="space-y-4">
+          {conta && canShare && (
+            <Card className="p-4">
+              <p className="eyebrow mb-3">Compartilhar com o cliente</p>
+              <LinkCliente
+                accountId={conta.id}
+                url={share?.shareToken ? shareUrl(share.shareToken) : null}
+                desde={share?.shareCreatedAt ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(share.shareCreatedAt) : null}
+              />
+            </Card>
+          )}
+          {!conta && can(me, "marketing", "editar") && perfis.length > 0 && (
+            <Card className="p-4">
+              <p className="eyebrow mb-2">Compartilhar com o cliente</p>
+              <p className="text-sm text-zinc-500">Escolha um perfil acima para gerar o link do calendário dele.</p>
+            </Card>
+          )}
           <Card className="p-4">
             <p className="eyebrow mb-3">Legenda</p>
             <ul className="space-y-1.5 text-sm">
