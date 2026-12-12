@@ -85,7 +85,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
                     <li key={e.id} className="flex items-center justify-between gap-2">
                       <Link href={`/financeiro/lancamentos/${e.id}`} className="hover:underline">{e.installmentNumber ? `${e.installmentNumber}/${e.installmentTotal}` : "Parcela única"} · {formatDate(e.dueDate)}</Link>
                       <span className="flex items-center gap-2">
-                        {(s.paymentMethod === "Boleto" || e.boletoUrl) && !e.paidAt && <BoletoCell id={e.id} url={e.boletoUrl ?? e.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={can(me, "financeiro", "editar")} />}
+                        {(s.paymentMethod === "Boleto" || e.boletoUrl) && !e.paidAt && <BoletoCell id={e.id} url={e.boletoInvoiceUrl ?? e.boletoUrl} configured={asaasConfigured()} canEdit={can(me, "financeiro", "editar")} />}
                         <span className="tabular-nums"><Brl cents={e.amount} /></span><StatusBadge entry={e} />
                       </span>
                     </li>

@@ -13,11 +13,13 @@ import { EntryForm } from "@/components/finance/entry-form";
 import { Money } from "@/components/finance/money-cell";
 import { PayForm } from "@/components/finance/pay-form";
 import { StatusBadge } from "@/components/finance/status-badge";
+import { ChargePanel } from "@/components/finance/charge-parts";
+import { STATUS_LABEL, asaasConfigured } from "@/lib/asaas";
 import { deleteEntry, unmarkPaid } from "../../actions";
 
 export const metadata = { title: "Lançamento" };
 
-export default async function EntryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string }> }) {
+export default async function EntryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string; cobranca?: string; motivo?: string }> }) {
   const me = await requirePermission("financeiro", "ver");
   const { id } = await params;
   const sp = await searchParams;
@@ -63,6 +65,8 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
         description={`${isRevenue ? "Receita" : "Despesa"} de ${MONTHS[e.competenceMonth - 1].toLowerCase()} de ${e.competenceYear}`}
         actions={<StatusBadge entry={e} today={today} />}
       />
+      {sp.cobranca === "ok" && <div className="mb-4"><Alert tone="success">Cobrança gerada no Asaas. Copie o link de pagamento ao lado e mande para o cliente.</Alert></div>}
+      {sp.cobranca === "erro" && <div className="mb-4"><Alert>A conta a receber foi criada, mas o Asaas não gerou a cobrança: {sp.motivo || "erro desconhecido"}. Corrija e use o botão Gerar boleto e Pix ao lado.</Alert></div>}
       {created > 0 && <div className="mb-4"><Alert tone="success">{created > 1 ? `${created} parcelas criadas, uma por mês.` : "Lançamento criado."}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -117,6 +121,28 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
               <PayForm id={e.id} type={e.type} accountId={e.accountId ?? ""} accounts={opts.accounts} today={toDateInput(today)} />
             ) : <p className="text-sm text-zinc-500">Em aberto{e.dueDate ? `, vence em ${formatDate(e.dueDate)}` : ""}.</p>}
           </Card>
+
+          {isRevenue && (
+            <Card className="p-5">
+              <h2 className="mb-3 font-semibold">Cobrança no Asaas</h2>
+              <ChargePanel
+                id={e.id}
+                paid={!!e.paidAt}
+                configured={asaasConfigured()}
+                canEdit={canEdit}
+                invoiceUrl={e.boletoInvoiceUrl}
+                boletoUrl={e.boletoUrl}
+                pix={e.pixPayload}
+                statusLabel={e.asaasStatus ? (STATUS_LABEL[e.asaasStatus] ?? e.asaasStatus) : null}
+                missing={
+                  !e.clientId ? "Para gerar a cobrança, escolha o cliente cadastrado no formulário e salve."
+                  : !e.dueDate ? "Para gerar a cobrança, informe o vencimento no formulário e salve."
+                  : e.dueDate < today ? "O vencimento já passou. Mude para hoje ou depois e salve para gerar a cobrança."
+                  : null
+                }
+              />
+            </Card>
+          )}
 
           {siblings.length > 1 && (
             <Card className="p-5">

@@ -502,6 +502,8 @@ model FinancialEntry {
   asaasPaymentId     String?            @unique // cobrança (boleto) criada no Asaas
   boletoUrl          String? // PDF do boleto
   boletoInvoiceUrl   String? // página de pagamento do Asaas
+  pixPayload         String? // Pix copia e cola da cobrança do Asaas
+  asaasStatus        String? // último status conferido no Asaas (PENDING, RECEIVED, OVERDUE…)
   installmentNumber  Int?
   installmentTotal   Int?
   installmentGroupId String?

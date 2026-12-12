@@ -1,7 +1,8 @@
 import { ClientCommercial } from "@/components/commercial/client-commercial";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Barcode, Pencil } from "lucide-react";
+import { asaasConfigured } from "@/lib/asaas";
 import { db } from "@/lib/db";
 import { INTERACTION_TYPE_LABELS } from "@/lib/labels";
 import { can, requirePermission } from "@/lib/session";
@@ -52,6 +53,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         description={[c.type === "PJ" ? "Pessoa jurídica" : "Pessoa física", c.tradeName ? c.name : null, c.source && `Origem: ${c.source}`].filter(Boolean).join(" · ")}
         actions={
           <>
+            {asaasConfigured() && can(me, "financeiro", "criar") && <Link href={`/financeiro/cobrancas/nova?cliente=${c.id}`}><Button variant="secondary"><Barcode className="size-4" />Cobrar (boleto/Pix)</Button></Link>}
             {canEdit && <Link href={`/clientes/${c.id}/editar`}><Button variant="secondary"><Pencil className="size-4" />Editar</Button></Link>}
             {can(me, "clientes", "excluir") && <DeleteClientButton id={c.id} name={c.tradeName || c.name} />}
           </>

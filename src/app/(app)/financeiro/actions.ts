@@ -405,32 +405,116 @@ export async function setInvoiceFlag(_: FormState, formData: FormData): Promise<
   });
 }
 
-// ---------------- Boleto (Asaas) ----------------
+// ---------------- Cobrança (Asaas: boleto com Pix) ----------------
 
-/** Gera o boleto da parcela no Asaas com 1 clique (vendas com forma de pagamento Boleto). */
+/** Cria a cobrança no Asaas para um lançamento a receber e guarda boleto, página de pagamento e Pix. */
+async function chargeEntry(entryId: string, userId: string): Promise<FormState> {
+  const { AsaasError, asaasConfigured, createCharge, ensureCustomer } = await import("@/lib/asaas");
+  if (!asaasConfigured()) return { message: "O Asaas ainda não foi ligado ao sistema (falta a chave ASAAS_API_KEY no Cloudflare)." };
+  const e = await db.financialEntry.findFirst({ where: { id: entryId, deletedAt: null, type: "RECEITA" } });
+  if (!e) return { message: "Lançamento não encontrado." };
+  if (e.asaasPaymentId) return { ok: true, message: "Este lançamento já tem cobrança no Asaas.", link: e.boletoInvoiceUrl ?? e.boletoUrl ?? undefined };
+  if (e.paidAt) return { message: "Este lançamento já foi recebido." };
+  if (!e.clientId) return { message: "Escolha o cliente do lançamento (campo Cliente) e salve antes de gerar a cobrança." };
+  if (!e.dueDate) return { message: "Informe o vencimento do lançamento e salve antes de gerar a cobrança." };
+  if (e.dueDate < todayBR()) return { message: "O vencimento já passou. Mude o vencimento para hoje ou depois, salve e gere de novo." };
+  if (e.amount < 500) return { message: "O Asaas só aceita boleto a partir de R$ 5,00." };
+  try {
+    const customer = await ensureCustomer(e.clientId);
+    const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
+    const p = await createCharge({ customer, value: e.amount / 100, dueDate: dateStr(e.dueDate)!, description: `${e.description}${parcel}`.slice(0, 500), externalReference: e.id });
+    await db.$transaction(async (tx) => {
+      await tx.financialEntry.update({
+        where: { id: e.id },
+        data: { asaasPaymentId: p.id, asaasStatus: p.status, boletoUrl: p.bankSlipUrl ?? null, boletoInvoiceUrl: p.invoiceUrl ?? null, pixPayload: p.pixPayload },
+      });
+      await audit({ userId, action: "update", entity: "Lancamento", entityId: e.id, summary: `Gerou cobrança no Asaas (boleto${p.pixPayload ? " e Pix" : ""}) para ${e.description} (${formatBRL(e.amount)})` }, tx);
+    });
+    revalidateFinance();
+    revalidatePath("/comercial", "layout");
+    revalidatePath("/clientes", "layout");
+    return { ok: true, message: "Cobrança gerada no Asaas.", link: p.invoiceUrl ?? p.bankSlipUrl ?? undefined };
+  } catch (err) {
+    if (err instanceof AsaasError) return { message: err.message };
+    throw err;
+  }
+}
+
+/** Gera boleto + Pix no Asaas para um lançamento a receber que já existe (1 clique). */
 export async function generateBoleto(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
     const me = await assertPermission("financeiro", "editar");
-    const { AsaasError, asaasConfigured, createBoleto, ensureCustomer } = await import("@/lib/asaas");
-    if (!asaasConfigured()) return { message: "O Asaas ainda não foi configurado no sistema." };
-    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null, type: "RECEITA" }, include: { sale: { select: { number: true } } } });
-    if (!e) return { message: "Lançamento não encontrado." };
-    if (e.boletoUrl || e.asaasPaymentId) return { ok: true, message: "Este lançamento já tem boleto.", link: e.boletoUrl ?? e.boletoInvoiceUrl ?? undefined };
-    if (e.paidAt) return { message: "Este lançamento já foi recebido." };
-    if (!e.clientId) return { message: "Ligue o lançamento a um cliente cadastrado para gerar o boleto." };
-    if (!e.dueDate) return { message: "Informe o vencimento do lançamento antes de gerar o boleto." };
-    if (e.dueDate < todayBR()) return { message: "O vencimento já passou. Mude a data do lançamento para hoje ou depois e gere de novo." };
+    return chargeEntry(String(formData.get("id")), me.id);
+  });
+}
+
+const chargeSchema = z.object({
+  clientId: z.string({ error: "Escolha o cliente." }).min(1, "Escolha o cliente."),
+  description: z.string().trim().min(2, "Descreva a cobrança.").max(200),
+  amount: z.string({ error: "Informe o valor." }).transform(toCents),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o vencimento."),
+});
+
+/** Nova cobrança: cria a conta a receber do cliente e já gera boleto + Pix no Asaas. */
+export async function createCharge(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "criar");
+    const { asaasConfigured } = await import("@/lib/asaas");
+    if (!asaasConfigured()) return { message: "O Asaas ainda não foi ligado ao sistema (falta a chave ASAAS_API_KEY no Cloudflare)." };
+    const parsed = chargeSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { errors: zodErrors(parsed.error) };
+    const d = parsed.data;
+    if (d.amount < 500) return { errors: { amount: "O Asaas só aceita boleto a partir de R$ 5,00." } };
+    const due = new Date(`${d.dueDate}T00:00:00Z`);
+    if (due < todayBR()) return { errors: { dueDate: "O vencimento precisa ser hoje ou depois." } };
+    const client = await db.client.findFirst({ where: { id: d.clientId, deletedAt: null }, select: { id: true, document: true, name: true, tradeName: true } });
+    if (!client) return { errors: { clientId: "Cliente não encontrado." } };
+    if (!client.document) return { errors: { clientId: "Este cliente não tem CPF/CNPJ na ficha. O Asaas exige esse dado." } };
+    const asaas = await db.financialAccount.findFirst({ where: { deletedAt: null, name: { equals: "Asaas", mode: "insensitive" } }, select: { id: true } });
+    const entry = await db.$transaction(async (tx) => {
+      const created = await tx.financialEntry.create({
+        data: {
+          type: "RECEITA", description: d.description, clientId: client.id, amount: d.amount,
+          competenceYear: due.getUTCFullYear(), competenceMonth: due.getUTCMonth() + 1, dueDate: due, accountId: asaas?.id ?? null,
+        },
+      });
+      await audit({ userId: me.id, action: "create", entity: "Lancamento", entityId: created.id, summary: `Nova cobrança para ${client.tradeName || client.name}: ${d.description} (${formatBRL(d.amount)})` }, tx);
+      return created;
+    });
+    const res = await chargeEntry(entry.id, me.id);
+    // Se o Asaas recusar, a conta a receber continua criada: a pessoa corrige e gera de novo na tela do lançamento.
+    redirect(`/financeiro/lancamentos/${entry.id}?cobranca=${res?.ok ? "ok" : "erro"}${res?.ok ? "" : `&motivo=${encodeURIComponent(res?.message ?? "")}`}`);
+  });
+}
+
+/** Confere no Asaas se a cobrança foi paga e, se foi, dá baixa no lançamento. */
+export async function checkCharge(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("financeiro", "editar");
+    const { AsaasError, PAID_STATUSES, STATUS_LABEL, asaasConfigured, getCharge, pixPayload } = await import("@/lib/asaas");
+    if (!asaasConfigured()) return { message: "O Asaas ainda não foi ligado ao sistema." };
+    const e = await db.financialEntry.findFirst({ where: { id: String(formData.get("id")), deletedAt: null, type: "RECEITA" } });
+    if (!e?.asaasPaymentId) return { message: "Este lançamento não tem cobrança no Asaas." };
     try {
-      const customer = await ensureCustomer(e.clientId);
-      const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
-      const p = await createBoleto({ customer, value: e.amount / 100, dueDate: dateStr(e.dueDate)!, description: `${e.description}${parcel}`.slice(0, 500), externalReference: e.id });
+      const p = await getCharge(e.asaasPaymentId);
+      const paid = PAID_STATUSES.includes(p.status);
+      const day = p.paymentDate ?? p.clientPaymentDate;
+      const pix = e.pixPayload ?? (paid ? null : await pixPayload(p.id));
+      const asaas = paid && !e.accountId ? await db.financialAccount.findFirst({ where: { deletedAt: null, name: { equals: "Asaas", mode: "insensitive" } }, select: { id: true } }) : null;
       await db.$transaction(async (tx) => {
-        await tx.financialEntry.update({ where: { id: e.id }, data: { asaasPaymentId: p.id, boletoUrl: p.bankSlipUrl ?? null, boletoInvoiceUrl: p.invoiceUrl ?? null } });
-        await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Gerou boleto no Asaas para ${e.description} (${formatBRL(e.amount)})` }, tx);
+        await tx.financialEntry.update({
+          where: { id: e.id },
+          data: {
+            asaasStatus: p.status, pixPayload: pix, boletoUrl: p.bankSlipUrl ?? e.boletoUrl, boletoInvoiceUrl: p.invoiceUrl ?? e.boletoInvoiceUrl,
+            ...(paid && !e.paidAt && { paidAt: day ? new Date(`${day}T00:00:00Z`) : todayBR(), ...(asaas && { accountId: asaas.id }) }),
+          },
+        });
+        if (paid && !e.paidAt) await audit({ userId: me.id, action: "update", entity: "Lancamento", entityId: e.id, summary: `Baixa pelo Asaas: ${e.description} pago${day ? ` em ${day.split("-").reverse().join("/")}` : ""}` }, tx);
       });
       revalidateFinance();
-      revalidatePath("/comercial", "layout");
-      return { ok: true, message: "Boleto gerado.", link: p.bankSlipUrl ?? p.invoiceUrl };
+      revalidatePath("/clientes", "layout");
+      const label = STATUS_LABEL[p.status] ?? p.status;
+      return { ok: true, message: paid ? (e.paidAt ? `No Asaas: ${label}.` : `No Asaas: ${label}. Lançamento marcado como recebido.`) : `No Asaas: ${label}. Ainda não foi pago.` };
     } catch (err) {
       if (err instanceof AsaasError) return { message: err.message };
       throw err;
