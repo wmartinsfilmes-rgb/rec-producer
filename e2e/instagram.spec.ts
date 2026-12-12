@@ -20,8 +20,10 @@ test("instagram sem conexão mostra o passo a passo, sem números inventados", a
   await loginAdmin(page);
   await page.goto("/marketing/instagram");
   const card = page.getByTestId("conectar-instagram");
-  await expect(card).toContainText("Conectar o Instagram da produtora");
+  await expect(card).toContainText("Conectar um Instagram");
   await expect(card).toContainText("/api/instagram/retorno");
+  // conectar não pede cliente: não há seletor de cliente na tela
+  await expect(page.getByTestId("perfil-picker")).toHaveCount(0);
   await expect(page.getByTestId("perfil-instagram")).toHaveCount(0);
 });
 
@@ -61,44 +63,42 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
   await sql(`INSERT INTO clients (id, name, "tradeName", active, "createdAt", "updatedAt") VALUES
              ('e2e_cli_ig', 'Cliente Insta Ltda', 'Loja Exemplo', true, now(), now()),
              ('e2e_cli_sem', 'Cliente Sem Instagram', NULL, true, now(), now())`);
-  await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, "followersCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt")
-             VALUES ('e2e_ig_cli', '888', 'e2e_cli_ig', 'loja.exemplo', 321, 'x', now() + interval '50 days', now(), now(), now())`);
+  await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, "followersCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt") VALUES
+             ('e2e_ig_rec', '777', NULL, 'rec.exemplo', 144, 'x', now() + interval '50 days', now(), now() - interval '1 day', now()),
+             ('e2e_ig_cli', '888', 'e2e_cli_ig', 'loja.exemplo', 321, 'x', now() + interval '50 days', now(), now(), now())`);
   const when = new Date(Date.now() + 2 * 86400_000).toISOString();
   await sql(`INSERT INTO social_posts (id, title, format, status, "scheduledAt", "clientId", "createdAt", "updatedAt") VALUES
              ('e2e_mc1', 'Post da loja exemplo', 'REELS', 'AGENDADO', $1, 'e2e_cli_ig', now(), now()),
              ('e2e_mc2', 'Post da produtora exemplo', 'REELS', 'AGENDADO', $1, NULL, now(), now())`, [when]);
 
   await loginAdmin(page);
-  // sem ?perfil abre o Instagram conectado; o seletor só lista contas conectadas
+  // sem ?perfil abre o primeiro Instagram conectado; o seletor só lista contas conectadas, pelo @
   await page.goto("/marketing/instagram");
-  await expect(page.getByTestId("perfil-instagram")).toContainText("loja.exemplo");
-  await expect(page.getByTestId("perfil-picker").locator("option")).toHaveText(["Loja Exemplo · @loja.exemplo"]);
-
-  // produtora: sem conta conectada e sem o post do cliente
-  await page.goto("/marketing/instagram?perfil=rec");
-  await expect(page.getByTestId("conectar-instagram")).toContainText("Conectar o Instagram da produtora");
+  await expect(page.getByTestId("perfil-instagram")).toContainText("rec.exemplo");
+  await expect(page.getByTestId("perfil-picker").locator("option")).toHaveText(["@rec.exemplo", "@loja.exemplo · Loja Exemplo"]);
+  await expect(page.getByText("Post da produtora exemplo")).toBeVisible();
   await expect(page.getByText("Post da loja exemplo")).toHaveCount(0);
 
-  // troca para o cliente pelo seletor
-  await page.getByTestId("perfil-picker").selectOption("e2e_cli_ig");
-  await expect(page).toHaveURL(/perfil=e2e_cli_ig/);
+  // troca para o Instagram do cliente pelo seletor
+  await page.getByTestId("perfil-picker").selectOption("e2e_ig_cli");
+  await expect(page).toHaveURL(/perfil=e2e_ig_cli/);
   await expect(page.getByTestId("perfil-instagram")).toContainText("loja.exemplo");
   await expect(page.getByTestId("perfil-instagram")).toContainText("321 seguidores");
   await expect(page.getByText("Post da loja exemplo")).toBeVisible();
   await expect(page.getByText("Post da produtora exemplo")).toHaveCount(0);
 
-  // calendário do cliente mostra só os posts dele; "Todos os perfis" mostra os dois
+  // calendário do Instagram do cliente mostra só os posts dele; "Todos os perfis" mostra os dois
   const mes = when.slice(0, 7);
-  await page.goto(`/marketing/calendario?mes=${mes}&perfil=e2e_cli_ig`);
-  await expect(page.getByRole("heading", { name: /Loja Exemplo/ })).toBeVisible();
+  await page.goto(`/marketing/calendario?mes=${mes}&perfil=e2e_ig_cli`);
+  await expect(page.getByRole("heading", { name: /loja\.exemplo/ })).toBeVisible();
   await expect(page.getByText(/Post da loja exemplo/)).toBeVisible();
   await expect(page.getByText(/Post da produtora exemplo/)).toHaveCount(0);
   await page.getByTestId("perfil-picker").selectOption("todos");
   await expect(page.getByText(/Post da produtora exemplo/)).toBeVisible();
   await expect(page.getByText(/Post da loja exemplo/)).toBeVisible();
 
-  // novo post a partir do perfil do cliente já vem com o cliente escolhido
-  await page.goto("/marketing/instagram?perfil=e2e_cli_ig");
+  // novo post a partir do Instagram do cliente já vem com o cliente escolhido
+  await page.goto("/marketing/instagram?perfil=e2e_ig_cli");
   await page.getByRole("link", { name: "Novo post" }).click();
   await expect(page.locator("#clientId")).toHaveValue("e2e_cli_ig");
 

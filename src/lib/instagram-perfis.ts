@@ -1,35 +1,33 @@
 import "server-only";
 import { db } from "./db";
 
-/** Perfis da aba Instagram: só as contas conectadas (a da produtora tem id "rec"). */
-export type PerfilOpt = { id: string; name: string; username?: string };
+/** Instagrams conectados, para o seletor de perfil (cada opção é uma conta, pelo @). */
+export type PerfilOpt = { id: string; name: string };
 
-/** "?perfil=" da URL → id do cliente, ou null para o Instagram da produtora. */
-export async function perfilSelecionado(raw?: string) {
-  const id = raw?.trim();
-  if (!id || id === "rec") return { clientId: null as string | null, name: "REC Producer" };
-  const c = await db.client.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true, tradeName: true } });
-  return c ? { clientId: c.id, name: c.tradeName ?? c.name } : { clientId: null, name: "REC Producer" };
-}
+const label = (a: { username: string; client: { name: string; tradeName: string | null } | null }) =>
+  `@${a.username}${a.client ? ` · ${a.client.tradeName ?? a.client.name}` : ""}`;
 
-/** Instagrams conectados: a produtora primeiro, depois os clientes em ordem de nome. */
 export async function perfisInstagram(): Promise<PerfilOpt[]> {
-  const rows = await db.instagramAccount.findMany({ select: { username: true, clientId: true, client: { select: { name: true, tradeName: true } } } });
-  const rec = rows.filter((r) => !r.clientId).map((r) => ({ id: "rec", name: "REC Producer", username: r.username }));
-  const clientes = rows
-    .filter((r) => r.clientId && r.client)
-    .map((r) => ({ id: r.clientId!, name: r.client!.tradeName ?? r.client!.name, username: r.username }))
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  return [...rec.slice(0, 1), ...clientes];
+  const rows = await db.instagramAccount.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, username: true, client: { select: { name: true, tradeName: true } } } });
+  return rows.map((a) => ({ id: a.id, name: label(a) }));
 }
 
-/** Para o botão "Conectar Instagram": produtora (se ainda não conectada) e clientes ativos sem Instagram. */
-export async function perfisParaConectar(): Promise<PerfilOpt[]> {
-  const [rec, clients] = await Promise.all([
-    db.instagramAccount.count({ where: { clientId: null } }),
-    db.client.findMany({ where: { deletedAt: null, active: true, instagramAccount: { is: null } }, orderBy: { name: "asc" }, select: { id: true, name: true, tradeName: true } }),
-  ]);
-  return [...(rec ? [] : [{ id: "rec", name: "REC Producer (produtora)" }]), ...clients.map((c) => ({ id: c.id, name: c.tradeName ?? c.name }))];
+/** Conta escolhida na URL (?perfil=<id da conta>); sem escolha, a primeira conectada. */
+export async function contaSelecionada(raw?: string) {
+  const id = raw?.trim();
+  const select = { id: true, username: true, clientId: true, client: { select: { name: true, tradeName: true } } } as const;
+  const a = (id && (await db.instagramAccount.findUnique({ where: { id }, select }))) || (await db.instagramAccount.findFirst({ orderBy: { createdAt: "asc" }, select }));
+  if (!a) return null;
+  return { ...a, label: label(a), clientName: a.client ? a.client.tradeName ?? a.client.name : null };
 }
 
-export const perfilQuery = (clientId: string | null) => (clientId ? `perfil=${encodeURIComponent(clientId)}` : "");
+/** Cliente do CRM cujo campo Instagram é este @ (e que ainda não tem conta ligada). */
+export async function clientePeloArroba(username: string) {
+  const u = username.toLowerCase();
+  const rows = await db.client.findMany({
+    where: { deletedAt: null, instagramAccount: { is: null }, instagram: { contains: u, mode: "insensitive" } },
+    select: { id: true, instagram: true },
+  });
+  const norm = (s: string) => s.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@+/, "").replace(/[/?#].*$/, "").toLowerCase();
+  return rows.find((c) => c.instagram && norm(c.instagram) === u)?.id ?? null;
+}

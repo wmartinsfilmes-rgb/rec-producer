@@ -6,7 +6,7 @@ import { POST_FORMAT_LABELS, POST_STATUS_LABELS, dayBR } from "@/lib/marketing";
 import { can, requirePermission } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Button, Card, PageHeader } from "@/components/ui";
-import { perfilSelecionado, perfisInstagram } from "@/lib/instagram-perfis";
+import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 
 export const metadata = { title: "Calendário de postagens" };
@@ -31,9 +31,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // Limites do mês no horário de Brasília (UTC−3).
   const start = new Date(Date.UTC(year, month - 1, 1, 3));
   const end = new Date(Date.UTC(year, month, 1, 3));
-  // sem ?perfil: todos os perfis; "rec": só a produtora; senão, o cliente escolhido
+  // sem ?perfil: todos os perfis; senão, a pauta do Instagram conectado escolhido
   const todos = !sp.perfil || sp.perfil === "todos";
-  const perfil = todos ? null : await perfilSelecionado(sp.perfil);
+  const conta = todos ? null : await contaSelecionada(sp.perfil);
+  const perfil = conta ? { clientId: conta.clientId, name: conta.label } : null;
   const byPerfil = perfil ? { clientId: perfil.clientId } : {};
   const [posts, ideas, perfis] = await Promise.all([
     db.socialPost.findMany({ where: { deletedAt: null, ...byPerfil, scheduledAt: { gte: start, lt: end } }, orderBy: { scheduledAt: "asc" }, include: { _count: { select: { media: true } } } }),
@@ -53,7 +54,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const next = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
   const todayKey = today.toISOString().slice(0, 10);
   const canCreate = can(me, "marketing", "criar");
-  const pq = perfil ? `&perfil=${perfil.clientId ?? "rec"}` : "";
+  const pq = conta ? `&perfil=${conta.id}` : "";
   const here = `/marketing/calendario?mes=${year}-${pad(month)}${pq}`;
   const novo = (extra: string) => `/marketing/instagram/novo?${extra}${perfil?.clientId ? `cliente=${perfil.clientId}&` : ""}voltar=${encodeURIComponent(here)}`;
 
@@ -67,7 +68,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <span className="text-sm text-zinc-500">Perfil:</span>
-        <PerfilPicker options={perfis} value={perfil ? perfil.clientId ?? "rec" : "todos"} path="/marketing/calendario" keep={{ mes: `${year}-${pad(month)}` }} allLabel="Todos os perfis" />
+        <PerfilPicker options={perfis} value={conta ? conta.id : "todos"} path="/marketing/calendario" keep={{ mes: `${year}-${pad(month)}` }} allLabel="Todos os perfis" />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1fr_260px]">
         <Card className="overflow-hidden">

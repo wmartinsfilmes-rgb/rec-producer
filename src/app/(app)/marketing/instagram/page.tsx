@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
 import { InstagramCharts, InstagramGrid, SyncButtons } from "@/components/marketing/instagram-panel";
 import { instagramConfigured, redirectUri } from "@/lib/instagram";
-import { perfilQuery, perfilSelecionado, perfisInstagram, perfisParaConectar } from "@/lib/instagram-perfis";
+import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { todayBR } from "@/lib/finance";
 
@@ -18,10 +18,10 @@ const nf = new Intl.NumberFormat("pt-BR");
 export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; conectado?: string; erro?: string; perfil?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
-  const [perfis, paraConectar] = await Promise.all([perfisInstagram(), perfisParaConectar()]);
-  // sem ?perfil, abre o primeiro Instagram conectado (ou o da produtora, se nenhum estiver)
-  const perfil = await perfilSelecionado(sp.perfil ?? perfis[0]?.id);
-  const pq = perfilQuery(perfil.clientId);
+  const [perfis, conta] = await Promise.all([perfisInstagram(), contaSelecionada(sp.perfil)]);
+  // posts e números do perfil aberto: os do cliente ligado ao Instagram, ou os da produtora
+  const perfil = { clientId: conta?.clientId ?? null, name: conta?.clientName ?? "REC Producer" };
+  const pq = conta ? `perfil=${conta.id}` : "";
   const canEdit = can(me, "marketing", "editar");
   const where: Prisma.SocialPostWhereInput = { deletedAt: null, clientId: perfil.clientId };
   if (sp.q) where.OR = [{ title: { contains: sp.q, mode: "insensitive" } }, { caption: { contains: sp.q, mode: "insensitive" } }];
@@ -33,7 +33,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
     db.socialPost.aggregate({ where: { deletedAt: null, clientId: perfil.clientId, status: "PUBLICADO" }, _sum: { likes: true, comments: true, reach: true }, _count: true }),
   ]);
   const acc = await db.instagramAccount.findFirst({
-    where: { clientId: perfil.clientId },
+    where: { id: conta?.id ?? "" },
     include: { days: { orderBy: { date: "asc" }, where: { date: { gte: new Date(todayBR().getTime() - 400 * 86400_000) } } }, media: { orderBy: { timestamp: "desc" }, take: 36 } },
   });
   const erro = { cancelado: "A conexão foi cancelada no Instagram.", estado: "A conexão expirou. Tente de novo.", troca: "O Instagram recusou a conexão. Confira o app da Meta e tente de novo.", config: "O app da Meta ainda não foi configurado no sistema." }[sp.erro ?? ""];
@@ -43,33 +43,24 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
       <PageHeader
         eyebrow="Marketing"
         title="Instagram"
-        description={perfil.clientId ? `Perfil, desempenho e a pauta de conteúdo de ${perfil.name}.` : "Perfil, desempenho e a pauta de conteúdo da produtora."}
+        description={conta ? `Perfil, desempenho e a pauta de conteúdo de ${conta.label}.` : "Conecte os Instagrams da produtora e dos clientes para ver perfil, números e a pauta de cada um."}
         actions={
           <>
-            <Link href={`/marketing/calendario${pq ? `?${pq}` : "?perfil=rec"}`}><Button variant="secondary"><CalendarDays className="size-4" />Calendário</Button></Link>
-            {can(me, "marketing", "criar") && <Link href={`/marketing/instagram/novo${perfil.clientId ? `?cliente=${perfil.clientId}&voltar=${encodeURIComponent(`/marketing/instagram?${pq}`)}` : ""}`}><Button><Plus className="size-4" />Novo post</Button></Link>}
+            <Link href={`/marketing/calendario${pq ? `?${pq}` : ""}`}><Button variant="secondary"><CalendarDays className="size-4" />Calendário</Button></Link>
+            {can(me, "marketing", "criar") && <Link href={`/marketing/instagram/novo${perfil.clientId ? `?cliente=${perfil.clientId}&` : "?"}voltar=${encodeURIComponent(`/marketing/instagram${pq ? `?${pq}` : ""}`)}`}><Button><Plus className="size-4" />Novo post</Button></Link>}
           </>
         }
       />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        {perfis.length > 0 ? (
+        {conta ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-zinc-500">Perfil:</span>
-            <PerfilPicker
-              options={perfis.some((o) => o.id === (perfil.clientId ?? "rec")) ? perfis : [...perfis, { id: perfil.clientId ?? "rec", name: `${perfil.name} (não conectado)` }]}
-              value={perfil.clientId ?? "rec"}
-              path="/marketing/instagram"
-            />
+            <PerfilPicker options={perfis} value={conta.id} path="/marketing/instagram" />
             <span className="text-xs text-zinc-500">{perfis.length} {perfis.length === 1 ? "Instagram conectado" : "Instagrams conectados"}</span>
           </div>
         ) : <span className="text-sm text-zinc-500">Nenhum Instagram conectado ainda.</span>}
-        {canEdit && instagramConfigured() && paraConectar.length > 0 && (
-          <form action="/api/instagram/conectar" className="flex flex-wrap items-center gap-2" data-testid="conectar-novo">
-            <Select name="perfil" aria-label="Instagram de quem" defaultValue={paraConectar[0].id} className="min-w-56">
-              {paraConectar.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </Select>
-            <Button type="submit" variant="secondary"><Plus className="size-4" />Conectar Instagram</Button>
-          </form>
+        {canEdit && instagramConfigured() && conta && (
+          <a href="/api/instagram/conectar" data-testid="conectar-novo"><Button variant="secondary"><Plus className="size-4" />Conectar Instagram</Button></a>
         )}
       </div>
       {sp.conectado && <div className="mb-4"><Alert tone="success">Instagram conectado.</Alert></div>}
@@ -81,7 +72,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
             <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-10 sm:px-10">
               <span aria-hidden className="grid size-24 shrink-0 place-items-center self-center rounded-full bg-gradient-to-tr from-accent-500 via-accent-600 to-brand-600 p-[3px] sm:size-32">
                 <span className="grid size-full place-items-center rounded-full bg-white p-4">
-                  {perfil.clientId ? (
+                  {conta?.clientId ? (
                     <span className="text-3xl font-medium text-brand-700 sm:text-4xl">{acc.username.slice(0, 1).toUpperCase()}</span>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -128,16 +119,16 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
         </>
       ) : (
         <Card className="mb-8 p-6" data-testid="conectar-instagram">
-          <h2 className="text-lg font-medium">{perfil.clientId ? `Conectar o Instagram de ${perfil.name}` : "Conectar o Instagram da produtora"}</h2>
+          <h2 className="text-lg font-medium">Conectar um Instagram</h2>
           <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
             Com a conta conectada, esta aba mostra o perfil no formato do Instagram, as publicações e gráficos de curtidas, comentários e seguidores por dia, semana e mês. A conta precisa ser profissional (empresa ou criador de conteúdo).
           </p>
           {instagramConfigured() ? (
             canEdit && (
               <>
-                <a href={`/api/instagram/conectar${pq ? `?${pq}` : ""}`} className="mt-4 inline-block"><Button>Entrar com o Instagram</Button></a>
+                <a href="/api/instagram/conectar" className="mt-4 inline-block"><Button>Conectar Instagram</Button></a>
                 <p className="mt-2 max-w-2xl text-xs text-zinc-500">
-                  Entre com o Instagram ou o Facebook {perfil.clientId ? "do cliente" : "da produtora"} e escolha a conta que vai ficar ligada a este perfil. Enquanto o app da Meta não estiver publicado, quem entra precisa ter uma função no app (administrador ou testador).
+                  Entre com o Instagram ou o Facebook que administra a conta. Se o cadastro de um cliente no CRM tiver o mesmo @ no campo Instagram, a conta fica ligada a ele sozinha. Enquanto o app da Meta não estiver publicado, quem entra precisa ter uma função no app (administrador ou testador).
                 </p>
               </>
             )
@@ -173,7 +164,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
       )}
       <Card>
         <form className="grid gap-2 border-b border-zinc-200 p-3 sm:grid-cols-4 dark:border-zinc-800">
-          {perfil.clientId && <input type="hidden" name="perfil" value={perfil.clientId} />}
+          {conta && <input type="hidden" name="perfil" value={conta.id} />}
           <Input name="q" defaultValue={sp.q} placeholder="Título ou legenda…" className="sm:col-span-2" />
           <Select name="etapa" defaultValue={sp.etapa ?? ""} aria-label="Etapa">
             <option value="">Todas as etapas</option>
