@@ -409,7 +409,7 @@ export async function setInvoiceFlag(_: FormState, formData: FormData): Promise<
 
 /** Cria a cobrança no Asaas para um lançamento a receber e guarda boleto, página de pagamento e Pix. */
 async function chargeEntry(entryId: string, userId: string): Promise<FormState> {
-  const { AsaasError, asaasConfigured, createCharge, ensureCustomer } = await import("@/lib/asaas");
+  const { AsaasError, asaasConfigured, chargeDescription, createCharge, ensureCustomer } = await import("@/lib/asaas");
   if (!asaasConfigured()) return { message: "O Asaas ainda não foi ligado ao sistema (falta a chave ASAAS_API_KEY no Cloudflare)." };
   const e = await db.financialEntry.findFirst({ where: { id: entryId, deletedAt: null, type: "RECEITA" } });
   if (!e) return { message: "Lançamento não encontrado." };
@@ -421,8 +421,7 @@ async function chargeEntry(entryId: string, userId: string): Promise<FormState> 
   if (e.amount < 500) return { message: "O Asaas só aceita boleto a partir de R$ 5,00." };
   try {
     const customer = await ensureCustomer(e.clientId);
-    const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
-    const p = await createCharge({ customer, value: e.amount / 100, dueDate: dateStr(e.dueDate)!, description: `${e.description}${parcel}`.slice(0, 500), externalReference: e.id });
+    const p = await createCharge({ customer, value: e.amount / 100, dueDate: dateStr(e.dueDate)!, description: chargeDescription(e), externalReference: e.id });
     await db.$transaction(async (tx) => {
       await tx.financialEntry.update({
         where: { id: e.id },

@@ -82,6 +82,17 @@ export async function pixPayload(paymentId: string) {
   }
 }
 
+/**
+ * Texto que o cliente vê na cobrança: só o que foi escrito, sem o código interno da venda ("VEN-0001 · ")
+ * e sem o "1/3" do fim, que vira "(parcela 1/3)".
+ */
+export function chargeDescription(e: { description: string; installmentNumber: number | null; installmentTotal: number | null }) {
+  let text = e.description.replace(/^VEN-\d+\s*·\s*/, "");
+  if (e.installmentNumber) text = text.replace(/\s+\d+\/\d+$/, "");
+  const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
+  return `${text.trim()}${parcel}`.slice(0, 500);
+}
+
 export const getCharge = (paymentId: string) => call<AsaasPayment>("GET", `/payments/${paymentId}`);
 
 /** Status em que o dinheiro já entrou. */
