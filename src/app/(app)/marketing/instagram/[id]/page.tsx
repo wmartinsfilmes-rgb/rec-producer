@@ -79,6 +79,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           </p>
         )}
       </Card>
+      {p.sugeridoPeloCliente && (
+        <p className="mb-4 rounded-lg border border-accent-100 bg-accent-50 px-4 py-3 text-sm text-accent-700" data-testid="sugestao-cliente">
+          Sugestão do cliente, enviada pelo link do calendário em {formatDateTime(p.createdAt)}. Revise, complete e mova para produção quando for fazer.
+        </p>
+      )}
       {mudancaCliente && (
         <p className="mb-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:border-brand-700/40 dark:bg-brand-700/20 dark:text-brand-100" data-testid="mudanca-cliente">
           O cliente mudou este post pelo link do calendário em {formatDateTime(mudancaCliente.createdAt)}: {mudancaCliente.summary.slice(mudancaCliente.summary.indexOf('": ') + 3)}. Como estava antes fica guardado em Configurações &gt; Atividades.
