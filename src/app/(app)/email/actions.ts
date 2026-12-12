@@ -61,7 +61,8 @@ export async function sendEmail(_: FormState, formData: FormData): Promise<FormS
     );
     try {
       await sendFromAccount({ to, subject, text: body, inReplyTo, attachments });
-    } catch {
+    } catch (e) {
+      console.error("[e-mail] falha no envio:", e instanceof Error ? `${e.name}: ${e.message} ${(e as { code?: string }).code ?? ""}` : e);
       return { message: "Não consegui enviar. Confira se a senha do e-mail (EMAIL_SENHA, no painel do Cloudflare) está certa." };
     }
     const clientId = await findClientByEmail(String(formData.get("clientId") ?? ""), to);

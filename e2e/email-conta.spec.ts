@@ -123,6 +123,8 @@ test("e-mail com a conta da REC: caixa de entrada, abrir, responder e enviar", a
 
     // nova mensagem para e-mail digitado (sem cliente): só envia
     await page.goto("/email");
+    await page.getByRole("link", { name: "Escrever e-mail" }).click();
+    await expect(page).toHaveURL("/email/novo");
     await page.getByLabel("E-mail", { exact: true }).fill(`outro${run}@exemplo.local`);
     await page.getByLabel("Assunto").fill(`Ola ${run}`);
     await page.getByLabel("Mensagem").fill("Teste.");
