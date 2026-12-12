@@ -38,6 +38,9 @@ describe("radar", () => {
     expect(p).toContain("900 curtidas, 40 comentários");
     expect(p).toContain("#casamento");
     expect(p).toContain("Ideias de roteiro para clientes:");
+    expect(p).toContain("Gatilho usado no post:");
+    expect(p).toContain("• Mistério"); // ganchos do Método REC
+    expect(p).toContain("Templates de headline do Método REC");
     expect(analisePrompt({})).toContain("(sem legenda)");
   });
   it("entende links de publicação", () => {

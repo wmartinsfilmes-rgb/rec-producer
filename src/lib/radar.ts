@@ -1,3 +1,6 @@
+import { GANCHOS_VIRAIS } from "./roteiro";
+import { headlineTemplatesPrompt } from "./headline-templates";
+
 // Regras do Radar REC (sem banco, testáveis).
 
 /** "@Perfil", "perfil" ou "instagram.com/perfil/" → "perfil"; null se não for um usuário válido. */
@@ -92,13 +95,20 @@ ${p.author ? `Perfil: @${p.author}\n` : ""}Legenda:
 ${(p.caption ?? "").slice(0, 2500) || "(sem legenda)"}
 """
 ${p.notes ? `Observação da equipe: ${p.notes.slice(0, 500)}\n` : ""}
+Base obrigatória: os ganchos e templates do Método REC abaixo (memória fixa do Wellington). Use os NOMES deles na resposta e não invente outro método.
+${GANCHOS_VIRAIS}
+
+${headlineTemplatesPrompt()}
+
 Responda em português do Brasil, curto e direto, exatamente com estes títulos:
+Gatilho usado no post:
+(qual gatilho do Método REC a legenda usa: Recompensa, Mistério, Reconhecimento, Popularidade, Autoridade ou Disrupção; diga "nenhum claro" se for o caso)
 Por que funcionou:
 (2 a 4 frases: gancho, tema, emoção, chamada para ação, uso de hashtags; diga se os números são altos ou baixos)
 Gancho que dá para copiar:
-(1 frase de abertura pronta para usar nos 3 primeiros segundos)
+(1 frase de abertura para os 3 primeiros segundos, feita com um gatilho ou template do Método REC; diga entre parênteses qual, ex.: "(Mistério)" ou "(Template 4)")
 Ideias de roteiro para clientes:
-1. (ideia curta, com formato e duração)
-2. (ideia curta, com formato e duração)
-3. (ideia curta, com formato e duração)`;
+1. (ideia curta, com formato, duração e o gatilho do Método REC)
+2. (ideia curta, com formato, duração e o gatilho do Método REC)
+3. (ideia curta, com formato, duração e o gatilho do Método REC)`;
 }

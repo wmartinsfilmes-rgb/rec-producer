@@ -67,7 +67,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
           <Card className="p-5 text-sm">
             <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Como o radar funciona</h2>
             <p className="text-zinc-600 dark:text-zinc-400">A cada {RADAR_INTERVALO_MIN} minutos o sistema olha no Instagram cada tema acima e guarda as publicações públicas que usam a hashtag, de qualquer perfil. O que o Instagram libera: as mais populares e as publicadas nas últimas 24 horas. Como o radar olha o tempo todo e vai acumulando, pega praticamente tudo.</p>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">&quot;Analisar com IA&quot; usa a IA grátis do sistema: explica por que o post funcionou, sugere um gancho e ideias de roteiro para os clientes. A IA lê a legenda e os números, não o vídeo. A cota grátis renova todo dia às 21h.</p>
+            <p className="mt-2 text-zinc-600 dark:text-zinc-400">&quot;Analisar com IA&quot; usa a IA grátis do sistema: com base nos ganchos e templates do Método REC, diz qual gatilho o post usou, por que funcionou, sugere um gancho e ideias de roteiro para os clientes. A IA lê a legenda e os números, não o vídeo. A cota grátis renova todo dia às 21h.</p>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">Regras do Instagram: ele não informa o @ de quem postou (abra o link para ver), cada Instagram conectado pode vigiar até 30 hashtags diferentes por semana, e precisa estar ligado no Zernio pelo login do Facebook (Marketing &gt; Instagram &gt; Perfis).</p>
           </Card>
         </div>
