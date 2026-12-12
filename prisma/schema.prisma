@@ -699,6 +699,9 @@ model InstagramAccount {
   connectedById   String?
   lastSyncAt      DateTime?
   lastSyncError   String?
+  /// Link de leitura do calendário para o cliente (/calendario-cliente/<shareToken>); vazio = sem link
+  shareToken      String?          @unique
+  shareCreatedAt  DateTime?
   days            InstagramDay[]
   media           InstagramMedia[]
   createdAt       DateTime         @default(now())
