@@ -27,7 +27,7 @@ export function LinkCliente({ accountId, url, desde, podeAlterar }: { accountId:
           {desde && <p className="text-xs text-zinc-500">Link ativo desde {desde}. O cliente vê só os posts com data deste perfil: legenda, fotos e vídeos.</p>}
           <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" data-testid="alteracoes-cliente">
             <p className="text-sm font-medium">Alterações do cliente: {podeAlterar ? <span className="text-emerald-700">ligadas</span> : <span className="text-zinc-500">desligadas</span>}</p>
-            <p className="mt-1 text-xs text-zinc-500">{podeAlterar ? "O cliente pode mudar dia, hora e texto dos posts que ainda não foram enviados ao Instagram." : "O cliente só vê o calendário, sem mudar nada."}</p>
+            <p className="mt-1 text-xs text-zinc-500">{podeAlterar ? "O cliente pode sugerir posts novos e mudar dia, hora e texto dos posts que ainda não foram enviados ao Instagram." : "O cliente só vê o calendário, sem mudar nada."}</p>
             <ActionForm action={alternarAgora} pending={p3} className="mt-2">
               <input type="hidden" name="accountId" value={accountId} />
               <input type="hidden" name="ligar" value={podeAlterar ? "0" : "1"} />

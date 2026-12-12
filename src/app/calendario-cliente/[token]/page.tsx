@@ -7,6 +7,7 @@ import { MONTHS, todayBR } from "@/lib/finance";
 import { POST_FORMAT_LABELS, dayBR, toLocalDateTimeInput } from "@/lib/marketing";
 import { clientePodeMudar, LEGENDA_MAX, perfilDoLink } from "@/lib/calendario-compartilhado";
 import { AlterarPostCliente } from "@/components/marketing/alterar-post-cliente";
+import { SugerirPostCliente } from "@/components/marketing/sugerir-post-cliente";
 import { cn } from "@/lib/utils";
 
 // Página aberta pelo cliente, sem login: só a pauta do perfil dono do link, sem nada interno do sistema.
@@ -38,7 +39,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
   const posts = await db.socialPost.findMany({
     where: { deletedAt: null, clientId: conta.clientId, scheduledAt: { gte: start, lt: end } },
     orderBy: { scheduledAt: "asc" },
-    select: { id: true, title: true, format: true, status: true, scheduledAt: true, caption: true, link: true, zernioStatus: true, media: { orderBy: { position: "asc" }, select: { id: true, kind: true } } },
+    select: { id: true, title: true, format: true, status: true, scheduledAt: true, caption: true, link: true, zernioStatus: true, sugeridoPeloCliente: true, media: { orderBy: { position: "asc" }, select: { id: true, kind: true } } },
   });
   const byDay = new Map<string, typeof posts>();
   for (const p of posts) {
@@ -54,6 +55,9 @@ export default async function CalendarioCliente({ params, searchParams }: { para
   const todayKey = today.toISOString().slice(0, 10);
   const base = `/calendario-cliente/${token}`;
   const midia = (id: string) => `/api/calendario-cliente/${token}/midia/${id}`;
+  // dia sugerido no formulário: amanhã, se cair no mês aberto; senão, o dia 1 do mês
+  const amanha = new Date(today.getTime() + 86400_000).toISOString().slice(0, 10);
+  const diaPadrao = amanha.startsWith(`${year}-${pad(month)}`) ? amanha : `${year}-${pad(month)}-01`;
   const quem = conta.client ? conta.client.tradeName ?? conta.client.name : null;
 
   return (
@@ -65,9 +69,10 @@ export default async function CalendarioCliente({ params, searchParams }: { para
           <p className="eyebrow">Calendário de postagens</p>
           <h1 className="mt-1 text-2xl font-medium">@{conta.username}{quem && <span className="text-zinc-500"> · {quem}</span>}</h1>
           <p className="mt-1 text-sm text-zinc-500">{posts.length} {posts.length === 1 ? "post previsto" : "posts previstos"} em {MONTHS[month - 1].toLowerCase()} de {year}.</p>
-          {conta.shareAllowEdit && <p className="mt-2 text-sm text-zinc-600">Você pode mudar o dia, a hora e o texto dos posts que ainda não foram enviados ao Instagram.</p>}
+          {conta.shareAllowEdit && <p className="mt-2 text-sm text-zinc-600">Você pode sugerir posts novos e mudar o dia, a hora e o texto dos posts que ainda não foram enviados ao Instagram.</p>}
         </div>
       </header>
+      {conta.shareAllowEdit && <div className="mb-6"><SugerirPostCliente token={token} diaPadrao={diaPadrao} max={LEGENDA_MAX} /></div>}
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white" data-testid="calendario-cliente">
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
@@ -114,6 +119,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
               <span className="font-mono text-zinc-500">{time.format(p.scheduledAt!)}</span>
               <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700">{POST_FORMAT_LABELS[p.format]}</span>
               <span className={cn("rounded-md px-2 py-0.5 text-xs", SITUACAO[p.status].badge)}>{SITUACAO[p.status].label}</span>
+              {p.sugeridoPeloCliente && <span className="rounded-md bg-accent-50 px-2 py-0.5 text-xs text-accent-700">Sugestão sua</span>}
             </div>
             <h3 className="mt-2 text-lg font-medium">{p.title}</h3>
             {p.media.length > 0 && (
@@ -133,7 +139,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
               <a href={p.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">Ver no Instagram <ExternalLink className="size-3.5" /></a>
             )}
             {conta.shareAllowEdit && (clientePodeMudar(p) ? (
-              <AlterarPostCliente token={token} id={p.id} data={toLocalDateTimeInput(p.scheduledAt).slice(0, 10)} hora={toLocalDateTimeInput(p.scheduledAt).slice(11, 16)} legenda={p.caption ?? ""} max={LEGENDA_MAX} />
+              <AlterarPostCliente token={token} id={p.id} data={toLocalDateTimeInput(p.scheduledAt).slice(0, 10)} hora={toLocalDateTimeInput(p.scheduledAt).slice(11, 16)} legenda={p.caption ?? ""} max={LEGENDA_MAX} podeExcluir={p.sugeridoPeloCliente} />
             ) : p.status !== "PUBLICADO" && <p className="mt-3 text-xs text-zinc-500">Já enviado ao Instagram: para mudar, fale com a REC Producer.</p>)}
           </article>
         ))}

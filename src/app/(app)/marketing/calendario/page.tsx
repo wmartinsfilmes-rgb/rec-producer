@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Paperclip, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lightbulb, Paperclip, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { MONTHS, todayBR } from "@/lib/finance";
 import { POST_FORMAT_LABELS, POST_STATUS_LABELS, dayBR } from "@/lib/marketing";
@@ -102,7 +102,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       <ul className="relative space-y-1">
                         {list.map((p) => (
                           <li key={p.id}>
-                            <Link href={`/marketing/instagram/${p.id}?voltar=${encodeURIComponent(here)}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}`} className={cn("flex items-center gap-1 truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80", CHIP[p.status])}>
+                            <Link href={`/marketing/instagram/${p.id}?voltar=${encodeURIComponent(here)}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}${p.sugeridoPeloCliente ? " · sugestão do cliente" : ""}`} className={cn("flex items-center gap-1 truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80", CHIP[p.status], p.sugeridoPeloCliente && "outline-dashed outline-1 outline-accent-400")}>
+                              {p.sugeridoPeloCliente && <Lightbulb className="size-3 shrink-0 text-accent-600" aria-label="sugestão do cliente" />}
                               {p._count.media > 0 && <Paperclip className="size-3 shrink-0" aria-label="com mídia" />}
                               <span className="truncate"><span className="font-mono">{time.format(p.scheduledAt!)}</span> {POST_FORMAT_LABELS[p.format]} · {p.title}</span>
                             </Link>
@@ -137,6 +138,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Card className="p-4">
             <p className="eyebrow mb-3">Legenda</p>
             <ul className="space-y-1.5 text-sm">
+              <li className="flex items-center gap-2"><Lightbulb className="size-3 text-accent-600" />Sugestão do cliente</li>
               {Object.entries(POST_STATUS_LABELS).map(([k, v]) => <li key={k} className="flex items-center gap-2"><span className={cn("size-3 rounded", CHIP[k])} />{v}</li>)}
             </ul>
           </Card>

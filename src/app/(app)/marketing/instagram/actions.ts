@@ -230,6 +230,6 @@ export async function alternarAlteracoesCliente(_: FormState | undefined, formDa
     await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `${ligar ? "Ligou" : "Desligou"} as alterações do cliente no link do calendário de @${acc.username}` });
     revalidatePath("/marketing/calendario");
     revalidatePath(`/calendario-cliente/${acc.shareToken}`);
-    return { ok: true, message: ligar ? "Alterações ligadas: o cliente pode mudar data e texto dos posts ainda não enviados ao Instagram." : "Alterações desligadas: o cliente só vê o calendário." };
+    return { ok: true, message: ligar ? "Alterações ligadas: o cliente pode sugerir posts e mudar data e texto dos posts ainda não enviados ao Instagram." : "Alterações desligadas: o cliente só vê o calendário." };
   });
 }

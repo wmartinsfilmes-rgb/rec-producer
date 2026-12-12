@@ -16,7 +16,7 @@ const nl = (max: number, msg: string) => z.string().transform((v) => v.replace(/
 const optNl = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n") : v), optionalText(max));
 
 const schema = z.object({
-  clientId: z.string().min(1, "Escolha o cliente."),
+  clientId: z.string().min(1, "Escolha o perfil do Instagram."),
   instagram: optionalText(60),
   niche: nl(300, "Informe o nicho."),
   city: optionalText(100),
@@ -40,9 +40,11 @@ export async function savePerfil(_: FormState, formData: FormData): Promise<Form
     const d = parsed.data;
     const client = await db.client.findFirst({ where: { id: d.clientId, deletedAt: null }, select: { id: true, name: true, tradeName: true } });
     if (!client) return { errors: { clientId: "Cliente não encontrado." } };
+    // O @ vem do perfil do Instagram cadastrado (Zernio) ligado ao cliente, quando houver.
+    const conta = await db.instagramAccount.findFirst({ where: { fonte: "zernio", clientId: d.clientId }, select: { username: true } });
     const data = {
       clientId: d.clientId,
-      instagram: d.instagram ? "@" + d.instagram.replace(/^@+/, "") : null,
+      instagram: conta ? "@" + conta.username : d.instagram ? "@" + d.instagram.replace(/^@+/, "") : null,
       niche: d.niche,
       city: d.city ?? null,
       audience: d.audience,

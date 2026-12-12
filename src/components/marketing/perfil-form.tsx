@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Camera } from "lucide-react";
 import { puxarDoInstagram, savePerfil } from "@/app/(app)/marketing/metodo-rec/perfis/actions";
+import type { PerfilIgOption } from "@/app/(app)/marketing/metodo-rec/perfis/clients";
 import { Field, Input, Select, Textarea } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
@@ -11,7 +12,7 @@ export type PerfilValues = {
   offer?: string | null; differentials?: string | null; tone?: string | null; cta?: string | null; notes?: string | null;
 };
 
-export function PerfilForm({ clients, values: initial = {}, discovery }: { clients: { id: string; label: string }[]; values?: PerfilValues; discovery: boolean }) {
+export function PerfilForm({ perfis, values: initial = {}, discovery }: { perfis: PerfilIgOption[]; values?: PerfilValues; discovery: boolean }) {
   const [state, action, pending] = useActionState(savePerfil, undefined);
   const [values, setValues] = useState<PerfilValues>(initial);
   const [gen, setGen] = useState(0);
@@ -54,13 +55,18 @@ export function PerfilForm({ clients, values: initial = {}, discovery }: { clien
       )}
       {values.id && <input type="hidden" name="id" value={values.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Cliente" htmlFor="pf-client" error={e.clientId} hint="Cadastrado em Clientes.">
-          <Select id="pf-client" name="clientId" required defaultValue={v("clientId")}>
-            <option value="" disabled>Escolha o cliente</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        <Field label="Perfil do Instagram" htmlFor="pf-client" error={e.clientId} hint="Cadastrado em Marketing > Instagram > Perfis do Instagram. O cliente vem junto.">
+          <Select id="pf-client" name="clientId" required defaultValue={v("clientId")}
+            onChange={(ev) => {
+              const o = perfis.find((p) => p.clientId === ev.target.value);
+              const ig = ev.currentTarget.form?.elements.namedItem("instagram");
+              if (o?.instagram && ig instanceof HTMLInputElement) ig.value = o.instagram;
+            }}>
+            <option value="" disabled>Escolha o perfil</option>
+            {perfis.map((p, i) => <option key={p.clientId || `x${i}`} value={p.clientId} disabled={p.disabled}>{p.hint ? `${p.label} (${p.hint})` : p.label}</option>)}
           </Select>
         </Field>
-        <Field label="Instagram (opcional)" htmlFor="pf-ig" error={e.instagram}><Input id="pf-ig" name="instagram" defaultValue={v("instagram")} maxLength={60} placeholder="@perfil" /></Field>
+        <Field label="@ do Instagram" htmlFor="pf-ig" error={e.instagram} hint="Preenchido ao escolher o perfil."><Input id="pf-ig" name="instagram" defaultValue={v("instagram")} maxLength={60} placeholder="@perfil" /></Field>
         <Field label="Nicho / segmento" htmlFor="pf-niche" error={e.niche}><Input id="pf-niche" name="niche" required defaultValue={v("niche")} maxLength={300} placeholder="Ex.: clínica odontológica" /></Field>
         <Field label="Cidade (opcional)" htmlFor="pf-city" error={e.city}><Input id="pf-city" name="city" defaultValue={v("city")} maxLength={100} /></Field>
       </div>
