@@ -166,9 +166,9 @@ export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind
 export type PerfilCliente = {
   nome: string;
   instagram?: string | null;
-  niche: string;
+  niche?: string | null;
   city?: string | null;
-  audience: string;
+  audience?: string | null;
   offer?: string | null;
   differentials?: string | null;
   tone?: string | null;

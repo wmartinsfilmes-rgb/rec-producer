@@ -708,6 +708,7 @@ model InstagramAccount {
   shareAllowEdit  Boolean          @default(false)
   days            InstagramDay[]
   media           InstagramMedia[]
+  roteiros        Roteiro[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -803,21 +804,24 @@ model RadarItem {
 
 /// Método REC · Roteiro gerado pela IA a partir de tópico, título, detalhes e estruturas.
 model Roteiro {
-  id          String          @id @default(cuid())
-  topic       String
-  title       String
-  details     Json            @default("[]")
-  structures  String[]
-  durationSec Int
-  funnels     String[]        @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
-  perfilId    String? // perfil do cliente para quem o roteiro foi feito
-  perfil      PerfilConteudo? @relation(fields: [perfilId], references: [id], onDelete: SetNull)
-  content     String
-  model       String
-  words       Int
-  createdById String?
-  createdAt   DateTime        @default(now())
-  deletedAt   DateTime?
+  id                 String            @id @default(cuid())
+  topic              String
+  title              String
+  details            Json              @default("[]")
+  structures         String[]
+  durationSec        Int
+  funnels            String[]          @default(["TOPO"]) // TOPO, MEIO e/ou FUNDO
+  perfilId           String? // perfil do cliente para quem o roteiro foi feito
+  perfil             PerfilConteudo?   @relation(fields: [perfilId], references: [id], onDelete: SetNull)
+  /// Perfil do Instagram (Marketing > Instagram > Perfis do Instagram) escolhido no passo 1
+  instagramAccountId String?
+  instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: SetNull)
+  content            String
+  model              String
+  words              Int
+  createdById        String?
+  createdAt          DateTime          @default(now())
+  deletedAt          DateTime?
 
   @@index([createdAt])
   @@map("roteiros")

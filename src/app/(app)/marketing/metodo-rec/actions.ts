@@ -8,22 +8,17 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, type PerfilCliente, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
+import { resolverAlvo } from "./alvos";
 
 const MAX_PDF = 10 * 1024 * 1024;
-
-async function loadPerfil(id: string): Promise<(PerfilCliente & { id: string }) | null> {
-  if (!id) return null;
-  const p = await db.perfilConteudo.findFirst({ where: { id, client: { deletedAt: null } }, include: { client: { select: { name: true, tradeName: true } } } });
-  return p ? { ...p, nome: p.client.tradeName || p.client.name } : null;
-}
 
 /** Botão "Inspirar": sugere um tópico ou um título. */
 export async function inspire(kind: "topico" | "titulo", topic: string, title: string, perfilId = ""): Promise<{ text?: string; message?: string }> {
   return guard(async () => {
     await assertPermission("marketing", "criar");
-    const perfil = await loadPerfil(perfilId);
+    const perfil = (await resolverAlvo(perfilId))?.perfil;
     if (kind === "titulo" && !topic.trim()) return { message: "Escreva o tópico primeiro." };
     try {
       const { text } = await generateText({ prompt: inspirePrompt(kind, topic.slice(0, 3000), title.slice(0, 300), perfil ?? undefined), maxTokens: 4096, effort: "low", timeoutMs: 90_000 });
@@ -68,8 +63,9 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       const errors = zodErrors(parsed.error);
       return { errors, message: Object.keys(errors).some((k) => k.startsWith("detalhes")) ? "Confira os detalhes: " + Object.entries(errors).find(([k]) => k.startsWith("detalhes"))![1] : "Confira os campos." };
     }
-    const perfil = await loadPerfil(String(formData.get("perfilId") ?? ""));
-    if (!perfil) return { errors: { perfilId: "Escolha o cliente." }, message: "Escolha para qual cliente é o roteiro." };
+    const alvo = await resolverAlvo(String(formData.get("perfilId") ?? ""));
+    if (!alvo) return { errors: { perfilId: "Escolha o perfil do Instagram." }, message: "Escolha para qual perfil é o roteiro." };
+    const perfil = alvo.perfil ?? undefined;
     const files = formData.getAll("pdf").filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length > 3) return { message: "No máximo 3 PDFs." };
     for (const f of files) {
@@ -99,14 +95,15 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           structures: input.estruturas,
           durationSec: input.seconds,
           funnels: FUNIL_KEYS.filter((k) => input.funis.includes(k)),
-          perfilId: perfil.id,
+          perfilId: alvo.perfilId,
+          instagramAccountId: alvo.instagramAccountId,
           content: result.text,
           model: result.model,
           words: countWords(narrationOnly(result.text)),
           createdById: me.id,
         },
       });
-      await audit({ userId: me.id, action: "create", entity: "Roteiro", entityId: r.id, summary: `Gerou o roteiro "${r.title}" para ${perfil.nome}` }, tx);
+      await audit({ userId: me.id, action: "create", entity: "Roteiro", entityId: r.id, summary: `Gerou o roteiro "${r.title}" para ${alvo.nome}` }, tx);
       return r;
     });
     revalidatePath("/marketing/metodo-rec");

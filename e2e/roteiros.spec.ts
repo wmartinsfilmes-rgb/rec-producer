@@ -1,3 +1,4 @@
+import "dotenv/config";
 import http from "node:http";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -79,14 +80,14 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await expect(page.getByText("Perfil salvo.")).toBeVisible();
     await expect(page.getByLabel("@ do Instagram")).toHaveValue(`@padaria_${run}`);
     await page.getByRole("main").getByRole("link", { name: "Novo roteiro" }).click();
-    await expect(page.getByLabel(/Para qual cliente é este roteiro/)).toHaveValue(/.+/);
+    await expect(page.getByLabel(/Para qual perfil é este roteiro/)).toHaveValue(/.+/);
     await page.locator('[data-nav-group="destaque"]').first().getByRole("link", { name: "Método REC" }).click();
     await expect(page.getByRole("heading", { name: "Método REC" })).toBeVisible();
 
     // pela lista, o cliente é escolhido no passo 1
     await page.getByRole("link", { name: "Novo roteiro" }).click();
-    await expect(page.getByLabel(/Para qual cliente é este roteiro/)).toHaveValue("");
-    await page.getByLabel(/Para qual cliente é este roteiro/).selectOption({ label: `Padaria Fictícia ${run} Ltda (@padaria_${run})` });
+    await expect(page.getByLabel(/Para qual perfil é este roteiro/)).toHaveValue("");
+    await page.getByLabel(/Para qual perfil é este roteiro/).selectOption({ label: `@padaria_${run} · Padaria Fictícia ${run} Ltda` });
 
     // título sem tópico não inspira; tópico inspira; depois o título
     await expect(page.getByRole("button", { name: "Inspirar título" })).toBeDisabled();

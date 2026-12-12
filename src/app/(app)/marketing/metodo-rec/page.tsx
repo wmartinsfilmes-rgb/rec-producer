@@ -9,9 +9,17 @@ import { MetodoTabs } from "./tabs";
 export const metadata = { title: "Método REC" };
 const nf = new Intl.NumberFormat("pt-BR");
 
+type Para = { perfil: { client: { name: string; tradeName: string | null } } | null; instagramAccount: { username: string; client: { name: string; tradeName: string | null } | null } | null };
+/** Para quem é o roteiro: "@perfil · Cliente" (ou só o cliente, nos roteiros antigos). */
+function para(r: Para) {
+  const c = r.perfil?.client ?? r.instagramAccount?.client;
+  const nome = c ? c.tradeName || c.name : r.instagramAccount ? "REC Producer" : "";
+  return [r.instagramAccount && `@${r.instagramAccount.username}`, nome].filter(Boolean).join(" · ");
+}
+
 export default async function MetodoRecPage() {
   const me = await requirePermission("marketing", "ver");
-  const roteiros = await db.roteiro.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, durationSec: true, funnels: true, words: true, createdAt: true, perfil: { select: { client: { select: { name: true, tradeName: true } } } } } });
+  const roteiros = await db.roteiro.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, durationSec: true, funnels: true, words: true, createdAt: true, perfil: { select: { client: { select: { name: true, tradeName: true } } } }, instagramAccount: { select: { username: true, client: { select: { name: true, tradeName: true } } } } } });
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Método REC" description="Roteiros com as estruturas de retenção da REC e o Radar do que está viralizando."
@@ -24,7 +32,7 @@ export default async function MetodoRecPage() {
               <li key={r.id}>
                 <Link href={`/marketing/metodo-rec/roteiros/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900">
                   <span className="font-medium">{r.title}</span>
-                  <span className="text-sm text-zinc-500">{r.perfil ? `${r.perfil.client.tradeName || r.perfil.client.name} · ` : ""}{funilLabels(r.funnels)} · {formatDuracao(r.durationSec)} · {nf.format(r.words)} palavras · {formatDateTime(r.createdAt)}</span>
+                  <span className="text-sm text-zinc-500">{para(r) ? `${para(r)} · ` : ""}{funilLabels(r.funnels)} · {formatDuracao(r.durationSec)} · {nf.format(r.words)} palavras · {formatDateTime(r.createdAt)}</span>
                 </Link>
               </li>
             ))}
