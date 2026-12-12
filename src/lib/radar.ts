@@ -11,8 +11,35 @@ export function normalizeProfile(input: string) {
 
 /** "#Video Maker" não vale; "#videomaker" ou "videomaker" → "videomaker". */
 export function normalizeHashtag(input: string) {
-  const s = input.trim().replace(/^#/, "").toLowerCase();
-  return /^[\p{L}\p{N}_]{1,100}$/u.test(s) ? s : null;
+  const s = input
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "") // caracteres invisíveis de copiar/colar
+    .replace(/\u00A0/g, " ")
+    .trim()
+    .replace(/^[#＃]+/, "")
+    .toLowerCase();
+  return /^[\p{L}\p{M}\p{N}_]{1,100}$/u.test(s) ? s : null;
+}
+
+/**
+ * Um ou vários temas no mesmo campo: "#videomaker #casamento", "videomaker, casamento"…
+ * Devolve os válidos (sem repetir) e os que não servem como hashtag.
+ */
+export function parseHashtags(input: string) {
+  const parts = input
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .split(/[\s,;]+|(?=[#＃])/u)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^[#＃]+$/.test(p));
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    const v = normalizeHashtag(p);
+    if (!v) invalid.push(p);
+    else if (!valid.includes(v)) valid.push(v);
+  }
+  return { valid, invalid };
 }
 
 /** Link de publicação do Instagram → link limpo (sem parâmetros) e o tipo; null se não for publicação. */

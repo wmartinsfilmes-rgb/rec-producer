@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeHashtag, normalizeProfile, parsePostUrl, viralScore } from "../src/lib/radar";
+import { normalizeHashtag, normalizeProfile, parseHashtags, parsePostUrl, viralScore } from "../src/lib/radar";
 
 describe("radar", () => {
   it("normaliza perfis", () => {
@@ -12,6 +12,17 @@ describe("radar", () => {
     expect(normalizeHashtag("#VideoMaker")).toBe("videomaker");
     expect(normalizeHashtag("produção")).toBe("produção");
     expect(normalizeHashtag("#video maker")).toBeNull();
+    expect(normalizeHashtag("\u200B#Casamento\u00A0")).toBe("casamento");
+    expect(normalizeHashtag("produc\u0327a\u0303o")).toBe("produção");
+    expect(normalizeHashtag("#")).toBeNull();
+  });
+
+  it("aceita vários temas no mesmo campo", () => {
+    expect(parseHashtags("#videomaker #Casamento")).toEqual({ valid: ["videomaker", "casamento"], invalid: [] });
+    expect(parseHashtags("#videomaker#casamento, filmagem;#videomaker")).toEqual({ valid: ["videomaker", "casamento", "filmagem"], invalid: [] });
+    expect(parseHashtags("# videomaker")).toEqual({ valid: ["videomaker"], invalid: [] });
+    expect(parseHashtags("#video-maker")).toEqual({ valid: [], invalid: ["#video-maker"] });
+    expect(parseHashtags("   ")).toEqual({ valid: [], invalid: [] });
   });
   it("entende links de publicação", () => {
     expect(parsePostUrl("https://www.instagram.com/reel/AbC_12-3/?igsh=xyz")).toEqual({ permalink: "https://www.instagram.com/reel/AbC_12-3/", mediaType: "REELS", author: null });

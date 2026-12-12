@@ -7,7 +7,7 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { normalizeHashtag, normalizeProfile, parsePostUrl } from "@/lib/radar";
+import { normalizeProfile, parseHashtags, parsePostUrl } from "@/lib/radar";
 import { assertPermission } from "@/lib/session";
 import { optionalText } from "@/lib/validators";
 
@@ -20,14 +20,25 @@ export async function addSource(_: FormState, formData: FormData): Promise<FormS
     const raw = String(formData.get("value") ?? "");
     // O radar é geral no Instagram: acompanha temas (hashtags), não perfis.
     if (kind !== "HASHTAG") return { message: "O radar acompanha temas (hashtags)." };
-    const value = normalizeHashtag(raw);
-    if (!value) return { errors: { value: "Hashtag sem espaços, ex.: #videomaker." } };
-    if (await db.radarSource.findFirst({ where: { kind, value, deletedAt: null } })) return { errors: { value: "Já está no radar." } };
+    const { valid, invalid } = parseHashtags(raw);
+    if (invalid.length) return { errors: { value: `"${invalid[0]}" não serve como hashtag. Use só letras, números e _, ex.: #videomaker.` } };
+    if (!valid.length) return { errors: { value: "Escreva o tema, ex.: #videomaker." } };
+    if (valid.length > 30) return { errors: { value: "No máximo 30 temas de uma vez." } };
+    const existing = await db.radarSource.findMany({ where: { kind, value: { in: valid }, deletedAt: null }, select: { value: true } });
+    const already = new Set(existing.map((e) => e.value));
+    const fresh = valid.filter((v) => !already.has(v));
+    if (!fresh.length) return { errors: { value: valid.length === 1 ? "Já está no radar." : "Esses temas já estão no radar." } };
     const notes = String(formData.get("notes") ?? "").trim().slice(0, 300) || null;
-    const s = await db.radarSource.create({ data: { kind, value, notes } });
-    await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs #${value} no Radar REC` });
+    await db.$transaction(async (tx) => {
+      for (const value of fresh) {
+        const s = await tx.radarSource.create({ data: { kind, value, notes } });
+        await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs #${value} no Radar REC` }, tx);
+      }
+    });
     rv();
-    return { ok: true, message: `#${value} adicionado ao radar.`, nonce: Date.now() };
+    const list = fresh.map((v) => `#${v}`).join(", ");
+    const skipped = already.size ? ` (${[...already].map((v) => `#${v}`).join(", ")} já estava${already.size > 1 ? "m" : ""} no radar)` : "";
+    return { ok: true, message: `${list} ${fresh.length > 1 ? "adicionados" : "adicionado"} ao radar.${skipped}`, nonce: Date.now() };
   });
 }
 
