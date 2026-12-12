@@ -55,3 +55,25 @@ export function viralScore(post: { likes?: number | null; comments?: number | nu
   const e = (post.likes ?? 0) + (post.comments ?? 0);
   return average > 0 ? Math.round((e / average) * 10) / 10 : null;
 }
+
+/** Publicação devolvida pela busca por hashtag do Zernio (Meta). */
+export type HashtagMidia = {
+  id?: string;
+  caption?: string | null;
+  mediaType?: string | null;
+  permalink?: string | null;
+  timestamp?: string | null;
+  likeCount?: number | null;
+  commentsCount?: number | null;
+};
+
+export const tipoDaMidia = (t?: string | null) => (t === "VIDEO" ? "REELS" : t === "CAROUSEL_ALBUM" ? "CARROSSEL" : "POST");
+
+/** Junta populares e recentes sem repetir; marca as que estão entre as populares. */
+export function juntarMidias(r: { topMedia?: HashtagMidia[]; recentMedia?: HashtagMidia[] }) {
+  const map = new Map<string, HashtagMidia & { inTop: boolean }>();
+  for (const m of r.topMedia ?? []) if (m.id && m.permalink) map.set(m.id, { ...m, inTop: true });
+  for (const m of r.recentMedia ?? []) if (m.id && m.permalink && !map.has(m.id)) map.set(m.id, { ...m, inTop: false });
+  return [...map.values()];
+}
+

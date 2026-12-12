@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeHashtag, normalizeProfile, parseHashtags, parsePostUrl, viralScore } from "../src/lib/radar";
+import { juntarMidias, normalizeHashtag, normalizeProfile, parseHashtags, tipoDaMidia, parsePostUrl, viralScore } from "../src/lib/radar";
 
 describe("radar", () => {
   it("normaliza perfis", () => {
@@ -23,6 +23,14 @@ describe("radar", () => {
     expect(parseHashtags("# videomaker")).toEqual({ valid: ["videomaker"], invalid: [] });
     expect(parseHashtags("#video-maker")).toEqual({ valid: [], invalid: ["#video-maker"] });
     expect(parseHashtags("   ")).toEqual({ valid: [], invalid: [] });
+  });
+  it("junta populares e recentes da busca por hashtag", () => {
+    const r = juntarMidias({
+      topMedia: [{ id: "1", permalink: "https://www.instagram.com/p/A/" }, { id: "2" }],
+      recentMedia: [{ id: "1", permalink: "https://www.instagram.com/p/A/" }, { id: "3", permalink: "https://www.instagram.com/reel/B/" }],
+    });
+    expect(r.map((m) => [m.id, m.inTop])).toEqual([["1", true], ["3", false]]);
+    expect([tipoDaMidia("VIDEO"), tipoDaMidia("CAROUSEL_ALBUM"), tipoDaMidia("IMAGE"), tipoDaMidia(null)]).toEqual(["REELS", "CARROSSEL", "POST", "POST"]);
   });
   it("entende links de publicação", () => {
     expect(parsePostUrl("https://www.instagram.com/reel/AbC_12-3/?igsh=xyz")).toEqual({ permalink: "https://www.instagram.com/reel/AbC_12-3/", mediaType: "REELS", author: null });
