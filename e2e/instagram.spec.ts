@@ -57,8 +57,10 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
   test.skip(!dbUrl, "sem DATABASE_URL");
   await sql(`DELETE FROM instagram_accounts`);
   await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_mc%'`);
-  await sql(`DELETE FROM clients WHERE id = 'e2e_cli_ig'`);
-  await sql(`INSERT INTO clients (id, name, "tradeName", active, "createdAt", "updatedAt") VALUES ('e2e_cli_ig', 'Cliente Insta Ltda', 'Loja Exemplo', true, now(), now())`);
+  await sql(`DELETE FROM clients WHERE id IN ('e2e_cli_ig', 'e2e_cli_sem')`);
+  await sql(`INSERT INTO clients (id, name, "tradeName", active, "createdAt", "updatedAt") VALUES
+             ('e2e_cli_ig', 'Cliente Insta Ltda', 'Loja Exemplo', true, now(), now()),
+             ('e2e_cli_sem', 'Cliente Sem Instagram', NULL, true, now(), now())`);
   await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, "followersCount", "tokenEnc", "tokenExpiresAt", "lastSyncAt", "createdAt", "updatedAt")
              VALUES ('e2e_ig_cli', '888', 'e2e_cli_ig', 'loja.exemplo', 321, 'x', now() + interval '50 days', now(), now(), now())`);
   const when = new Date(Date.now() + 2 * 86400_000).toISOString();
@@ -67,8 +69,13 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
              ('e2e_mc2', 'Post da produtora exemplo', 'REELS', 'AGENDADO', $1, NULL, now(), now())`, [when]);
 
   await loginAdmin(page);
-  // produtora: sem conta conectada e sem o post do cliente
+  // sem ?perfil abre o Instagram conectado; o seletor só lista contas conectadas
   await page.goto("/marketing/instagram");
+  await expect(page.getByTestId("perfil-instagram")).toContainText("loja.exemplo");
+  await expect(page.getByTestId("perfil-picker").locator("option")).toHaveText(["Loja Exemplo · @loja.exemplo"]);
+
+  // produtora: sem conta conectada e sem o post do cliente
+  await page.goto("/marketing/instagram?perfil=rec");
   await expect(page.getByTestId("conectar-instagram")).toContainText("Conectar o Instagram da produtora");
   await expect(page.getByText("Post da loja exemplo")).toHaveCount(0);
 
@@ -97,5 +104,5 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
 
   await sql(`DELETE FROM instagram_accounts`);
   await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_mc%'`);
-  await sql(`DELETE FROM clients WHERE id = 'e2e_cli_ig'`);
+  await sql(`DELETE FROM clients WHERE id IN ('e2e_cli_ig', 'e2e_cli_sem')`);
 });

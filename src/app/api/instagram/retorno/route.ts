@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { encryptToken, exchangeCode, fetchProfile, syncInstagram } from "@/lib/instagram";
+import { encryptToken, exchangeCode, fetchProfile, sharedAccountId, syncInstagram } from "@/lib/instagram";
 import { perfilSelecionado } from "@/lib/instagram-perfis";
 import { can, getCurrentUser } from "@/lib/session";
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (!code || !state || state !== req.cookies.get("ig_state")?.value) return back("erro=estado");
   try {
     const { token, expiresAt } = await exchangeCode(code.replace(/#_$/, ""));
-    const p = await fetchProfile(token);
+    const p = await fetchProfile(token, await sharedAccountId(token));
     const acc = await db.$transaction(async (tx) => {
       // cada perfil (produtora ou cliente) tem uma conta: a anterior dele é trocada pela nova
       await tx.instagramAccount.deleteMany({ where: { clientId, igUserId: { not: p.user_id } } });

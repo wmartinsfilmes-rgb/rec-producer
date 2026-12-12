@@ -3,11 +3,14 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { appUrl } from "./access-link";
 import { db } from "./db";
 
-// Conexão com o Instagram pela "Instagram API with Instagram Login" (conta profissional: empresa ou criador).
-const GRAPH = "https://graph.instagram.com/v25.0";
-export const IG_SCOPES = ["instagram_business_basic", "instagram_business_manage_insights"];
+// Conexão com o Instagram pela "API do Instagram com login unificado" da Meta (apps criados a partir de 2026):
+// o cliente entra com o Instagram ou o Facebook, escolhe a conta profissional (empresa ou criador) e a Meta
+// devolve um token de "usuário do sistema" que não expira. As chamadas vão para graph.facebook.com.
+// Configuração: INSTAGRAM_APP_ID e INSTAGRAM_CONFIG_ID (não são segredos) e INSTAGRAM_APP_SECRET (segredo).
+const VERSION = "v25.0";
+const GRAPH = `https://graph.facebook.com/${VERSION}`;
 
-export const instagramConfigured = () => !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
+export const instagramConfigured = () => !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET && process.env.INSTAGRAM_CONFIG_ID);
 export const redirectUri = () => `${appUrl()}/api/instagram/retorno`;
 
 function key() {
@@ -28,13 +31,16 @@ export function decryptToken(value: string) {
   return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
 }
 
+/** Mesmo endereço que o painel da Meta mostra em "URL de login"; prompt=login deixa trocar de conta. */
 export function authorizeUrl(state: string) {
-  const u = new URL("https://www.instagram.com/oauth/authorize");
+  const u = new URL(`https://www.facebook.com/${VERSION}/dialog/oauth`);
   u.searchParams.set("client_id", process.env.INSTAGRAM_APP_ID!);
+  u.searchParams.set("config_id", process.env.INSTAGRAM_CONFIG_ID!);
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("response_type", "code");
-  u.searchParams.set("scope", IG_SCOPES.join(","));
+  u.searchParams.set("override_default_response_type", "true");
   u.searchParams.set("state", state);
+  u.searchParams.set("prompt", "login");
   return u.toString();
 }
 
@@ -44,16 +50,19 @@ async function igJson(res: Response) {
   return body;
 }
 
-/** Código do login → token de 60 dias. */
+// Token sem validade ("Nunca"): guardamos uma data bem distante só para preencher o campo.
+const SEM_VALIDADE = () => new Date(Date.now() + 10 * 365 * 86400_000);
+
+/** Código do login → token do usuário do sistema. */
 export async function exchangeCode(code: string) {
-  const form = new URLSearchParams({ client_id: process.env.INSTAGRAM_APP_ID!, client_secret: process.env.INSTAGRAM_APP_SECRET!, grant_type: "authorization_code", redirect_uri: redirectUri(), code });
-  const short = await igJson(await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: form }));
-  const u = new URL("https://graph.instagram.com/access_token");
-  u.searchParams.set("grant_type", "ig_exchange_token");
+  const u = new URL(`${GRAPH}/oauth/access_token`);
+  u.searchParams.set("client_id", process.env.INSTAGRAM_APP_ID!);
   u.searchParams.set("client_secret", process.env.INSTAGRAM_APP_SECRET!);
-  u.searchParams.set("access_token", short.access_token);
-  const long = await igJson(await fetch(u));
-  return { token: long.access_token as string, expiresAt: new Date(Date.now() + (Number(long.expires_in) || 60 * 86400) * 1000) };
+  u.searchParams.set("redirect_uri", redirectUri());
+  u.searchParams.set("code", code);
+  const body = await igJson(await fetch(u, { cache: "no-store" }));
+  const expiresIn = Number(body.expires_in) || 0;
+  return { token: body.access_token as string, expiresAt: expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000) : SEM_VALIDADE() };
 }
 
 async function get(path: string, token: string, params: Record<string, string> = {}) {
@@ -63,12 +72,21 @@ async function get(path: string, token: string, params: Record<string, string> =
   return igJson(await fetch(u, { cache: "no-store" }));
 }
 
-const PROFILE_FIELDS = "user_id,username,name,biography,website,followers_count,follows_count,media_count";
+/** Contas profissionais do Instagram que o cliente liberou no login (a primeira é a usada). */
+export async function sharedAccountId(token: string) {
+  const body = await get("me/assigned_instagram_accounts", token);
+  const id = (body.data as { id: string }[] | undefined)?.[0]?.id;
+  if (!id) throw new Error("Nenhuma conta do Instagram foi liberada no login.");
+  return String(id);
+}
 
-export async function fetchProfile(token: string) {
-  return (await get("me", token, { fields: PROFILE_FIELDS })) as {
-    user_id: string; username: string; name?: string; biography?: string; website?: string; followers_count?: number; follows_count?: number; media_count?: number;
+const PROFILE_FIELDS = "id,username,name,biography,website,followers_count,follows_count,media_count";
+
+export async function fetchProfile(token: string, igUserId: string) {
+  const p = (await get(igUserId, token, { fields: PROFILE_FIELDS })) as {
+    id: string; username: string; name?: string; biography?: string; website?: string; followers_count?: number; follows_count?: number; media_count?: number;
   };
+  return { ...p, user_id: String(p.id) };
 }
 
 /** Dia de Brasília (AAAA-MM-DD) → intervalo UNIX [início, fim). */
@@ -106,19 +124,14 @@ export async function syncInstagram(accountId: string) {
   const acc = await db.instagramAccount.findUniqueOrThrow({ where: { id: accountId } });
   const token = decryptToken(acc.tokenEnc);
   try {
-    // renova o token quando faltam menos de 10 dias (precisa ter mais de 24 h)
-    if (acc.tokenExpiresAt.getTime() - Date.now() < 10 * 86400_000 && Date.now() - acc.updatedAt.getTime() > 86400_000) {
-      const r = await igJson(await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`));
-      await db.instagramAccount.update({ where: { id: acc.id }, data: { tokenEnc: encryptToken(r.access_token), tokenExpiresAt: new Date(Date.now() + Number(r.expires_in) * 1000) } });
-    }
-    const p = await fetchProfile(token);
+    const p = await fetchProfile(token, acc.igUserId);
     const today = todayKey();
     await db.instagramAccount.update({
       where: { id: acc.id },
       data: { username: p.username, name: p.name ?? null, biography: p.biography ?? null, website: p.website ?? null, followersCount: p.followers_count ?? null, followsCount: p.follows_count ?? null, mediaCount: p.media_count ?? null },
     });
 
-    const media = await get("me/media", token, { fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count", limit: "36" });
+    const media = await get(`${acc.igUserId}/media`, token, { fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count", limit: "36" });
     for (const m of media.data ?? []) {
       const data = { accountId: acc.id, caption: m.caption ?? null, mediaType: m.media_type, mediaUrl: m.media_url ?? null, thumbnailUrl: m.thumbnail_url ?? null, permalink: m.permalink ?? null, timestamp: new Date(m.timestamp), likeCount: m.like_count ?? null, commentsCount: m.comments_count ?? null };
       await db.instagramMedia.upsert({ where: { igMediaId: m.id }, create: { igMediaId: m.id, ...data }, update: data });
