@@ -142,6 +142,13 @@ test("calendário do cliente: com as alterações ligadas, o cliente muda data e
   await page.goto(`/marketing/instagram/${sug.id}`);
   await expect(page.getByTestId("sugestao-cliente")).toBeVisible();
 
+  // o cliente exclui a própria sugestão (vai para a lixeira, nada é apagado de vez); post da REC não tem Excluir
+  await expect(visita.getByTestId("post-cliente").filter({ hasText: "Treino de pernas" }).getByRole("button", { name: "Excluir" })).toHaveCount(0);
+  visita.once("dialog", (d) => d.accept());
+  await visita.getByTestId("post-cliente").filter({ hasText: "Vídeo de aniversário" }).getByRole("button", { name: "Excluir" }).click();
+  await expect(visita.getByTestId("post-cliente").filter({ hasText: "Vídeo de aniversário" })).toHaveCount(0);
+  expect((await sql(`SELECT "deletedAt" IS NOT NULL AS apagado FROM social_posts WHERE id = $1`, [sug.id])).rows[0].apagado).toBe(true);
+
   // no sistema, o post avisa que o cliente mudou
   await page.goto("/marketing/instagram/e2e_la_1");
   await expect(page.getByTestId("mudanca-cliente")).toContainText("legenda");

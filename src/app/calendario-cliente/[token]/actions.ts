@@ -85,3 +85,23 @@ export async function sugerirPostCliente(_: FormState | undefined, formData: For
   revalidatePath("/marketing/instagram");
   return { ok: true, message: "Sugestão enviada para a REC Producer.", nonce: Date.now() };
 }
+
+/** O cliente exclui uma sugestão que ele mesmo fez (posts criados pela REC não). Vai para a lixeira do sistema: nada é apagado de vez. */
+export async function excluirSugestaoCliente(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  const token = String(formData.get("token") ?? "");
+  const conta = await perfilDoLink(token);
+  if (!conta) return { message: "Este link foi desligado." };
+  if (!conta.shareAllowEdit) return { message: "As alterações estão desligadas para este link. Fale com a REC Producer." };
+  const post = await db.socialPost.findFirst({
+    where: { id: String(formData.get("id") ?? ""), deletedAt: null, clientId: conta.clientId, sugeridoPeloCliente: true },
+    select: { id: true, title: true, status: true, zernioStatus: true },
+  });
+  if (!post) return { message: "Só dá para excluir as sugestões feitas por você." };
+  if (!clientePodeMudar(post)) return { message: "Este post já foi enviado ao Instagram. Fale com a REC Producer." };
+  await db.socialPost.update({ where: { id: post.id }, data: { deletedAt: new Date() } });
+  await audit({ userId: null, action: "delete", entity: "SocialPost", entityId: post.id, summary: `Cliente excluiu pelo link do calendário (@${conta.username}) a sugestão "${post.title}"` });
+  revalidatePath(`/calendario-cliente/${token}`);
+  revalidatePath("/marketing/calendario");
+  revalidatePath("/marketing/instagram");
+  return { ok: true, message: "Sugestão excluída." };
+}
