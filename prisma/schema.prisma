@@ -702,6 +702,8 @@ model InstagramAccount {
   /// Link de leitura do calendário para o cliente (/calendario-cliente/<shareToken>); vazio = sem link
   shareToken      String?          @unique
   shareCreatedAt  DateTime?
+  /// Com o link ligado, o cliente pode mudar data e legenda dos posts ainda não enviados ao Instagram
+  shareAllowEdit  Boolean          @default(false)
   days            InstagramDay[]
   media           InstagramMedia[]
   createdAt       DateTime         @default(now())

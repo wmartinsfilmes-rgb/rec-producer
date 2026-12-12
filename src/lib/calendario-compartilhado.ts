@@ -17,6 +17,16 @@ export async function perfilDoLink(token: string) {
   if (!TOKEN_RE.test(token)) return null;
   return db.instagramAccount.findFirst({
     where: { shareToken: token, ...ZERNIO },
-    select: { id: true, username: true, clientId: true, client: { select: { name: true, tradeName: true } } },
+    select: { id: true, username: true, clientId: true, shareAllowEdit: true, client: { select: { name: true, tradeName: true } } },
   });
 }
+
+/**
+ * O cliente só mexe em post que ainda não foi para o Instagram: publicado ou já enviado ao Zernio
+ * (agendado, publicando) fica travado, para a mudança não ficar diferente do que vai ao ar.
+ */
+export const clientePodeMudar = (p: { status: string; zernioStatus: string | null }) =>
+  p.status !== "PUBLICADO" && (!p.zernioStatus || ["failed", "cancelled"].includes(p.zernioStatus));
+
+/** Legenda do Instagram: até 2.200 caracteres. */
+export const LEGENDA_MAX = 2200;
