@@ -5,10 +5,12 @@ import { PostForm } from "@/components/marketing/forms";
 
 export const metadata = { title: "Novo post" };
 
-export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ data?: string; voltar?: string }> }) {
+export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ data?: string; voltar?: string; cliente?: string }> }) {
   await requirePermission("marketing", "criar");
   const sp = await searchParams;
   const day = sp.data && /^\d{4}-\d{2}-\d{2}$/.test(sp.data) ? sp.data : "";
+  const clients = await marketingClients();
+  const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente! : "";
   const back = sp.voltar?.startsWith("/marketing") ? sp.voltar : "/marketing/instagram";
   return (
     <>
@@ -16,8 +18,8 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
       <Card className="p-5 lg:p-6">
         <PostForm
           back={back}
-          clients={await marketingClients()}
-          values={{ title: "", format: "REELS", status: day ? "AGENDADO" : "IDEIA", scheduledAt: day ? `${day}T18:00` : "", caption: "", clientId: "", link: "", likes: "", comments: "", reach: "", notes: "" }}
+          clients={clients}
+          values={{ title: "", format: "REELS", status: day ? "AGENDADO" : "IDEIA", scheduledAt: day ? `${day}T18:00` : "", caption: "", clientId, link: "", likes: "", comments: "", reach: "", notes: "" }}
         />
       </Card>
     </>

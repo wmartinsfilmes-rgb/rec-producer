@@ -237,6 +237,7 @@ model Client {
   contracts    Contract[]
   entries      FinancialEntry[]
   socialPosts  SocialPost[]
+  instagramAccount InstagramAccount?
   adCampaigns  AdCampaign[]
   perfilConteudo PerfilConteudo?
   asaasCustomerId String? // cliente correspondente no Asaas
@@ -671,9 +672,12 @@ model GoogleCalendar {
 }
 
 /// Conta do Instagram conectada pelo login oficial da Meta. O token fica cifrado.
+/// Uma conta por cliente; clientId vazio = Instagram da própria produtora.
 model InstagramAccount {
   id             String           @id @default(cuid())
   igUserId       String           @unique
+  clientId       String?          @unique
+  client         Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   username       String
   name           String?
   biography      String?
