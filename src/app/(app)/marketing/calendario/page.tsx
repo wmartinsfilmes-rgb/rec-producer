@@ -44,7 +44,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     perfisInstagram(),
   ]);
   const canShare = !!conta && can(me, "marketing", "editar");
-  const share = canShare ? await db.instagramAccount.findUnique({ where: { id: conta.id }, select: { shareToken: true, shareCreatedAt: true } }) : null;
+  const share = canShare ? await db.instagramAccount.findUnique({ where: { id: conta.id }, select: { shareToken: true, shareCreatedAt: true, shareAllowEdit: true } }) : null;
   const byDay = new Map<string, typeof posts>();
   for (const p of posts) {
     const k = dayBR(p.scheduledAt!);
@@ -123,6 +123,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <LinkCliente
                 accountId={conta.id}
                 url={share?.shareToken ? shareUrl(share.shareToken) : null}
+                podeAlterar={!!share?.shareAllowEdit}
                 desde={share?.shareCreatedAt ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(share.shareCreatedAt) : null}
               />
             </Card>

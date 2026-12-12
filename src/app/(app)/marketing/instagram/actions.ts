@@ -218,3 +218,18 @@ export async function desligarLinkCliente(_: FormState | undefined, formData: Fo
     return { ok: true, message: "Link desligado. Ninguém mais consegue abrir o calendário por ele." };
   });
 }
+
+/** Liga ou desliga, para o link deste perfil, o cliente mudar data e legenda dos posts. */
+export async function alternarAlteracoesCliente(_: FormState | undefined, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const acc = await accountOf(formData);
+    if (!acc?.shareToken) return { message: "Gere o link do cliente primeiro." };
+    const ligar = formData.get("ligar") === "1";
+    await db.instagramAccount.update({ where: { id: acc.id }, data: { shareAllowEdit: ligar } });
+    await audit({ userId: me.id, action: "update", entity: "Instagram", entityId: acc.id, summary: `${ligar ? "Ligou" : "Desligou"} as alterações do cliente no link do calendário de @${acc.username}` });
+    revalidatePath("/marketing/calendario");
+    revalidatePath(`/calendario-cliente/${acc.shareToken}`);
+    return { ok: true, message: ligar ? "Alterações ligadas: o cliente pode mudar data e texto dos posts ainda não enviados ao Instagram." : "Alterações desligadas: o cliente só vê o calendário." };
+  });
+}

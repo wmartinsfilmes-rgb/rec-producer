@@ -32,7 +32,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     await atualizarPostZernio(p.id).catch(() => null);
     p = (await db.socialPost.findFirst({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } }))!;
   }
-  const perfil = await perfilDoPost(p.clientId);
+  const [perfil, mudancaCliente] = await Promise.all([
+    perfilDoPost(p.clientId),
+    db.activityLog.findFirst({ where: { entity: "SocialPost", entityId: p.id, userId: null, summary: { startsWith: "Cliente mudou" } }, orderBy: { createdAt: "desc" }, select: { createdAt: true, summary: true } }),
+  ]);
   const situacao = p.zernioStatus;
   const SITUACAO: Record<string, string> = { scheduled: "Agendado no Instagram", publishing: "Publicando no Instagram…", pending: "Enviando ao Instagram…", processing: "Publicando no Instagram…", uploading: "Enviando a mídia…", published: "Publicado no Instagram", failed: "Falhou", partial: "Falhou", cancelled: "Cancelado" };
   const next = NEXT[p.status];
@@ -76,6 +79,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           </p>
         )}
       </Card>
+      {mudancaCliente && (
+        <p className="mb-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:border-brand-700/40 dark:bg-brand-700/20 dark:text-brand-100" data-testid="mudanca-cliente">
+          O cliente mudou este post pelo link do calendário em {formatDateTime(mudancaCliente.createdAt)}: {mudancaCliente.summary.slice(mudancaCliente.summary.indexOf('": ') + 3)}. Como estava antes fica guardado em Configurações &gt; Atividades.
+        </p>
+      )}
       <Card className="p-5 lg:p-6">
         <PostForm
           back={back}

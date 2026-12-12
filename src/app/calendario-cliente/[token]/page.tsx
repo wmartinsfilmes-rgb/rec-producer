@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
 import { MONTHS, todayBR } from "@/lib/finance";
-import { POST_FORMAT_LABELS, dayBR } from "@/lib/marketing";
-import { perfilDoLink } from "@/lib/calendario-compartilhado";
+import { POST_FORMAT_LABELS, dayBR, toLocalDateTimeInput } from "@/lib/marketing";
+import { clientePodeMudar, LEGENDA_MAX, perfilDoLink } from "@/lib/calendario-compartilhado";
+import { AlterarPostCliente } from "@/components/marketing/alterar-post-cliente";
 import { cn } from "@/lib/utils";
 
 // Página aberta pelo cliente, sem login: só a pauta do perfil dono do link, sem nada interno do sistema.
@@ -37,7 +38,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
   const posts = await db.socialPost.findMany({
     where: { deletedAt: null, clientId: conta.clientId, scheduledAt: { gte: start, lt: end } },
     orderBy: { scheduledAt: "asc" },
-    select: { id: true, title: true, format: true, status: true, scheduledAt: true, caption: true, link: true, media: { orderBy: { position: "asc" }, select: { id: true, kind: true } } },
+    select: { id: true, title: true, format: true, status: true, scheduledAt: true, caption: true, link: true, zernioStatus: true, media: { orderBy: { position: "asc" }, select: { id: true, kind: true } } },
   });
   const byDay = new Map<string, typeof posts>();
   for (const p of posts) {
@@ -64,6 +65,7 @@ export default async function CalendarioCliente({ params, searchParams }: { para
           <p className="eyebrow">Calendário de postagens</p>
           <h1 className="mt-1 text-2xl font-medium">@{conta.username}{quem && <span className="text-zinc-500"> · {quem}</span>}</h1>
           <p className="mt-1 text-sm text-zinc-500">{posts.length} {posts.length === 1 ? "post previsto" : "posts previstos"} em {MONTHS[month - 1].toLowerCase()} de {year}.</p>
+          {conta.shareAllowEdit && <p className="mt-2 text-sm text-zinc-600">Você pode mudar o dia, a hora e o texto dos posts que ainda não foram enviados ao Instagram.</p>}
         </div>
       </header>
 
@@ -130,6 +132,9 @@ export default async function CalendarioCliente({ params, searchParams }: { para
             {p.status === "PUBLICADO" && p.link && (
               <a href={p.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">Ver no Instagram <ExternalLink className="size-3.5" /></a>
             )}
+            {conta.shareAllowEdit && (clientePodeMudar(p) ? (
+              <AlterarPostCliente token={token} id={p.id} data={toLocalDateTimeInput(p.scheduledAt).slice(0, 10)} hora={toLocalDateTimeInput(p.scheduledAt).slice(11, 16)} legenda={p.caption ?? ""} max={LEGENDA_MAX} />
+            ) : p.status !== "PUBLICADO" && <p className="mt-3 text-xs text-zinc-500">Já enviado ao Instagram: para mudar, fale com a REC Producer.</p>)}
           </article>
         ))}
         {!posts.length && <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">Nenhum post previsto para este mês.</p>}
