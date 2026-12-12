@@ -40,7 +40,9 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
   );
 }
 
-export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis: { id: string; label: string }[]; perfilInicial?: string }) {
+export type AlvoOption = { value: string; label: string; perfilId: string | null; semPerfil: boolean; clientId: string | null };
+
+export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string }) {
   const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
@@ -83,16 +85,19 @@ export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis
       )}
       {inspMsg && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{inspMsg}</p>}
 
-      <Step n={1} title="Cliente">
-        <label htmlFor="rt-perfil" className="mb-3 block text-sm">Para qual cliente é este roteiro? A IA escreve com o nicho, o público e o tom do perfil dele.</label>
+      <Step n={1} title="Perfil do Instagram">
+        <label htmlFor="rt-perfil" className="mb-3 block text-sm">Para qual perfil é este roteiro? A IA escreve com o nicho, o público e o tom do perfil.</label>
         {perfis.length ? (
           <select id="rt-perfil" name="perfilId" required value={perfilId} onChange={(e) => setPerfilId(e.target.value)}
             className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
-            <option value="" disabled>Escolha o perfil do cliente</option>
-            {perfis.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <option value="" disabled>Escolha o perfil do Instagram</option>
+            {perfis.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
         ) : (
-          <p className="text-sm text-zinc-500">Nenhum perfil cadastrado. <Link href="/marketing/metodo-rec/perfis/novo" className="text-brand-600 hover:underline">Criar o perfil do cliente</Link></p>
+          <p className="text-sm text-zinc-500">Nenhum perfil do Instagram cadastrado. <Link href="/marketing/instagram/perfis" className="text-brand-600 hover:underline">Cadastrar perfil do Instagram</Link></p>
+        )}
+        {perfis.find((p) => p.value === perfilId)?.semPerfil && (
+          <p className="mt-2 text-sm text-zinc-500">Este perfil ainda não tem nicho, público e tom no Método REC, então a IA escreve só com o nome e o @. <Link href="/marketing/metodo-rec/perfis/novo" className="text-brand-600 hover:underline">Completar o perfil</Link></p>
         )}
         {state?.errors?.perfilId && <p className="mt-1 text-xs text-red-600">{state.errors.perfilId}</p>}
       </Step>

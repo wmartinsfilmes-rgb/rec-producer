@@ -42,3 +42,32 @@ test("método REC: novo perfil escolhe o perfil do Instagram e traz cliente e @"
   await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_mp_conta'`);
   await sql(`DELETE FROM clients WHERE id IN ('e2e_mp_cli', 'e2e_mp_sem')`);
 });
+
+test("método REC: novo roteiro lista os perfis do Instagram, inclusive o da produtora", async ({ page }) => {
+  await sql(`DELETE FROM perfis_conteudo WHERE "clientId" = 'e2e_mr_cli'`);
+  await sql(`DELETE FROM instagram_accounts WHERE id IN ('e2e_mr_conta', 'e2e_mr_prod')`);
+  await sql(`DELETE FROM clients WHERE id = 'e2e_mr_cli'`);
+  await sql(`INSERT INTO clients (id, name, "tradeName", active, "createdAt", "updatedAt") VALUES ('e2e_mr_cli', 'Ótica Roteiro Ltda', 'Ótica Roteiro', true, now(), now())`);
+  await sql(`INSERT INTO instagram_accounts (id, "igUserId", "clientId", username, fonte, "tokenEnc", "tokenExpiresAt", "updatedAt") VALUES
+    ('e2e_mr_conta', 'ig_mr_1', 'e2e_mr_cli', 'otica.roteiro', 'zernio', 'x', now() + interval '1 year', now()),
+    ('e2e_mr_prod', 'ig_mr_2', NULL, 'produtora.roteiro', 'zernio', 'x', now() + interval '1 year', now())`);
+
+  await loginAdmin(page);
+  await page.goto("/marketing/metodo-rec/roteiros/novo");
+  const campo = page.getByLabel(/Para qual perfil é este roteiro/);
+  await expect(campo.getByRole("option", { name: "@otica.roteiro · Ótica Roteiro" })).toHaveCount(1);
+  await expect(campo.getByRole("option", { name: "@produtora.roteiro · REC Producer (produtora)" })).toHaveCount(1);
+  await campo.selectOption({ label: "@otica.roteiro · Ótica Roteiro" });
+  await expect(page.getByText("Este perfil ainda não tem nicho, público e tom no Método REC")).toBeVisible();
+  await campo.selectOption({ label: "@produtora.roteiro · REC Producer (produtora)" });
+  await expect(page.getByText("Este perfil ainda não tem nicho, público e tom no Método REC")).toHaveCount(0);
+
+  // com perfil de conteúdo, o botão "Novo roteiro" do perfil já deixa o @ escolhido
+  await sql(`INSERT INTO perfis_conteudo (id, "clientId", instagram, niche, audience, "createdAt", "updatedAt") VALUES ('e2e_mr_perfil', 'e2e_mr_cli', '@otica.roteiro', 'Ótica', 'Quem usa óculos', now(), now())`);
+  await page.goto("/marketing/metodo-rec/roteiros/novo?perfil=e2e_mr_perfil");
+  await expect(page.getByLabel(/Para qual perfil é este roteiro/)).toHaveValue("ig:e2e_mr_conta");
+
+  await sql(`DELETE FROM perfis_conteudo WHERE "clientId" = 'e2e_mr_cli'`);
+  await sql(`DELETE FROM instagram_accounts WHERE id IN ('e2e_mr_conta', 'e2e_mr_prod')`);
+  await sql(`DELETE FROM clients WHERE id = 'e2e_mr_cli'`);
+});
