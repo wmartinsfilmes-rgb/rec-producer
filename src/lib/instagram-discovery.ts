@@ -1,7 +1,7 @@
 /**
  * Consulta de perfil pelo @ via Zernio (zernio.com), que usa o Business Discovery oficial da Meta:
  * lê dados públicos de perfis comerciais ou de criador.
- * .env: ZERNIO_API_KEY (Zernio → API keys). Opcional: ZERNIO_ACCOUNT_ID (senão usa a 1ª conta do
+ * Chave ZERNIO_API_KEY (Zernio → API keys): no ar é um segredo do painel do Cloudflare (Workers > rec-producer > Settings > Variables and Secrets); no computador, fica no .env. Opcional: ZERNIO_ACCOUNT_ID (senão usa a 1ª conta do
  * Instagram conectada por login do Facebook) e ZERNIO_API_URL (padrão https://zernio.com/api/v1).
  */
 export const discoveryConfigured = () => !!process.env.ZERNIO_API_KEY?.trim();
@@ -44,7 +44,7 @@ async function contaId() {
   const fixo = process.env.ZERNIO_ACCOUNT_ID?.trim();
   if (fixo) return fixo;
   const { res, body } = await zernio("/accounts");
-  if (res.status === 401) throw new DiscoveryError("A chave do Zernio é inválida. Gere outra em API keys e atualize o .env.");
+  if (res.status === 401) throw new DiscoveryError("A chave do Zernio é inválida. Gere outra no Zernio (API keys) e troque o segredo ZERNIO_API_KEY no painel do Cloudflare.");
   const contas = ((body?.accounts ?? []) as Conta[]).filter((a) => a.platform === "instagram");
   const fb = contas.find((a) => a.metadata?.loginMethod === "facebook_login");
   if (fb) return fb._id;
@@ -59,7 +59,7 @@ export async function fetchPerfilPublico(raw: string): Promise<PerfilPublico> {
   const id = await contaId();
   const { res, body, code } = await zernio(`/accounts/${encodeURIComponent(id)}/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=12`);
   if (!res.ok || !body?.profile) {
-    if (res.status === 401) throw new DiscoveryError("A chave do Zernio é inválida. Gere outra em API keys e atualize o .env.");
+    if (res.status === 401) throw new DiscoveryError("A chave do Zernio é inválida. Gere outra no Zernio (API keys) e troque o segredo ZERNIO_API_KEY no painel do Cloudflare.");
     if (res.status === 402) throw new DiscoveryError("O Zernio pediu pagamento: confira o plano da conta.");
     if (res.status === 429) throw new DiscoveryError("Muitas consultas seguidas. Espere um pouco e tente de novo.");
     if (code.includes("requires_facebook_login")) throw new DiscoveryError("Reconecte o Instagram no Zernio pelo login do Facebook para puxar perfis.");
