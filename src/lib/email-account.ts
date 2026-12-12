@@ -44,7 +44,26 @@ export type FullMessage = InboxItem & {
 
 export type OutgoingAttachment = { filename: string; content: Buffer; contentType?: string };
 
-async function withInbox<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+/** Pastas da conta, no estilo do Gmail. O caminho real de cada uma vem do servidor (Titan: INBOX, Sent, Drafts, Spam, Trash). */
+export const FOLDERS = [
+  { key: "entrada", label: "Entrada" },
+  { key: "enviados", label: "Enviados" },
+  { key: "rascunhos", label: "Rascunhos" },
+  { key: "spam", label: "Spam" },
+  { key: "lixeira", label: "Lixeira" },
+] as const;
+export type FolderKey = (typeof FOLDERS)[number]["key"];
+export const isFolderKey = (v: unknown): v is FolderKey => FOLDERS.some((f) => f.key === v);
+export const folderLabel = (k: FolderKey) => FOLDERS.find((f) => f.key === k)!.label;
+
+const SPECIAL: Record<Exclude<FolderKey, "entrada">, { use: string; name: RegExp }> = {
+  enviados: { use: "\\Sent", name: /^(inbox[./])?(sent|enviad|itens enviados)/i },
+  rascunhos: { use: "\\Drafts", name: /^(inbox[./])?(drafts?|rascunho)/i },
+  spam: { use: "\\Junk", name: /^(inbox[./])?(spam|junk|lixo eletr)/i },
+  lixeira: { use: "\\Trash", name: /^(inbox[./])?(trash|lixeira|deleted|bin|itens exclu)/i },
+};
+
+async function connect() {
   const cfg = config();
   if (!cfg) throw new Error("E-mail não configurado.");
   const client = new ImapFlow({
@@ -59,39 +78,74 @@ async function withInbox<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
   });
   client.on("error", () => {}); // erros de socket viram rejeição de connect/fetch
   await client.connect();
-  const lock = await client.getMailboxLock("INBOX");
+  return client;
+}
+
+/** Caminho de cada pasta no servidor (null quando o provedor não tem aquela pasta). */
+async function folderPaths(c: ImapFlow): Promise<Record<FolderKey, string | null>> {
+  const boxes = await c.list();
+  const out = { entrada: "INBOX" } as Record<FolderKey, string | null>;
+  for (const [key, { use, name }] of Object.entries(SPECIAL) as [Exclude<FolderKey, "entrada">, (typeof SPECIAL)["spam"]][]) {
+    out[key] = (boxes.find((b) => b.specialUse === use) ?? boxes.find((b) => name.test(b.path)))?.path ?? null;
+  }
+  return out;
+}
+
+async function withFolder<T>(key: FolderKey, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+  const client = await connect();
   try {
-    return await fn(client);
+    // a Entrada é sempre INBOX; as outras pastas dependem do provedor
+    const path = key === "entrada" ? "INBOX" : (await folderPaths(client))[key];
+    if (!path) throw new FolderMissingError(key);
+    const lock = await client.getMailboxLock(path);
+    try {
+      return await fn(client);
+    } finally {
+      lock.release();
+    }
   } finally {
-    lock.release();
     await client.logout().catch(() => {});
   }
 }
 
-/** Últimas mensagens da caixa de entrada, mais novas primeiro. */
-export async function listInbox(limit = 30): Promise<InboxItem[]> {
-  return withInbox(async (c) => {
-    const exists = c.mailbox ? c.mailbox.exists : 0;
-    if (!exists) return [];
+export class FolderMissingError extends Error {
+  constructor(public folder: FolderKey) {
+    super(`A conta não tem a pasta ${folderLabel(folder)}.`);
+  }
+}
+
+function toItem(m: { uid: number; envelope?: { from?: { name?: string; address?: string }[]; to?: { name?: string; address?: string }[]; subject?: string; date?: Date | string }; flags?: Set<string> }, useTo = false): InboxItem {
+  const who = (useTo ? m.envelope?.to?.[0] : m.envelope?.from?.[0]) ?? m.envelope?.from?.[0];
+  return {
+    uid: m.uid,
+    fromName: who?.name || who?.address || "",
+    fromAddress: (who?.address ?? "").toLowerCase(),
+    subject: m.envelope?.subject || "(sem assunto)",
+    date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null,
+    seen: m.flags?.has("\\Seen") ?? false,
+  };
+}
+
+/** Últimas mensagens de uma pasta, mais novas primeiro. Em Enviados e Rascunhos, mostra o destinatário. */
+export async function listMessages(folder: FolderKey = "entrada", limit = 30): Promise<{ items: InboxItem[]; total: number }> {
+  return withFolder(folder, async (c) => {
+    const total = c.mailbox ? c.mailbox.exists : 0;
+    if (!total) return { items: [], total };
     const items: InboxItem[] = [];
-    for await (const m of c.fetch(`${Math.max(1, exists - limit + 1)}:*`, { envelope: true, flags: true, uid: true })) {
-      const from = m.envelope?.from?.[0];
-      items.push({
-        uid: m.uid,
-        fromName: from?.name || from?.address || "",
-        fromAddress: (from?.address ?? "").toLowerCase(),
-        subject: m.envelope?.subject || "(sem assunto)",
-        date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null,
-        seen: m.flags?.has("\\Seen") ?? false,
-      });
-    }
-    return items.reverse();
+    const useTo = folder === "enviados" || folder === "rascunhos";
+    for await (const m of c.fetch(`${Math.max(1, total - limit + 1)}:*`, { envelope: true, flags: true, uid: true })) items.push(toItem(m, useTo));
+    return { items: items.reverse(), total };
   });
 }
 
-/** Abre uma mensagem (só o texto, sem HTML) e marca como lida. */
-export async function readMessage(uid: number): Promise<FullMessage | null> {
-  return withInbox(async (c) => {
+/** Compatibilidade: últimas mensagens da Entrada. */
+export async function listInbox(limit = 30): Promise<InboxItem[]> {
+  return (await listMessages("entrada", limit)).items;
+}
+
+/** Abre uma mensagem e marca como lida. */
+export async function readMessage(uid: number, folder: FolderKey = "entrada"): Promise<FullMessage | null> {
+  return withFolder(folder, async (c) => {
     const dl = await c.download(String(uid), undefined, { uid: true }).catch(() => null);
     if (!dl?.content) return null;
     const parsed = await simpleParser(dl.content);
@@ -114,6 +168,46 @@ export async function readMessage(uid: number): Promise<FullMessage | null> {
         .map(({ a, index }) => ({ index, name: a.filename || "anexo", size: a.size ?? a.content?.length ?? 0 })),
       messageId: parsed.messageId ?? null,
     };
+  });
+}
+
+/**
+ * Move uma mensagem entre pastas (Excluir = para a Lixeira; Spam; Não é spam / Restaurar = para a Entrada).
+ * Nada é apagado aqui.
+ */
+export async function moveMessage(uid: number, from: FolderKey, to: FolderKey) {
+  if (from === to) return;
+  const client = await connect();
+  try {
+    const paths = await folderPaths(client);
+    const src = paths[from];
+    const dst = paths[to];
+    if (!src) throw new FolderMissingError(from);
+    if (!dst) throw new FolderMissingError(to);
+    const lock = await client.getMailboxLock(src);
+    try {
+      const r = await client.messageMove(String(uid), dst, { uid: true });
+      if (!r) throw new Error("Mensagem não encontrada.");
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => {});
+  }
+}
+
+/** Apaga de vez. Só vale para mensagens que já estão na Lixeira. */
+export async function deleteForever(uid: number) {
+  return withFolder("lixeira", async (c) => {
+    const ok = await c.messageDelete(String(uid), { uid: true });
+    if (!ok) throw new Error("Mensagem não encontrada.");
+  });
+}
+
+/** Marca como não lida (volta a aparecer em negrito). */
+export async function markUnread(uid: number, folder: FolderKey) {
+  return withFolder(folder, async (c) => {
+    await c.messageFlagsRemove(String(uid), ["\\Seen"], { uid: true });
   });
 }
 
@@ -158,8 +252,8 @@ export async function sendSystemMail(mail: { to: string; subject: string; text: 
 }
 
 /** Um anexo de uma mensagem recebida, para download (não marca como lida). */
-export async function getAttachment(uid: number, index: number) {
-  return withInbox(async (c) => {
+export async function getAttachment(uid: number, index: number, folder: FolderKey = "entrada") {
+  return withFolder(folder, async (c) => {
     const dl = await c.download(String(uid), undefined, { uid: true }).catch(() => null);
     if (!dl?.content) return null;
     const a = (await simpleParser(dl.content)).attachments[index];
@@ -190,14 +284,10 @@ export async function sendFromAccount(mail: { to: string; subject: string; text:
 }
 
 async function withSentFolder(fn: (c: ImapFlow, path: string) => Promise<void>) {
-  const cfg = config()!;
-  const c = new ImapFlow({ host: cfg.imap.host, port: cfg.imap.port, secure: cfg.secure, auth: { user: cfg.user, pass: cfg.pass }, logger: false, connectionTimeout: 10_000 });
-  c.on("error", () => {});
-  await c.connect();
+  const c = await connect();
   try {
-    const boxes = await c.list();
-    const sent = boxes.find((b) => b.specialUse === "\\Sent") ?? boxes.find((b) => /^(inbox\.)?(sent|enviad)/i.test(b.path));
-    if (sent) await fn(c, sent.path);
+    const sent = (await folderPaths(c)).enviados;
+    if (sent) await fn(c, sent);
   } finally {
     await c.logout().catch(() => {});
   }
