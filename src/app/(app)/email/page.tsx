@@ -6,6 +6,7 @@ import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { composerData } from "./data";
+import { RefreshButton } from "@/components/refresh-button";
 
 export const metadata = { title: "E-mail" };
 
@@ -28,7 +29,10 @@ export default async function EmailPage() {
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="space-y-6">
           <Card className="p-0" data-testid="caixa-de-entrada">
-            <h2 className="flex items-center gap-2 border-b border-zinc-200 px-5 py-3 font-medium dark:border-zinc-800"><Inbox className="size-4 text-brand-600" />Caixa de entrada</h2>
+            <div className="flex items-center justify-between border-b border-zinc-200 py-2 pl-5 pr-3 dark:border-zinc-800">
+              <h2 className="flex items-center gap-2 font-medium"><Inbox className="size-4 text-brand-600" />Caixa de entrada</h2>
+              {inbox && <RefreshButton label="Atualizar caixa de entrada" />}
+            </div>
             {!inbox ? (
               <p className="p-5 text-sm text-zinc-600 dark:text-zinc-400">
                 A caixa de entrada aparece aqui quando a conta de e-mail da REC estiver conectada (falta cadastrar a senha do e-mail, EMAIL_SENHA, no painel do Cloudflare). Até lá, o botão Escrever e-mail abre o seu programa de e-mail com tudo preenchido.

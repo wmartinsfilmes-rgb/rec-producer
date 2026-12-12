@@ -88,6 +88,8 @@ test("e-mail com a conta da REC: caixa de entrada, abrir, responder e enviar", a
     const inbox = page.getByTestId("caixa-de-entrada");
     await expect(inbox.getByText(`Pedido de orcamento ${run}`)).toBeVisible();
     await expect(inbox.getByText(CLIENTE)).toBeVisible();
+    await page.getByRole("button", { name: "Atualizar caixa de entrada" }).click();
+    await expect(inbox.getByText(`Pedido de orcamento ${run}`)).toBeVisible();
 
     // abrir e responder
     await inbox.getByText(`Pedido de orcamento ${run}`).click();
