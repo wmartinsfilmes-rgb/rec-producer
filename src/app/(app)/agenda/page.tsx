@@ -7,8 +7,19 @@ import { MONTHS, todayBR } from "@/lib/finance";
 import { dayBR } from "@/lib/marketing";
 import { can, requirePermission } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { Button, Card, PageHeader } from "@/components/ui";
+import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { DayList } from "@/components/agenda/day-list";
+import { GoogleCard } from "@/components/agenda/google-card";
+import { getGoogleCalendar, googleConfigured, syncGoogleIfStale } from "@/lib/google-calendar";
+
+const GOOGLE_MSG: Record<string, { tone: "success" | "error"; text: string }> = {
+  conectado: { tone: "success", text: "Google Agenda conectado. Os compromissos já estão sincronizados." },
+  cancelado: { tone: "error", text: "A conexão com o Google foi cancelada." },
+  estado: { tone: "error", text: "A conexão expirou. Clique em Conectar Google Agenda de novo." },
+  permissao: { tone: "error", text: "Faltou marcar a permissão da Agenda na tela do Google. Conecte de novo e deixe a caixa marcada." },
+  troca: { tone: "error", text: "O Google não aceitou a conexão. Tente de novo em instantes." },
+  config: { tone: "error", text: "As chaves do Google ainda não foram cadastradas no Cloudflare." },
+};
 
 export const metadata = { title: "Agenda" };
 
@@ -16,9 +27,10 @@ const WEEK = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ mes?: string; dia?: string }> }) {
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ mes?: string; dia?: string; google?: string }> }) {
   const me = await requirePermission("agenda", "ver");
   const sp = await searchParams;
+  await syncGoogleIfStale();
   const todayKey = todayBR().toISOString().slice(0, 10);
   const m = sp.mes?.match(/^(\d{4})-(\d{2})$/);
   const year = m ? +m[1] : +todayKey.slice(0, 4);
@@ -27,9 +39,10 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const selected = sp.dia && /^\d{4}-\d{2}-\d{2}$/.test(sp.dia) ? sp.dia : todayKey.startsWith(monthKey) ? todayKey : `${monthKey}-01`;
   const start = new Date(Date.UTC(year, month - 1, 1, 3));
   const end = new Date(Date.UTC(year, month, 1, 3));
-  const [events, items] = await Promise.all([
+  const [events, items, gcal] = await Promise.all([
     db.event.findMany({ where: { deletedAt: null, startsAt: { gte: start, lt: end } }, orderBy: [{ allDay: "desc" }, { startsAt: "asc" }] }),
     dayItems(selected, can(me, "marketing", "ver")),
+    getGoogleCalendar(),
   ]);
   const byDay = new Map<string, typeof events>();
   for (const e of events) {
@@ -58,6 +71,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           </>
         }
       />
+      {sp.google && GOOGLE_MSG[sp.google] && <div className="mb-4"><Alert tone={GOOGLE_MSG[sp.google].tone}>{GOOGLE_MSG[sp.google].text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
@@ -102,10 +116,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
             <DayList items={items} empty="Nada marcado para este dia." />
             {canCreate && <Link href={`/agenda/novo?data=${selected}`} className="mt-4 inline-block text-sm text-brand-600 hover:underline">+ Marcar neste dia</Link>}
           </Card>
-          <Card className="p-4 text-xs text-zinc-500">
-            <p className="eyebrow mb-2">Google Agenda</p>
-            A sincronização com o Google Agenda entra na fase de Integrações: os compromissos daqui passam a aparecer lá e vice-versa, depois que você conectar sua conta Google.
-          </Card>
+          <GoogleCard configured={googleConfigured()} conn={gcal} canEdit={can(me, "agenda", "editar")} />
         </div>
       </div>
     </>
