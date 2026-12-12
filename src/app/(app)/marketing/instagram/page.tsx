@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from "@/components/ui";
 import { InstagramCharts, InstagramGrid, SyncButtons } from "@/components/marketing/instagram-panel";
 import { instagramConfigured, redirectUri } from "@/lib/instagram";
-import { perfilQuery, perfilSelecionado, perfisInstagram } from "@/lib/instagram-perfis";
+import { perfilQuery, perfilSelecionado, perfisInstagram, perfisParaConectar } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { todayBR } from "@/lib/finance";
 
@@ -18,8 +18,11 @@ const nf = new Intl.NumberFormat("pt-BR");
 export default async function InstagramPage({ searchParams }: { searchParams: Promise<{ q?: string; etapa?: string; formato?: string; conectado?: string; erro?: string; perfil?: string }> }) {
   const me = await requirePermission("marketing", "ver");
   const sp = await searchParams;
-  const perfil = await perfilSelecionado(sp.perfil);
+  const [perfis, paraConectar] = await Promise.all([perfisInstagram(), perfisParaConectar()]);
+  // sem ?perfil, abre o primeiro Instagram conectado (ou o da produtora, se nenhum estiver)
+  const perfil = await perfilSelecionado(sp.perfil ?? perfis[0]?.id);
   const pq = perfilQuery(perfil.clientId);
+  const canEdit = can(me, "marketing", "editar");
   const where: Prisma.SocialPostWhereInput = { deletedAt: null, clientId: perfil.clientId };
   if (sp.q) where.OR = [{ title: { contains: sp.q, mode: "insensitive" } }, { caption: { contains: sp.q, mode: "insensitive" } }];
   if (sp.etapa && sp.etapa in POST_STATUS_LABELS) where.status = sp.etapa as never;
@@ -29,12 +32,10 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
     db.socialPost.groupBy({ by: ["status"], where: { deletedAt: null, clientId: perfil.clientId }, _count: true }),
     db.socialPost.aggregate({ where: { deletedAt: null, clientId: perfil.clientId, status: "PUBLICADO" }, _sum: { likes: true, comments: true, reach: true }, _count: true }),
   ]);
-  const perfis = await perfisInstagram();
   const acc = await db.instagramAccount.findFirst({
     where: { clientId: perfil.clientId },
     include: { days: { orderBy: { date: "asc" }, where: { date: { gte: new Date(todayBR().getTime() - 400 * 86400_000) } } }, media: { orderBy: { timestamp: "desc" }, take: 36 } },
   });
-  const canEdit = can(me, "marketing", "editar");
   const erro = { cancelado: "A conexão foi cancelada no Instagram.", estado: "A conexão expirou. Tente de novo.", troca: "O Instagram recusou a conexão. Confira o app da Meta e tente de novo.", config: "O app da Meta ainda não foi configurado no sistema." }[sp.erro ?? ""];
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
   return (
@@ -50,10 +51,26 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
           </>
         }
       />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <span className="text-sm text-zinc-500">Perfil:</span>
-        <PerfilPicker options={perfis} value={perfil.clientId ?? "rec"} path="/marketing/instagram" />
-        <span className="text-xs text-zinc-500">{perfis.filter((o) => o.username).length} de {perfis.length} com Instagram conectado</span>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        {perfis.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-zinc-500">Perfil:</span>
+            <PerfilPicker
+              options={perfis.some((o) => o.id === (perfil.clientId ?? "rec")) ? perfis : [...perfis, { id: perfil.clientId ?? "rec", name: `${perfil.name} (não conectado)` }]}
+              value={perfil.clientId ?? "rec"}
+              path="/marketing/instagram"
+            />
+            <span className="text-xs text-zinc-500">{perfis.length} {perfis.length === 1 ? "Instagram conectado" : "Instagrams conectados"}</span>
+          </div>
+        ) : <span className="text-sm text-zinc-500">Nenhum Instagram conectado ainda.</span>}
+        {canEdit && instagramConfigured() && paraConectar.length > 0 && (
+          <form action="/api/instagram/conectar" className="flex flex-wrap items-center gap-2" data-testid="conectar-novo">
+            <Select name="perfil" aria-label="Instagram de quem" defaultValue={paraConectar[0].id} className="min-w-56">
+              {paraConectar.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </Select>
+            <Button type="submit" variant="secondary"><Plus className="size-4" />Conectar Instagram</Button>
+          </form>
+        )}
       </div>
       {sp.conectado && <div className="mb-4"><Alert tone="success">Instagram conectado.</Alert></div>}
       {erro && <div className="mb-4"><Alert>{erro}</Alert></div>}
