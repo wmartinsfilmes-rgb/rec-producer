@@ -21,7 +21,7 @@ function cnpj() {
   return [...b, d1, d2].join("");
 }
 
-test("venda em Boleto: gera o boleto no Asaas com 1 clique", async ({ page }) => {
+test("Asaas: boleto/Pix da venda, nova cobrança pelo cliente e baixa ao conferir", async ({ page }) => {
   const calls: { method: string; url: string; token?: string; body: Record<string, unknown> }[] = [];
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -31,7 +31,12 @@ test("venda em Boleto: gera o boleto no Asaas com 1 clique", async ({ page }) =>
       res.setHeader("content-type", "application/json");
       if (req.url!.startsWith("/v3/customers") && req.method === "GET") return res.end(JSON.stringify({ data: [] }));
       if (req.url === "/v3/customers") return res.end(JSON.stringify({ id: "cus_teste" }));
-      if (req.url === "/v3/payments") return res.end(JSON.stringify({ id: `pay_${run}`, status: "PENDING", bankSlipUrl: `https://sandbox.asaas.com/b/pdf/${run}`, invoiceUrl: `https://sandbox.asaas.com/i/${run}` }));
+      if (req.url === "/v3/payments") {
+        const n = calls.filter((c) => c.url === "/v3/payments").length;
+        return res.end(JSON.stringify({ id: `pay_${run}_${n}`, status: "PENDING", bankSlipUrl: `https://sandbox.asaas.com/b/pdf/${run}_${n}`, invoiceUrl: `https://sandbox.asaas.com/i/${run}_${n}` }));
+      }
+      if (/^\/v3\/payments\/[^/]+\/pixQrCode$/.test(req.url!)) return res.end(JSON.stringify({ payload: `00020126PIX${run}`, encodedImage: "", expirationDate: "2032-01-01" }));
+      if (/^\/v3\/payments\/[^/]+$/.test(req.url!)) return res.end(JSON.stringify({ id: req.url!.split("/").pop(), status: "RECEIVED", paymentDate: "2031-06-08", value: 350 }));
       res.statusCode = 404;
       res.end("{}");
     });
@@ -59,8 +64,8 @@ test("venda em Boleto: gera o boleto no Asaas com 1 clique", async ({ page }) =>
 
     await page.goto(`/financeiro/a-receber?q=Vídeo boleto ${run}`);
     const row = page.getByRole("row").filter({ hasText: "1/2" });
-    await row.getByRole("button", { name: "Gerar boleto" }).click();
-    await expect(row.getByRole("link", { name: /Ver boleto/ })).toHaveAttribute("href", `https://sandbox.asaas.com/b/pdf/${run}`);
+    await row.getByRole("button", { name: "Gerar boleto/Pix" }).click();
+    await expect(row.getByRole("link", { name: /Ver cobrança/ })).toHaveAttribute("href", `https://sandbox.asaas.com/i/${run}_1`);
 
     const pay = calls.find((c) => c.url === "/v3/payments")!;
     expect(pay.token).toBe("chave-de-teste");
@@ -69,7 +74,29 @@ test("venda em Boleto: gera o boleto no Asaas com 1 clique", async ({ page }) =>
 
     // o link fica salvo: na venda também aparece
     await page.reload();
-    await expect(page.getByRole("row").filter({ hasText: "1/2" }).getByRole("link", { name: /Ver boleto/ })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "1/2" }).getByRole("link", { name: /Ver cobrança/ })).toBeVisible();
+
+    // Nova cobrança avulsa pela ficha do cliente: cria a conta a receber e a cobrança com Pix
+    await page.goto("/clientes");
+    await page.getByRole("link", { name: CLIENTE }).first().click();
+    await page.getByRole("link", { name: "Cobrar (boleto/Pix)" }).click();
+    await expect(page.getByLabel("Cliente")).toHaveValue(/.+/);
+    await page.getByLabel("Descrição").fill(`Diária extra ${run}`);
+    await page.getByLabel("Valor (R$)").fill("350,00");
+    await page.getByLabel("Vencimento").fill("2031-06-20");
+    await page.getByRole("button", { name: "Gerar cobrança" }).click();
+    await expect(page.getByText("Cobrança gerada no Asaas.")).toBeVisible();
+    await expect(page.getByText("Aguardando pagamento")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiar Pix copia e cola" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Página de pagamento/ })).toHaveAttribute("href", `https://sandbox.asaas.com/i/${run}_2`);
+    expect(calls.filter((c) => c.url === "/v3/payments")[1].body).toMatchObject({ customer: "cus_teste", billingType: "BOLETO", value: 350, dueDate: "2031-06-20" });
+    expect(calls.filter((c) => c.url === "/v3/customers")).toHaveLength(1); // cliente reaproveitado
+
+    // Conferir pagamento: o Asaas diz que foi pago e o lançamento recebe a baixa
+    await page.getByRole("button", { name: "Conferir pagamento no Asaas" }).click();
+    await expect(page.getByText("Lançamento marcado como recebido.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("08/06/2031")).toBeVisible();
   } finally {
     server.close();
   }

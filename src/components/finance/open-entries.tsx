@@ -6,6 +6,7 @@ import { entryInclude } from "@/lib/finance-query";
 import { can, type CurrentUser } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
 import { Card, Input, PageHeader, Select, Button, tdClass, thClass } from "@/components/ui";
+import { Barcode } from "lucide-react";
 import { ActionButton } from "@/components/action-buttons";
 import { markPaid } from "@/app/(app)/financeiro/actions";
 import { Money, Stat } from "./money-cell";
@@ -42,7 +43,8 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
 
   return (
     <>
-      <PageHeader title={isIn ? "Contas a receber" : "Contas a pagar"} description={isIn ? "Receitas ainda não recebidas, das mais atrasadas para as mais novas." : "Despesas ainda não pagas, das mais atrasadas para as mais novas."} />
+      <PageHeader title={isIn ? "Contas a receber" : "Contas a pagar"} description={isIn ? "Receitas ainda não recebidas, das mais atrasadas para as mais novas." : "Despesas ainda não pagas, das mais atrasadas para as mais novas."}
+        actions={isIn && asaasConfigured() && can(me, "financeiro", "criar") ? <Link href="/financeiro/cobrancas/nova"><Button><Barcode className="size-4" />Nova cobrança (boleto/Pix)</Button></Link> : undefined} />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat label={isIn ? "Total a receber" : "Total a pagar"} cents={sum(rows)} hint={`${rows.length} lançamento(s)${filtered ? " no filtro" : ""}`} />
         <Stat label="Vencido" cents={sum(overdue)} tone={overdue.length ? "out" : undefined} hint={`${overdue.length} lançamento(s)`} />
@@ -96,7 +98,7 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
                   <td className={tdClass}>
                     <div className="flex items-center gap-2">
                       <StatusBadge entry={r} today={today} />
-                      {isIn && (r.sale?.paymentMethod === "Boleto" || r.boletoUrl) && <BoletoCell id={r.id} url={r.boletoUrl ?? r.boletoInvoiceUrl} configured={asaasConfigured()} canEdit={canEdit} />}
+                      {isIn && (r.boletoInvoiceUrl || r.boletoUrl || (asaasConfigured() && r.clientId && r.dueDate && r.dueDate >= today)) && <BoletoCell id={r.id} url={r.boletoInvoiceUrl ?? r.boletoUrl} configured={asaasConfigured()} canEdit={canEdit} />}
                       {canEdit && <ActionButton action={markPaid} fields={{ id: r.id, paidAt: toDateInput(today) }} label={isIn ? "Recebi hoje" : "Paguei hoje"} pendingText="…" />}
                     </div>
                   </td>
