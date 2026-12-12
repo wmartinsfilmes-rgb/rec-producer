@@ -780,6 +780,8 @@ model RadarItem {
   id         String       @id @default(cuid())
   igMediaId  String?      @unique // ID da publicação no Instagram (busca automática)
   inTop      Boolean      @default(false) // apareceu entre as mais populares da hashtag
+  analysis   String? // análise da IA: por que funcionou, gancho e ideias de roteiro
+  analyzedAt DateTime?
   sourceId   String?
   source     RadarSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
   permalink  String

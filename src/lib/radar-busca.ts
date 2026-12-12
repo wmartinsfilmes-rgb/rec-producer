@@ -50,7 +50,7 @@ async function buscar(conta: Conta, tag: string): Promise<Resposta> {
   throw new FalhaConta(`O Zernio respondeu com erro (${res.status}). O radar tenta de novo sozinho.`, false);
 }
 
-/** Instagrams cadastrados pelo Zernio, a produtora (sem cliente) primeiro. */
+/** Instagrams cadastrados pelo Zernio, a produtora (sem cliente) primeiro; os ligados pelo login do Facebook antes dos outros. */
 async function contas(): Promise<Conta[]> {
   const rows = await db.instagramAccount.findMany({
     where: { fonte: "zernio", zernioAccountId: { not: null } },
@@ -58,15 +58,26 @@ async function contas(): Promise<Conta[]> {
     orderBy: { createdAt: "asc" },
   });
   rows.sort((a, b) => Number(a.clientId !== null) - Number(b.clientId !== null));
-  const out: Conta[] = [];
+  const fb: Conta[] = [];
+  const outras: Conta[] = [];
   for (const r of rows) {
+    let key: string;
     try {
-      out.push({ key: decryptToken(r.tokenEnc), zernioId: r.zernioAccountId!, username: r.username });
+      key = decryptToken(r.tokenEnc);
     } catch {
-      // chave que não abre (segredo trocado): pula
+      continue; // chave que não abre (segredo trocado): pula
     }
+    // Reconectar no Zernio muda o ID da conta: confere na hora qual está ligada e como.
+    const lista = await fetch(`${base()}/accounts?platform=instagram`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null) as { accounts?: { _id: string; platform?: string; username?: string; metadata?: { loginMethod?: string } }[] } | null;
+    const igs = (lista?.accounts ?? []).filter((a) => a.platform === "instagram");
+    const viaFb = igs.find((a) => a.metadata?.loginMethod === "facebook_login");
+    const escolhida = viaFb ?? igs.find((a) => a._id === r.zernioAccountId) ?? igs[0];
+    const conta = { key, zernioId: escolhida?._id ?? r.zernioAccountId!, username: escolhida?.username ?? r.username };
+    (viaFb ? fb : outras).push(conta);
   }
-  return out;
+  return [...fb, ...outras];
 }
 
 /** Consulta um tema e guarda as publicações novas. Devolve quantas entraram. */
@@ -92,6 +103,8 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
     }
   }
   if (!resp) {
+    if (todas.length > 1 && erro.includes("login do Instagram"))
+      erro = `Nenhum dos Instagrams cadastrados (${todas.map((c) => `@${c.username}`).join(", ")}) está conectado no Zernio pelo login do Facebook. Reconecte um deles no Zernio escolhendo "login do Facebook".`;
     await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: erro.slice(0, 500) } });
     return { novas: 0, erro };
   }
