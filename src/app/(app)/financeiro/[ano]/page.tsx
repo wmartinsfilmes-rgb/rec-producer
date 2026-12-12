@@ -26,6 +26,9 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
   const total = summarize(entries, today);
   const months = MONTHS.map((name, i) => ({ name, month: i + 1, ...summarize(entries.filter((e) => e.competenceMonth === i + 1), today), count: entries.filter((e) => e.competenceMonth === i + 1).length }));
   const currentMonth = today.getUTCFullYear() === year ? today.getUTCMonth() + 1 : null;
+  // Cartão do mês: mês corrente no ano atual; dezembro em anos passados; janeiro em anos futuros.
+  const featuredMonth = currentMonth ?? (year < today.getUTCFullYear() ? 12 : 1);
+  const featured = months[featuredMonth - 1];
   const allYears = [...new Set([...years, year, today.getUTCFullYear()])].sort();
 
   return (
@@ -51,7 +54,7 @@ export default async function YearPage({ params }: { params: Promise<{ ano: stri
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Faturamento no ano" cents={total.receitas} hint={<>Recebido <Brl cents={total.recebido} /></>} />
-        <Stat label="Custos no ano" cents={total.despesas} hint={<>Pago <Brl cents={total.pago} /></>} />
+        <Stat label={`Faturamento em ${featured.name}`} cents={featured.receitas} hint={<>Recebido <Brl cents={featured.recebido} /></>} />
         <Stat label="Saldo do ano" cents={total.saldo} tone="auto" />
         <Stat label="A receber" cents={total.aReceber} hint={total.vencidoReceber ? <><Brl cents={total.vencidoReceber} /> vencido</> : "Nada vencido"} />
       </div>
