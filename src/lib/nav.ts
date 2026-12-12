@@ -41,7 +41,9 @@ export const NAV: NavGroup[] = [
       { href: "/financeiro", label: "Visão por ano e mês", icon: "calendar-range", module: "financeiro", action: "ver" },
       { href: "/financeiro/a-receber", label: "Contas a receber", icon: "arrow-down-circle", module: "financeiro", action: "ver" },
       { href: "/financeiro/a-pagar", label: "Contas a pagar", icon: "arrow-up-circle", module: "financeiro", action: "ver" },
-      { href: "/financeiro/contas", label: "Contas e categorias", icon: "landmark", module: "financeiro", action: "ver" },
+      // Oculto do menu a pedido do Wellington (12/12/2026). A tela e os dados continuam;
+      // para voltar, basta descomentar a linha abaixo.
+      // { href: "/financeiro/contas", label: "Contas e categorias", icon: "landmark", module: "financeiro", action: "ver" },
       { href: "/financeiro/importar", label: "Importar planilha", icon: "file-spreadsheet", module: "financeiro", action: "criar" },
     ],
   },
