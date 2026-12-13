@@ -25,7 +25,7 @@ type Resposta = { hashtag?: { id?: string; name?: string }; topMedia?: Midia[]; 
 type Conta = { key: string; zernioId: string; username: string };
 
 class FalhaConta extends Error {
-  constructor(message: string, readonly tentarOutra: boolean) {
+  constructor(message: string, readonly tentarOutra: boolean, readonly limiteRecusado = false) {
     super(message);
   }
 }
@@ -37,7 +37,15 @@ async function buscar(conta: Conta, tag: string): Promise<Resposta> {
 type RespostaPerfil = { profile?: { username?: string }; media?: PerfilMidia[] };
 
 async function buscarDoPerfil(conta: Conta, username: string): Promise<RespostaPerfil> {
-  return pedir(conta, `/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=50`, `@${username}`) as Promise<RespostaPerfil>;
+  // Pede 50 publicações; se o Zernio/Meta recusar a quantidade, tenta com menos.
+  for (const limite of [50, 25, 12]) {
+    try {
+      return (await pedir(conta, `/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=${limite}`, `@${username}`)) as RespostaPerfil;
+    } catch (e) {
+      if (!(e instanceof FalhaConta && e.limiteRecusado) || limite === 12) throw e;
+    }
+  }
+  throw new FalhaConta("O Zernio recusou a consulta do perfil.", false);
 }
 
 async function pedir(conta: Conta, caminho: string, alvo: string): Promise<unknown> {
@@ -52,14 +60,18 @@ async function pedir(conta: Conta, caminho: string, alvo: string): Promise<unkno
   const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (res.ok && body) return body;
   const code = `${body?.code ?? ""} ${typeof body?.error === "string" ? body.error : ""}`;
+  const motivo = typeof body?.error === "string" ? body.error.slice(0, 200) : "";
+  console.warn(`[radar] Zernio ${res.status} em ${alvo} por @${conta.username}: ${code.trim()}`);
   if (code.includes("requires_facebook_login"))
     throw new FalhaConta(`O Instagram @${conta.username} está conectado no Zernio pelo login do Instagram. Para o radar funcionar, reconecte-o no Zernio escolhendo "login do Facebook".`, true);
   if (code.includes("limit_reached") || res.status === 429)
     throw new FalhaConta(`O Instagram @${conta.username} já usou as 30 hashtags diferentes da semana (limite da Meta). Tire temas que não usa ou cadastre outro Instagram; a busca volta sozinha quando a semana virar.`, true);
   if (res.status === 401) throw new FalhaConta(`A chave do Zernio de @${conta.username} é inválida. Troque em Marketing > Instagram > Perfis.`, true);
   if (res.status === 402 || res.status === 403) throw new FalhaConta(`O Zernio não liberou a busca ${perfil ? "de perfis" : "por hashtag"} para @${conta.username} (plano ou permissão da chave).`, true);
-  if (perfil && (res.status === 404 || res.status === 400) && !code.includes("account_not_found"))
-    throw new FalhaConta(`Não achei ${alvo} no Instagram. Só dá para ver perfis públicos comerciais ou de criador (perfis pessoais ou privados a Meta não mostra).`, false);
+  if (perfil && res.status === 400 && /limit/i.test(code) && !/limit_reached/i.test(code)) throw new FalhaConta(`O Zernio recusou a quantidade de publicações pedida${motivo ? ` (${motivo})` : ""}.`, false, true);
+  if (perfil && !code.includes("account_not_found") && (res.status === 404 || (res.status === 400 && /not.?found|does not exist|cannot be found|no user|username|business|creator|private|personal|110|#100/i.test(code))))
+    throw new FalhaConta(`A Meta não mostrou ${alvo}. Só dá para ver perfis públicos comerciais ou de criador (perfis pessoais ou privados a Meta não mostra).${motivo ? ` Resposta: ${motivo}` : ""}`, false);
+  if (perfil && res.status === 400) throw new FalhaConta(`O Zernio recusou a consulta de ${alvo}${motivo ? `: ${motivo}` : ""}. O radar tenta de novo sozinho.`, true);
   if (res.status === 404 || res.status === 409) throw new FalhaConta(`A conta @${conta.username} não foi encontrada no Zernio ou precisa ser reconectada lá.`, true);
   if (res.status === 400) throw new FalhaConta("A Meta não aceitou essa hashtag (ela bloqueia algumas consideradas sensíveis).", false);
   throw new FalhaConta(`O Zernio respondeu com erro (${res.status}). O radar tenta de novo sozinho.`, false);
