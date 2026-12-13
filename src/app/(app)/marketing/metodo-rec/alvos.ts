@@ -5,6 +5,7 @@ import type { PerfilCliente } from "@/lib/roteiro";
 /**
  * Para quem é o roteiro (passo 1): os perfis do Instagram cadastrados em
  * Marketing > Instagram > Perfis do Instagram (contas do Zernio), inclusive o da produtora,
+ * sempre todos os que aparecem naquela tela (mesmo com o cliente excluído do CRM),
  * mais os perfis de conteúdo antigos de clientes sem Instagram cadastrado.
  * Valor da opção: "ig:<id da conta>" ou o id do perfil de conteúdo.
  */
@@ -25,10 +26,9 @@ export async function roteiroAlvos(): Promise<AlvoOpt[]> {
   const out: AlvoOpt[] = [];
   const clientesComConta = new Set<string>();
   for (const a of contas) {
-    if (a.client?.deletedAt) continue;
     if (a.clientId) clientesComConta.add(a.clientId);
     const perfilId = a.client?.perfilConteudo?.id ?? null;
-    out.push({ value: `ig:${a.id}`, label: `@${a.username} · ${a.client ? nome(a.client) : PRODUTORA}`, perfilId, semPerfil: !perfilId && !!a.clientId, clientId: a.clientId });
+    out.push({ value: `ig:${a.id}`, label: `@${a.username} · ${a.client ? nome(a.client) : PRODUTORA}`, perfilId, semPerfil: !perfilId && !!a.clientId && !a.client?.deletedAt, clientId: a.clientId });
   }
   const antigos = perfis
     .filter((p) => !clientesComConta.has(p.clientId))
@@ -49,7 +49,7 @@ export async function resolverAlvo(value: string): Promise<Alvo | null> {
       where: { id: v.slice(3), fonte: "zernio" },
       select: { id: true, username: true, client: { select: { name: true, tradeName: true, deletedAt: true, perfilConteudo: { include: perfilInclude } } } },
     });
-    if (!a || a.client?.deletedAt) return null;
+    if (!a) return null;
     const p = a.client?.perfilConteudo;
     if (p) return { perfil: { ...p, nome: nome(p.client) }, perfilId: p.id, instagramAccountId: a.id, nome: `@${a.username}` };
     // Cliente sem perfil de conteúdo: a IA recebe o nome e o @. Produtora: segue o padrão da própria REC.
