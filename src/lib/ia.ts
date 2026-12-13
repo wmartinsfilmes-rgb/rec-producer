@@ -138,3 +138,22 @@ async function generateAnthropic(opts: GenOpts) {
   if (msg.stop_reason === "max_tokens") throw new IaError("O roteiro ficou maior que o limite. Tente uma duração menor.");
   return { text, model: msg.model };
 }
+
+// ---------------- Transcrição (grátis, Workers AI) ----------------
+
+/** Modelo de voz para texto do Workers AI (aceita o áudio de MP4/M4A/MP3 em base64). */
+const WHISPER = "@cf/openai/whisper-large-v3-turbo";
+
+/** Transcreve a fala de um vídeo ou áudio (até ~25 MB). Só funciona no Cloudflare. */
+export async function transcribe(data: ArrayBuffer): Promise<string> {
+  const ai = aiBinding();
+  if (!ai) throw new IaError("A transcrição só funciona no sistema publicado.");
+  let out: { text?: string };
+  try {
+    out = (await ai.run(WHISPER, { audio: Buffer.from(data).toString("base64"), language: "pt", vad_filter: true })) as { text?: string };
+  } catch (e) {
+    console.error("Whisper:", e instanceof Error ? e.message : e);
+    throw workersAiError(e);
+  }
+  return (out?.text ?? "").trim();
+}

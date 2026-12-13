@@ -7,10 +7,10 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { analisePrompt, normalizeProfile, parseHashtags, parsePostUrl, parseProfiles } from "@/lib/radar";
-import { generateText, iaConfigured, IaError } from "@/lib/ia";
+import { analisePrompt, modeloPrompt, normalizeProfile, parseHashtags, parseModelo, parsePostUrl, parseProfiles } from "@/lib/radar";
+import { generateText, iaConfigured, IaError, transcribe } from "@/lib/ia";
 import { assertPermission } from "@/lib/session";
-import { buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
+import { buscarTemas, linkDoVideo, temasParaBuscar } from "@/lib/radar-busca";
 import { optionalText } from "@/lib/validators";
 
 const rv = () => revalidatePath("/marketing/metodo-rec/radar");
@@ -160,4 +160,64 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
     revalidatePath("/marketing", "layout");
     redirect(`/marketing/instagram/${post.id}?voltar=%2Fmarketing%2Fmetodo-rec%2Fradar`);
   });
+}
+
+/** Maior vídeo que o sistema baixa para transcrever. */
+const VIDEO_MAX = 25 * 1024 * 1024;
+
+export type Modelo = { url?: string; fala?: string; topic?: string; title?: string; aviso?: string; message?: string };
+
+/**
+ * "Modelar roteiro": pega o vídeo do post, transcreve a fala com a IA grátis e sugere tópico e título
+ * modelados (mesmo tema e mesmo gancho, dito de outro jeito). O Novo roteiro abre com tudo preenchido.
+ */
+export async function prepararModelo(id: string): Promise<Modelo> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    const it = await db.radarItem.findFirst({ where: { id: String(id), deletedAt: null }, include: { source: { select: { value: true, kind: true } } } });
+    if (!it) return { message: "Publicação não encontrada no radar." };
+    if (!iaConfigured()) return { url: it.permalink, message: "A IA não está disponível neste endereço. No sistema publicado ela já vem ligada." };
+
+    let fala = "";
+    let aviso = "";
+    if (it.mediaType === "REELS") {
+      try {
+        const link = await linkDoVideo({ igMediaId: it.igMediaId, permalink: it.permalink, author: it.author, hashtag: it.source?.kind === "HASHTAG" ? it.source.value : null });
+        if (!link) aviso = "O Instagram não liberou o arquivo deste vídeo (acontece com música licenciada ou post antigo). Assista e cole a fala no campo do vídeo de referência.";
+        else {
+          const res = await fetch(link, { signal: AbortSignal.timeout(30_000) });
+          const tamanho = Number(res.headers.get("content-length") ?? 0);
+          if (!res.ok) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
+          else if (tamanho > VIDEO_MAX) aviso = "O vídeo é grande demais para transcrever. Cole a fala no campo do vídeo de referência.";
+          else {
+            const data = await res.arrayBuffer();
+            if (data.byteLength > VIDEO_MAX) aviso = "O vídeo é grande demais para transcrever. Cole a fala no campo do vídeo de referência.";
+            else {
+              fala = await transcribe(data);
+              if (!fala) aviso = "O vídeo não tem fala (só música ou texto na tela). Descreva a sequência no campo do vídeo de referência.";
+            }
+          }
+        }
+      } catch (e) {
+        aviso = e instanceof IaError ? `${e.message} Cole a fala no campo do vídeo de referência.` : "Não consegui transcrever o vídeo. Cole a fala no campo do vídeo de referência.";
+      }
+    }
+
+    let sugestao: { topic?: string; title?: string } = {};
+    try {
+      const { text } = await generateText({ prompt: modeloPrompt({ caption: it.caption, fala, author: it.author, mediaType: it.mediaType }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
+      sugestao = parseModelo(text);
+    } catch (e) {
+      if (!(e instanceof IaError)) throw e;
+      aviso = [aviso, e.message].filter(Boolean).join(" ");
+    }
+    const legenda = it.caption?.trim() ? `Legenda do post:\n${it.caption.trim().slice(0, 2000)}` : "";
+    return {
+      url: it.permalink,
+      fala: (fala || legenda).slice(0, 8000),
+      topic: sugestao.topic,
+      title: sugestao.title,
+      aviso: aviso || undefined,
+    };
+  }) as Promise<Modelo>;
 }

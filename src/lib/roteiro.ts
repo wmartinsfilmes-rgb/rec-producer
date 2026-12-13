@@ -238,11 +238,11 @@ Regras obrigatórias de conteúdo do Método REC (valem para todo roteiro):
 Responda apenas com o roteiro, sem comentários antes ou depois.`;
 
 /** Referência com fala: o roteiro MODELA o vídeo (pedido do Wellington em 11/12), não cria um novo. */
-export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório): não crie um roteiro novo inspirado na referência. Modele o vídeo de referência:
+export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório). Modelar, para o Wellington, é usar o MESMO TEMA falado no vídeo de referência, mas de um jeito diferente. Não crie um roteiro novo só inspirado nela:
+- Mantenha o tema e a ideia central da referência, adaptados ao tópico e ao título deste vídeo e ao perfil do cliente.
 - Divida a fala da referência em blocos (ex.: gancho, prova ou caso, desenvolvimento, quebra de objeção, virada, chamada) e reproduza os mesmos blocos, na mesma ordem e com o mesmo peso de cada um.
 - Mantenha o mesmo tipo de gancho, o mesmo ritmo de frases, os mesmos recursos (perguntas, contraste, listas, repetições) e o mesmo tipo de chamada final.
-- Troque só o assunto e o recheio, adaptando ao tópico e ao título deste vídeo.
-- Não copie frases da referência palavra por palavra e não use dados, números, nomes ou casos dela como se fossem do cliente; onde a referência usa um caso ou número real, deixe um marcador entre parênteses, como (coloque aqui o seu caso), para o cliente inserir o dele.
+- Diga de outro jeito: palavras, exemplos e ângulo novos. Não copie frases da referência palavra por palavra e não use dados, números, nomes ou casos dela como se fossem do cliente; onde a referência usa um caso ou número real, deixe um marcador entre parênteses, como (coloque aqui o seu caso), para o cliente inserir o dele.
 - As estruturas do Método REC abaixo se encaixam dentro dessa modelagem, sem mudar a ordem dos blocos.`;
 
 export function buildPrompt(input: RoteiroInput) {

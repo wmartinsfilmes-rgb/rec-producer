@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader, Select, Button } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { ProfileForm, ReferenceForm, SourceForm } from "@/components/marketing/radar-forms";
-import { analyzeItem, itemToIdea, refreshRadar, removeItem, removeSource } from "./actions";
+import { analyzeItem, refreshRadar, removeItem, removeSource } from "./actions";
 import { RADAR_INTERVALO_MIN, RADAR_PERFIL_INTERVALO_MIN } from "@/lib/radar-busca";
 import { MetodoTabs } from "../tabs";
 
@@ -68,7 +68,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
           <Card className="p-5 text-sm">
             <h2 className="mb-2 flex items-center gap-2 font-medium"><Sparkles className="size-4 text-brand-600" />Como o radar funciona</h2>
             <p className="text-zinc-600 dark:text-zinc-400">A cada {RADAR_INTERVALO_MIN} minutos o sistema olha no Instagram cada tema acima e guarda os Reels e Carrosséis públicos que usam a hashtag, de qualquer perfil (fotos únicas ficam de fora). O que o Instagram libera: as mais populares e as publicadas nas últimas 24 horas. Como o radar olha o tempo todo e vai acumulando, pega praticamente tudo.</p>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">Perfis: a cada {RADAR_PERFIL_INTERVALO_MIN} minutos o radar pega as publicações mais recentes de cada @ (até 50, o quanto a Meta liberar) e mostra os Reels e Carrosséis em ordem de engajamento. &quot;3× a média do perfil&quot; quer dizer que o post teve 3 vezes mais curtidas e comentários que a média do perfil. &quot;Modelar roteiro&quot; abre um roteiro novo com o post como referência. Só funciona com perfis públicos comerciais ou de criador.</p>
+            <p className="mt-2 text-zinc-600 dark:text-zinc-400">Perfis: a cada {RADAR_PERFIL_INTERVALO_MIN} minutos o radar pega as publicações mais recentes de cada @ (até 50, o quanto a Meta liberar) e mostra os Reels e Carrosséis em ordem de engajamento. &quot;3× a média do perfil&quot; quer dizer que o post teve 3 vezes mais curtidas e comentários que a média do perfil. &quot;Modelar roteiro&quot; transcreve a fala do vídeo com a IA grátis e abre um roteiro novo já preenchido com o mesmo tema e o mesmo gancho, para dizer de outro jeito. Só funciona com perfis públicos comerciais ou de criador.</p>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">&quot;Analisar com IA&quot; usa a IA grátis do sistema: com base nos ganchos e templates do Método REC, diz qual gatilho o post usou, por que funcionou, sugere um gancho e ideias de roteiro para os clientes. A IA lê a legenda e os números, não o vídeo. A cota grátis renova todo dia às 21h.</p>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">Regras do Instagram: ele não informa o @ de quem postou (abra o link para ver), cada Instagram conectado pode vigiar até 30 hashtags diferentes por semana, e precisa estar ligado no Zernio pelo login do Facebook (Marketing &gt; Instagram &gt; Perfis).</p>
           </Card>
@@ -123,9 +123,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                     <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-64 sm:justify-end">
                       {canCreate && <ActionButton action={analyzeItem} fields={{ id: it.id }} label={it.analysis ? "Analisar de novo" : "Analisar com IA"} pendingText="Analisando…" />}
                       {canCreate && it.mediaType !== "POST" && (
-                        <Link href={`/marketing/metodo-rec/roteiros/novo?ref=${encodeURIComponent(it.permalink)}`} className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">Modelar roteiro</Link>
+                        <Link href={`/marketing/metodo-rec/roteiros/novo?radar=${it.id}`} className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">Modelar roteiro</Link>
                       )}
-                      {canCreate && <ActionButton action={itemToIdea} fields={{ id: it.id }} label={it.ideaPostId ? "Abrir ideia" : "Virar ideia de post"} />}
                       {canDelete && <ActionButton action={removeItem} fields={{ id: it.id }} label="Remover" variant="danger" confirmMessage="Remover esta referência do radar?" />}
                     </div>
                   </li>

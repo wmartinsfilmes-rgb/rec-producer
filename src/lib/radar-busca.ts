@@ -276,3 +276,26 @@ export async function buscarTemas(ids: string[]) {
   }
   return { novas, erro };
 }
+
+/**
+ * Link atual (temporário) do arquivo de vídeo de uma publicação do radar, para transcrever a fala.
+ * Pela consulta do perfil (quando o @ é conhecido) ou repetindo a busca da hashtag. Null se a Meta não entregar
+ * (post antigo que saiu da lista ou vídeo com música licenciada, que vem sem arquivo).
+ */
+export async function linkDoVideo(it: { igMediaId: string | null; permalink: string; author: string | null; hashtag?: string | null }) {
+  const todas = await contas();
+  const acha = (lista: (HashtagMidia | PerfilMidia)[] | undefined) => lista?.find((m) => (it.igMediaId && m.id === it.igMediaId) || m.permalink === it.permalink)?.mediaUrl ?? null;
+  for (const conta of todas) {
+    try {
+      if (it.author) return acha((await buscarDoPerfil(conta, it.author)).media);
+      if (it.hashtag) {
+        const r = await buscar(conta, it.hashtag);
+        return acha([...(r.topMedia ?? []), ...(r.recentMedia ?? [])]);
+      }
+      return null;
+    } catch (e) {
+      if (!(e as FalhaConta).tentarOutra) return null;
+    }
+  }
+  return null;
+}

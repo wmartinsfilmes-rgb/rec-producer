@@ -81,6 +81,7 @@ export type HashtagMidia = {
   timestamp?: string | null;
   likeCount?: number | null;
   commentsCount?: number | null;
+  mediaUrl?: string | null;
 };
 
 export const tipoDaMidia = (t?: string | null) => (t === "VIDEO" ? "REELS" : t === "CAROUSEL_ALBUM" ? "CARROSSEL" : "POST");
@@ -137,4 +138,37 @@ Ideias de roteiro para clientes:
 1. (ideia curta, com formato, duração e o gatilho do Método REC)
 2. (ideia curta, com formato, duração e o gatilho do Método REC)
 3. (ideia curta, com formato, duração e o gatilho do Método REC)`;
+}
+
+/** Pedido para a IA tirar o tópico e o título de um roteiro modelado a partir de um vídeo do radar. */
+export function modeloPrompt(p: { caption?: string | null; fala?: string | null; author?: string | null; mediaType?: string | null }) {
+  return `Você ajuda uma produtora de vídeo brasileira a MODELAR vídeos virais do Instagram para os clientes dela.
+Modelar = usar o MESMO TEMA falado no vídeo de referência, mas de um jeito diferente, mantendo o mesmo tipo de gancho e a mesma estrutura que prende a atenção (retenção).
+
+Vídeo de referência${p.author ? ` (@${p.author})` : ""}, formato ${p.mediaType === "CARROSSEL" ? "carrossel" : "Reels"}.
+${p.fala ? `Fala do vídeo (transcrição automática):\n"""\n${p.fala.slice(0, 6000)}\n"""` : "A fala do vídeo não está disponível; use a legenda."}
+Legenda:
+"""
+${(p.caption ?? "").slice(0, 2000) || "(sem legenda)"}
+"""
+
+Escreva:
+- "topic": 2 a 4 frases dizendo sobre o que é o vídeo modelado: o mesmo tema da referência, o gancho que ela usa (ex.: pergunta, contraste, promessa, segredo) e a sequência de blocos que segura a atenção, para ser dito de outro jeito.
+- "title": um título curto e chamativo para o vídeo modelado, com o mesmo tipo de gancho da referência, sem copiar a frase dela.
+
+Responda apenas com um JSON, sem texto antes ou depois: {"topic": "...", "title": "..."}`;
+}
+
+export function parseModelo(text: string): { topic?: string; title?: string } {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return {};
+  try {
+    const o = JSON.parse(m[0]) as Record<string, unknown>;
+    return {
+      topic: typeof o.topic === "string" ? o.topic.trim().slice(0, 3000) : undefined,
+      title: typeof o.title === "string" ? o.title.trim().replace(/^["“]|["”]$/g, "").slice(0, 300) : undefined,
+    };
+  } catch {
+    return {};
+  }
 }
