@@ -102,7 +102,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                       <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                         {it.author ? `@${it.author}` : it.origin === "INSTAGRAM" ? "Publicação no Instagram" : "Perfil não informado"}
                         <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 dark:bg-zinc-800">{it.mediaType === "REELS" ? "Reels" : it.mediaType === "CARROSSEL" ? "Carrossel" : "Post"}</span>
-                        {it.score != null && (it.score >= 2 || it.source?.kind === "PERFIL") && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">{it.score}× a média do perfil</span>}
+                        {it.score != null && (it.score >= 2 || (it.score >= 1 && it.source?.kind === "PERFIL")) && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">{it.score}× a média do perfil</span>}
                         {it.inTop && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs text-accent-700">Entre as mais populares</span>}
                         {it.origin === "MANUAL" && <span className="text-xs font-normal text-zinc-500">salva pela equipe · {formatDateTime(it.createdAt)}</span>}
                         {it.origin === "INSTAGRAM" && <span className="text-xs font-normal text-zinc-500">achada pelo radar{it.source ? (it.source.kind === "PERFIL" ? " no perfil" : ` em #${it.source.value}`) : ""}{it.postedAt ? ` · postada ${formatDateTime(it.postedAt)}` : ""}</span>}
