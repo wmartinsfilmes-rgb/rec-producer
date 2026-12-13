@@ -5,6 +5,7 @@ const TABS = [
   { key: "roteiros", href: "/marketing/metodo-rec", label: "Roteiros" },
   { key: "perfis", href: "/marketing/metodo-rec/perfis", label: "Perfis" },
   { key: "radar", href: "/marketing/metodo-rec/radar", label: "Radar REC" },
+  { key: "modelar", href: "/marketing/metodo-rec/modelar", label: "Modelar" },
 ] as const;
 
 /** Abas do Método REC. */

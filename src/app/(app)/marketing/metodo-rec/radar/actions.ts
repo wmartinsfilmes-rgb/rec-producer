@@ -7,10 +7,10 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { analisePrompt, modeloPrompt, normalizeProfile, parseHashtags, parseModelo, parsePostUrl, parseProfiles } from "@/lib/radar";
+import { analisePrompt, codigoDoPost, modeloPrompt, tipoDaMidia, normalizeProfile, parseHashtags, parseModelo, parsePostUrl, parseProfiles } from "@/lib/radar";
 import { generateText, iaConfigured, IaError, transcribe } from "@/lib/ia";
 import { assertPermission } from "@/lib/session";
-import { buscarTemas, linkDoVideo, temasParaBuscar } from "@/lib/radar-busca";
+import { acharPost, buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
 import { optionalText } from "@/lib/validators";
 
 const rv = () => revalidatePath("/marketing/metodo-rec/radar");
@@ -190,54 +190,88 @@ async function lerAte(res: Response, max: number) {
 
 export type Modelo = { url?: string; fala?: string; topic?: string; title?: string; aviso?: string; message?: string };
 
+type Alvo = { permalink: string; author?: string | null; hashtag?: string | null; igMediaId?: string | null; caption?: string | null; mediaType?: string | null };
+
 /**
- * "Modelar roteiro": pega o vídeo do post, transcreve a fala com a IA grátis e sugere tópico e título
- * modelados (mesmo tema e mesmo gancho, dito de outro jeito). O Novo roteiro abre com tudo preenchido.
+ * Pega o vídeo do post, transcreve a fala com a IA grátis e sugere tópico e título modelados
+ * (mesmo tema e mesmo gancho, adaptado para não ficar igual). O Novo roteiro abre com tudo preenchido.
  */
+async function modelar(alvo: Alvo): Promise<Modelo> {
+  if (!iaConfigured()) return { url: alvo.permalink, message: "A IA não está disponível neste endereço. No sistema publicado ela já vem ligada." };
+  let fala = "";
+  let aviso = "";
+  let caption = alvo.caption ?? null;
+  let tipo = alvo.mediaType ?? null;
+  try {
+    const post = alvo.author || alvo.hashtag ? await acharPost(alvo) : null;
+    if (post) {
+      caption ??= post.caption ?? null;
+      tipo = tipoDaMidia(post.mediaType);
+    }
+    if (!post) {
+      aviso = alvo.author
+        ? `Não achei este vídeo entre as publicações recentes de @${alvo.author} (a Meta só mostra as mais novas, e só de perfis comerciais ou de criador). Assista e cole a fala no campo do vídeo de referência.`
+        : "Não sei de qual perfil é este vídeo. Cole a fala no campo do vídeo de referência.";
+    } else if (tipo === "REELS") {
+      if (!post.mediaUrl) aviso = "O Instagram não liberou o arquivo deste vídeo (acontece com música licenciada). Assista e cole a fala no campo do vídeo de referência.";
+      else {
+        const res = await fetch(post.mediaUrl, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok || !res.body) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
+        else {
+          const { data, cortado } = await lerAte(res, VIDEO_MAX);
+          fala = await transcribe(data);
+          if (!fala) aviso = "O vídeo não tem fala (só música ou texto na tela). Descreva a sequência no campo do vídeo de referência.";
+          else if (cortado) aviso = "O vídeo é longo: transcrevi só a primeira parte. Confira a fala no campo do vídeo de referência.";
+        }
+      }
+    }
+  } catch (e) {
+    console.error("Modelar roteiro:", e instanceof Error ? e.message : e);
+    aviso = e instanceof IaError || e instanceof Error ? `${e.message} Cole a fala no campo do vídeo de referência.` : "Não consegui transcrever o vídeo. Cole a fala no campo do vídeo de referência.";
+  }
+
+  if (!fala && !caption?.trim()) return { url: alvo.permalink, aviso };
+  let sugestao: { topic?: string; title?: string } = {};
+  try {
+    const { text } = await generateText({ prompt: modeloPrompt({ caption, fala, author: alvo.author, mediaType: tipo }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
+    sugestao = parseModelo(text);
+  } catch (e) {
+    if (!(e instanceof IaError)) throw e;
+    aviso = [aviso, e.message].filter(Boolean).join(" ");
+  }
+  const legenda = caption?.trim() ? `Legenda do post:\n${caption.trim().slice(0, 2000)}` : "";
+  return { url: alvo.permalink, fala: (fala || legenda).slice(0, 8000), topic: sugestao.topic, title: sugestao.title, aviso: aviso || undefined };
+}
+
+/** "Modelar roteiro" de uma publicação do Radar REC. */
 export async function prepararModelo(id: string): Promise<Modelo> {
   return guard(async () => {
     await assertPermission("marketing", "criar");
     const it = await db.radarItem.findFirst({ where: { id: String(id), deletedAt: null }, include: { source: { select: { value: true, kind: true } } } });
     if (!it) return { message: "Publicação não encontrada no radar." };
-    if (!iaConfigured()) return { url: it.permalink, message: "A IA não está disponível neste endereço. No sistema publicado ela já vem ligada." };
+    return modelar({ ...it, hashtag: it.source?.kind === "HASHTAG" ? it.source.value : null });
+  }) as Promise<Modelo>;
+}
 
-    let fala = "";
-    let aviso = "";
-    if (it.mediaType === "REELS") {
-      try {
-        const link = await linkDoVideo({ igMediaId: it.igMediaId, permalink: it.permalink, author: it.author, hashtag: it.source?.kind === "HASHTAG" ? it.source.value : null });
-        if (!link) aviso = "O Instagram não liberou o arquivo deste vídeo (acontece com música licenciada ou post antigo). Assista e cole a fala no campo do vídeo de referência.";
-        else {
-          const res = await fetch(link, { signal: AbortSignal.timeout(30_000) });
-          if (!res.ok || !res.body) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
-          else {
-            const { data, cortado } = await lerAte(res, VIDEO_MAX);
-            fala = await transcribe(data);
-            if (!fala) aviso = "O vídeo não tem fala (só música ou texto na tela). Descreva a sequência no campo do vídeo de referência.";
-            else if (cortado) aviso = "O vídeo é longo: transcrevi só a primeira parte. Confira a fala no campo do vídeo de referência.";
-          }
-        }
-      } catch (e) {
-        console.error("Modelar roteiro:", e instanceof Error ? e.message : e);
-        aviso = e instanceof IaError ? `${e.message} Cole a fala no campo do vídeo de referência.` : "Não consegui transcrever o vídeo. Cole a fala no campo do vídeo de referência.";
-      }
+/** Aba "Modelar": qualquer link de vídeo do Instagram (o @ vem do link, do campo do perfil ou do Radar). */
+export async function prepararModeloLink(link: string, perfil = ""): Promise<Modelo> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    const post = parsePostUrl(String(link));
+    if (!post) return { message: "Esse link não é de uma publicação do Instagram. Use o link do Reels ou do post (instagram.com/reel/… ou /p/…)." };
+    let author: string | null = post.author ?? (perfil ? normalizeProfile(perfil) : null);
+    let hashtag: string | null = null;
+    let caption: string | null = null;
+    let igMediaId: string | null = null;
+    const codigo = codigoDoPost(post.permalink);
+    const noRadar = codigo ? await db.radarItem.findFirst({ where: { permalink: { contains: `/${codigo}/` } }, include: { source: { select: { value: true, kind: true } } } }) : null;
+    if (noRadar) {
+      author ??= noRadar.author;
+      if (!author && noRadar.source?.kind === "HASHTAG") hashtag = noRadar.source.value;
+      caption = noRadar.caption;
+      igMediaId = noRadar.igMediaId;
     }
-
-    let sugestao: { topic?: string; title?: string } = {};
-    try {
-      const { text } = await generateText({ prompt: modeloPrompt({ caption: it.caption, fala, author: it.author, mediaType: it.mediaType }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
-      sugestao = parseModelo(text);
-    } catch (e) {
-      if (!(e instanceof IaError)) throw e;
-      aviso = [aviso, e.message].filter(Boolean).join(" ");
-    }
-    const legenda = it.caption?.trim() ? `Legenda do post:\n${it.caption.trim().slice(0, 2000)}` : "";
-    return {
-      url: it.permalink,
-      fala: (fala || legenda).slice(0, 8000),
-      topic: sugestao.topic,
-      title: sugestao.title,
-      aviso: aviso || undefined,
-    };
+    if (!author && !hashtag) return { url: post.permalink, message: "Esse link não mostra de qual perfil é o vídeo. Volte na aba Modelar e informe também o @ do perfil." };
+    return modelar({ permalink: post.permalink, author, hashtag, caption, igMediaId, mediaType: post.mediaType });
   }) as Promise<Modelo>;
 }

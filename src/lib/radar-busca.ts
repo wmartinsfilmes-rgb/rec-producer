@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { decryptToken } from "./instagram";
-import { juntarMidias, maisEngajadas, tipoDaMidia, type HashtagMidia, type PerfilMidia } from "./radar";
+import { codigoDoPost, juntarMidias, maisEngajadas, tipoDaMidia, type HashtagMidia, type PerfilMidia } from "./radar";
 
 /**
  * Busca automática do Radar REC: para cada tema (hashtag), pergunta ao Zernio quais publicações públicas
@@ -278,13 +278,15 @@ export async function buscarTemas(ids: string[]) {
 }
 
 /**
- * Link atual (temporário) do arquivo de vídeo de uma publicação do radar, para transcrever a fala.
+ * Publicação do Instagram com o link atual (temporário) do arquivo de vídeo, para transcrever a fala.
  * Pela consulta do perfil (quando o @ é conhecido) ou repetindo a busca da hashtag. Null se a Meta não entregar
- * (post antigo que saiu da lista ou vídeo com música licenciada, que vem sem arquivo).
+ * (post antigo que saiu da lista). mediaUrl vem vazio em vídeo com música licenciada.
  */
-export async function linkDoVideo(it: { igMediaId: string | null; permalink: string; author: string | null; hashtag?: string | null }) {
+export async function acharPost(it: { igMediaId?: string | null; permalink: string; author?: string | null; hashtag?: string | null }) {
   const todas = await contas();
-  const acha = (lista: (HashtagMidia | PerfilMidia)[] | undefined) => lista?.find((m) => (it.igMediaId && m.id === it.igMediaId) || m.permalink === it.permalink)?.mediaUrl ?? null;
+  const codigo = codigoDoPost(it.permalink);
+  const acha = (lista: (HashtagMidia | PerfilMidia)[] | undefined) =>
+    lista?.find((m) => (it.igMediaId && m.id === it.igMediaId) || (codigo && codigoDoPost(m.permalink) === codigo)) ?? null;
   for (const conta of todas) {
     try {
       if (it.author) return acha((await buscarDoPerfil(conta, it.author)).media);
@@ -294,7 +296,7 @@ export async function linkDoVideo(it: { igMediaId: string | null; permalink: str
       }
       return null;
     } catch (e) {
-      if (!(e as FalhaConta).tentarOutra) return null;
+      if (!(e as FalhaConta).tentarOutra) throw e;
     }
   }
   return null;

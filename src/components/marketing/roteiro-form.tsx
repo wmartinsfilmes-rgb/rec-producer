@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { prepararModelo } from "@/app/(app)/marketing/metodo-rec/radar/actions";
+import { prepararModelo, prepararModeloLink } from "@/app/(app)/marketing/metodo-rec/radar/actions";
 import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, GATILHOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
@@ -43,7 +43,7 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
 
 export type AlvoOption = { value: string; label: string; perfilId: string | null; semPerfil: boolean; clientId: string | null };
 
-export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string; radarId?: string }) {
+export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, modeloLink }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string; radarId?: string; modeloLink?: { link: string; perfil?: string } }) {
   const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
@@ -57,13 +57,14 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId }: 
   const [which, setWhich] = useState<"topico" | "titulo">();
   const nextId = useRef(1);
   // "Modelar roteiro" do Radar REC: transcreve o vídeo e já preenche tópico, título e a fala da referência.
-  const [modelando, setModelando] = useState(!!radarId);
+  const vaiModelar = !!radarId || !!modeloLink;
+  const [modelando, setModelando] = useState(vaiModelar);
   const [modeloMsg, setModeloMsg] = useState<string>();
   const pedido = useRef(false);
   useEffect(() => {
-    if (!radarId || pedido.current) return;
+    if (!vaiModelar || pedido.current) return;
     pedido.current = true;
-    prepararModelo(radarId)
+    (radarId ? prepararModelo(radarId) : prepararModeloLink(modeloLink!.link, modeloLink!.perfil))
       .then((m) => {
         if (m.topic) setTopic(m.topic);
         if (m.title) setTitle(m.title);
@@ -72,7 +73,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId }: 
       })
       .catch(() => setModeloMsg("Não consegui analisar o vídeo agora. Preencha os campos ou tente de novo."))
       .finally(() => setModelando(false));
-  }, [radarId]);
+  }, [vaiModelar, radarId, modeloLink]);
 
   const add = (it: NewItem) => setItems((xs) => [...xs, { ...it, id: nextId.current++ }]);
   const update = (id: number, patch: Partial<Record<string, string>>) => setItems((xs) => xs.map((x) => (x.id === id ? ({ ...x, ...patch } as Item) : x)));
@@ -106,7 +107,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId }: 
           <Sparkles className="size-4 animate-pulse" />Analisando o vídeo: transcrevendo a fala e modelando o tema e o gancho. Leva até 1 minuto…
         </p>
       )}
-      {!modelando && radarId && !modeloMsg && (
+      {!modelando && vaiModelar && !modeloMsg && (
         <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Vídeo modelado: tópico, título e fala do vídeo de referência já estão preenchidos. Escolha o perfil, ajuste se quiser e clique em Gerar roteiro.
         </p>
