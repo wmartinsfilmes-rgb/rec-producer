@@ -153,7 +153,7 @@ ${(p.caption ?? "").slice(0, 2000) || "(sem legenda)"}
 """
 
 Escreva:
-- "topic": 2 a 4 frases dizendo sobre o que é o vídeo modelado: o mesmo tema da referência, o gancho que ela usa (ex.: pergunta, contraste, promessa, segredo) e a sequência de blocos que segura a atenção, para ser dito de outro jeito.
+- "topic": 2 a 4 frases. Comece pelo ASSUNTO concreto do vídeo (o que é falado, com as ideias principais da fala), depois diga o gancho que ela usa (ex.: pergunta, contraste, promessa, segredo) e a sequência de blocos que segura a atenção, para ser dito de outro jeito.
 - "title": um título curto e chamativo para o vídeo modelado, com o mesmo tipo de gancho da referência, sem copiar a frase dela.
 
 Responda apenas com um JSON, sem texto antes ou depois: {"topic": "...", "title": "..."}`;

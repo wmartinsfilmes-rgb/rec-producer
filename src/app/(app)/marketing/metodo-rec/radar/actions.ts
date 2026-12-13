@@ -162,8 +162,31 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
   });
 }
 
-/** Maior vídeo que o sistema baixa para transcrever. */
-const VIDEO_MAX = 25 * 1024 * 1024;
+/** Quanto do vídeo o sistema baixa para transcrever (vídeo maior: só o começo, onde ficam o gancho e a fala principal). */
+const VIDEO_MAX = 20 * 1024 * 1024;
+
+/** Lê até `max` bytes da resposta e corta o resto. */
+async function lerAte(res: Response, max: number) {
+  const reader = res.body!.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  while (total < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    partes.push(value);
+    total += value.byteLength;
+  }
+  if (total >= max) await reader.cancel().catch(() => {});
+  const out = new Uint8Array(Math.min(total, max));
+  let pos = 0;
+  for (const p of partes) {
+    const n = Math.min(p.byteLength, out.byteLength - pos);
+    out.set(p.subarray(0, n), pos);
+    pos += n;
+    if (pos >= out.byteLength) break;
+  }
+  return { data: out.buffer, cortado: total >= max };
+}
 
 export type Modelo = { url?: string; fala?: string; topic?: string; title?: string; aviso?: string; message?: string };
 
@@ -186,19 +209,16 @@ export async function prepararModelo(id: string): Promise<Modelo> {
         if (!link) aviso = "O Instagram não liberou o arquivo deste vídeo (acontece com música licenciada ou post antigo). Assista e cole a fala no campo do vídeo de referência.";
         else {
           const res = await fetch(link, { signal: AbortSignal.timeout(30_000) });
-          const tamanho = Number(res.headers.get("content-length") ?? 0);
-          if (!res.ok) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
-          else if (tamanho > VIDEO_MAX) aviso = "O vídeo é grande demais para transcrever. Cole a fala no campo do vídeo de referência.";
+          if (!res.ok || !res.body) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
           else {
-            const data = await res.arrayBuffer();
-            if (data.byteLength > VIDEO_MAX) aviso = "O vídeo é grande demais para transcrever. Cole a fala no campo do vídeo de referência.";
-            else {
-              fala = await transcribe(data);
-              if (!fala) aviso = "O vídeo não tem fala (só música ou texto na tela). Descreva a sequência no campo do vídeo de referência.";
-            }
+            const { data, cortado } = await lerAte(res, VIDEO_MAX);
+            fala = await transcribe(data);
+            if (!fala) aviso = "O vídeo não tem fala (só música ou texto na tela). Descreva a sequência no campo do vídeo de referência.";
+            else if (cortado) aviso = "O vídeo é longo: transcrevi só a primeira parte. Confira a fala no campo do vídeo de referência.";
           }
         }
       } catch (e) {
+        console.error("Modelar roteiro:", e instanceof Error ? e.message : e);
         aviso = e instanceof IaError ? `${e.message} Cole a fala no campo do vídeo de referência.` : "Não consegui transcrever o vídeo. Cole a fala no campo do vídeo de referência.";
       }
     }
