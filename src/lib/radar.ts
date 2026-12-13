@@ -45,6 +45,19 @@ export function parseHashtags(input: string) {
   return { valid, invalid };
 }
 
+/** Um ou vários @ no mesmo campo: "@fulano @ciclano", "fulano, instagram.com/ciclano". */
+export function parseProfiles(input: string) {
+  const parts = input.split(/[\s,;]+/).map((p) => p.trim()).filter((p) => p && p !== "@");
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    const v = normalizeProfile(p);
+    if (!v) invalid.push(p);
+    else if (!valid.includes(v)) valid.push(v);
+  }
+  return { valid, invalid };
+}
+
 /** Link de publicação do Instagram → link limpo (sem parâmetros) e o tipo; null se não for publicação. */
 export function parsePostUrl(input: string) {
   const m = input.trim().match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:([a-z0-9._]+)\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
@@ -80,6 +93,19 @@ export function juntarMidias(r: { topMedia?: HashtagMidia[]; recentMedia?: Hasht
   return [...map.values()];
 }
 
+/** Publicação devolvida pela consulta de perfil (Business Discovery) do Zernio. */
+export type PerfilMidia = HashtagMidia & { id: string; permalink: string; viewCount?: number | null };
+
+/**
+ * Só Reels e Carrosséis do perfil, cada um com a nota "quantas vezes a média do perfil"
+ * (curtidas + comentários, média entre os Reels e Carrosséis devolvidos), da mais engajada para a menos.
+ */
+export function maisEngajadas(media: Partial<PerfilMidia>[]) {
+  const ok = media.filter((m): m is PerfilMidia => !!m.id && !!m.permalink && tipoDaMidia(m.mediaType) !== "POST");
+  const eng = (m: PerfilMidia) => (m.likeCount ?? 0) + (m.commentsCount ?? 0);
+  const media_ = ok.length ? ok.reduce((s, m) => s + eng(m), 0) / ok.length : 0;
+  return ok.map((m) => ({ ...m, score: viralScore({ likes: m.likeCount, comments: m.commentsCount }, media_) })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || eng(b) - eng(a));
+}
 
 /** Pedido para a IA explicar uma publicação do radar e sugerir roteiros (a IA só vê a legenda e os números). */
 export function analisePrompt(p: { caption?: string | null; mediaType?: string | null; likes?: number | null; comments?: number | null; views?: number | null; hashtag?: string | null; inTop?: boolean; author?: string | null; notes?: string | null }) {

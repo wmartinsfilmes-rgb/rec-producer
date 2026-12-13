@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { decryptToken } from "./instagram";
-import { juntarMidias, tipoDaMidia, type HashtagMidia } from "./radar";
+import { juntarMidias, maisEngajadas, tipoDaMidia, type HashtagMidia, type PerfilMidia } from "./radar";
 
 /**
  * Busca automática do Radar REC: para cada tema (hashtag), pergunta ao Zernio quais publicações públicas
@@ -16,6 +16,8 @@ const base = () => (process.env.ZERNIO_API_URL?.trim() || "https://zernio.com/ap
 
 /** De quanto em quanto tempo cada tema é consultado de novo. */
 export const RADAR_INTERVALO_MIN = 15;
+/** Perfis mudam devagar: o radar olha cada um de hora em hora. */
+export const RADAR_PERFIL_INTERVALO_MIN = 60;
 
 type Midia = HashtagMidia;
 type Resposta = { hashtag?: { id?: string; name?: string }; topMedia?: Midia[]; recentMedia?: Midia[]; recentlySearchedCount?: number | null; weeklySearchLimit?: number };
@@ -29,14 +31,25 @@ class FalhaConta extends Error {
 }
 
 async function buscar(conta: Conta, tag: string): Promise<Resposta> {
-  const url = `${base()}/accounts/${encodeURIComponent(conta.zernioId)}/instagram/hashtag-search?hashtag=${encodeURIComponent(tag)}&limit=50`;
+  return pedir(conta, `/instagram/hashtag-search?hashtag=${encodeURIComponent(tag)}&limit=50`, `#${tag}`) as Promise<Resposta>;
+}
+
+type RespostaPerfil = { profile?: { username?: string }; media?: PerfilMidia[] };
+
+async function buscarDoPerfil(conta: Conta, username: string): Promise<RespostaPerfil> {
+  return pedir(conta, `/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=50`, `@${username}`) as Promise<RespostaPerfil>;
+}
+
+async function pedir(conta: Conta, caminho: string, alvo: string): Promise<unknown> {
+  const perfil = alvo.startsWith("@");
+  const url = `${base()}/accounts/${encodeURIComponent(conta.zernioId)}${caminho}`;
   let res: Response;
   try {
     res = await fetch(url, { headers: { Authorization: `Bearer ${conta.key}` }, signal: AbortSignal.timeout(25_000), cache: "no-store" });
   } catch {
     throw new FalhaConta("Não foi possível falar com o Zernio agora. O radar tenta de novo sozinho.", false);
   }
-  const body = (await res.json().catch(() => null)) as (Resposta & { error?: string; code?: string }) | null;
+  const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (res.ok && body) return body;
   const code = `${body?.code ?? ""} ${typeof body?.error === "string" ? body.error : ""}`;
   if (code.includes("requires_facebook_login"))
@@ -44,7 +57,9 @@ async function buscar(conta: Conta, tag: string): Promise<Resposta> {
   if (code.includes("limit_reached") || res.status === 429)
     throw new FalhaConta(`O Instagram @${conta.username} já usou as 30 hashtags diferentes da semana (limite da Meta). Tire temas que não usa ou cadastre outro Instagram; a busca volta sozinha quando a semana virar.`, true);
   if (res.status === 401) throw new FalhaConta(`A chave do Zernio de @${conta.username} é inválida. Troque em Marketing > Instagram > Perfis.`, true);
-  if (res.status === 402 || res.status === 403) throw new FalhaConta(`O Zernio não liberou a busca por hashtag para @${conta.username} (plano ou permissão da chave).`, true);
+  if (res.status === 402 || res.status === 403) throw new FalhaConta(`O Zernio não liberou a busca ${perfil ? "de perfis" : "por hashtag"} para @${conta.username} (plano ou permissão da chave).`, true);
+  if (perfil && (res.status === 404 || res.status === 400) && !code.includes("account_not_found"))
+    throw new FalhaConta(`Não achei ${alvo} no Instagram. Só dá para ver perfis públicos comerciais ou de criador (perfis pessoais ou privados a Meta não mostra).`, false);
   if (res.status === 404 || res.status === 409) throw new FalhaConta(`A conta @${conta.username} não foi encontrada no Zernio ou precisa ser reconectada lá.`, true);
   if (res.status === 400) throw new FalhaConta("A Meta não aceitou essa hashtag (ela bloqueia algumas consideradas sensíveis).", false);
   throw new FalhaConta(`O Zernio respondeu com erro (${res.status}). O radar tenta de novo sozinho.`, false);
@@ -82,7 +97,7 @@ async function contas(): Promise<Conta[]> {
 
 /** Consulta um tema e guarda as publicações novas. Devolve quantas entraram. */
 export async function buscarTema(sourceId: string, lista?: Conta[]) {
-  const src = await db.radarSource.findFirst({ where: { id: sourceId, deletedAt: null, kind: "HASHTAG" } });
+  const src = await db.radarSource.findFirst({ where: { id: sourceId, deletedAt: null } });
   if (!src) return { novas: 0 };
   const todas = lista ?? (await contas());
   if (!todas.length) {
@@ -90,6 +105,8 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
     await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: msg } });
     return { novas: 0, erro: msg };
   }
+
+  if (src.kind === "PERFIL") return guardarPerfil(src, todas);
 
   let resp: Resposta | null = null;
   let erro = "";
@@ -150,11 +167,85 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
   return { novas: novas.length };
 }
 
-/** Temas que já passaram do intervalo (ou todos, com `todos`). */
+/**
+ * Perfil (@): pega as últimas publicações pelo Business Discovery da Meta (via Zernio), guarda só Reels e
+ * Carrosséis e dá a cada um a nota "quantas vezes a média do perfil" (curtidas + comentários).
+ */
+async function guardarPerfil(src: { id: string; value: string }, todas: Conta[]) {
+  let resp: RespostaPerfil | null = null;
+  let erro = "";
+  for (const conta of todas) {
+    try {
+      resp = await buscarDoPerfil(conta, src.value);
+      break;
+    } catch (e) {
+      erro = (e as Error).message;
+      if (!(e as FalhaConta).tentarOutra) break;
+    }
+  }
+  if (!resp) {
+    if (todas.length > 1 && erro.includes("login do Instagram"))
+      erro = `Nenhum dos Instagrams cadastrados (${todas.map((c) => `@${c.username}`).join(", ")}) está conectado no Zernio pelo login do Facebook. Reconecte um deles no Zernio escolhendo "login do Facebook".`;
+    await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: erro.slice(0, 500) } });
+    return { novas: 0, erro };
+  }
+  const autor = (resp.profile?.username ?? src.value).toLowerCase();
+  const midias = maisEngajadas(resp.media ?? []);
+  const ids = midias.map((m) => m.id);
+  const links = midias.map((m) => m.permalink);
+  const existentes = await db.radarItem.findMany({
+    where: { OR: [{ igMediaId: { in: ids } }, { permalink: { in: links } }] },
+    select: { id: true, igMediaId: true, permalink: true },
+  });
+  const porId = new Map(existentes.filter((e) => e.igMediaId).map((e) => [e.igMediaId!, e]));
+  const porLink = new Map(existentes.map((e) => [e.permalink, e]));
+  const novas = midias.filter((m) => !porId.has(m.id) && !porLink.has(m.permalink));
+  if (novas.length) {
+    await db.radarItem.createMany({
+      data: novas.map((m) => ({
+        igMediaId: m.id,
+        permalink: m.permalink,
+        author: autor,
+        caption: m.caption?.slice(0, 2200) ?? null,
+        mediaType: tipoDaMidia(m.mediaType),
+        likes: m.likeCount ?? null,
+        comments: m.commentsCount ?? null,
+        views: m.viewCount ?? null,
+        score: m.score,
+        postedAt: m.timestamp ? new Date(m.timestamp) : null,
+        origin: "INSTAGRAM",
+        sourceId: src.id,
+      })),
+      skipDuplicates: true,
+    });
+  }
+  // As que já estavam (achadas antes, até por hashtag): números e nota de hoje, e o @ que a hashtag não informa.
+  for (const m of midias) {
+    const e = porId.get(m.id) ?? porLink.get(m.permalink);
+    if (!e) continue;
+    await db.radarItem
+      .update({ where: { id: e.id }, data: { author: autor, likes: m.likeCount ?? undefined, comments: m.commentsCount ?? undefined, views: m.viewCount ?? undefined, score: m.score, igMediaId: e.igMediaId ?? m.id } })
+      .catch(() => {});
+  }
+  await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: null, value: autor } });
+  return { novas: novas.length };
+}
+
+/** Temas e perfis que já passaram do intervalo (ou todos, com `todos`). */
 export async function temasParaBuscar(todos = false) {
   const limite = new Date(Date.now() - (RADAR_INTERVALO_MIN - 2) * 60_000);
+  const limitePerfil = new Date(Date.now() - (RADAR_PERFIL_INTERVALO_MIN - 2) * 60_000);
   const rows = await db.radarSource.findMany({
-    where: { deletedAt: null, kind: "HASHTAG", ...(!todos && { OR: [{ checkedAt: null }, { checkedAt: { lt: limite } }] }) },
+    where: {
+      deletedAt: null,
+      ...(!todos && {
+        OR: [
+          { checkedAt: null },
+          { kind: "HASHTAG", checkedAt: { lt: limite } },
+          { kind: "PERFIL", checkedAt: { lt: limitePerfil } },
+        ],
+      }),
+    },
     select: { id: true },
     orderBy: { checkedAt: { sort: "asc", nulls: "first" } },
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analisePrompt, juntarMidias, normalizeHashtag, normalizeProfile, parseHashtags, tipoDaMidia, parsePostUrl, viralScore } from "../src/lib/radar";
+import { analisePrompt, juntarMidias, maisEngajadas, normalizeHashtag, normalizeProfile, parseHashtags, parseProfiles, tipoDaMidia, parsePostUrl, viralScore } from "../src/lib/radar";
 
 describe("radar", () => {
   it("normaliza perfis", () => {
@@ -7,6 +7,20 @@ describe("radar", () => {
     expect(normalizeProfile("https://www.instagram.com/perfil_exemplo/?hl=pt")).toBe("perfil_exemplo");
     expect(normalizeProfile("nome com espaço")).toBeNull();
     expect(normalizeProfile("https://www.instagram.com/p/ABC123/")).toBeNull();
+  });
+  it("aceita vários perfis no mesmo campo", () => {
+    expect(parseProfiles("@Fulano  instagram.com/ciclano/, @fulano")).toEqual({ valid: ["fulano", "ciclano"], invalid: [] });
+    expect(parseProfiles("@ok nome!").invalid).toEqual(["nome!"]);
+  });
+  it("perfil: só Reels e Carrossel, do mais engajado para o menos, com nota sobre a média", () => {
+    const r = maisEngajadas([
+      { id: "1", permalink: "a", mediaType: "VIDEO", likeCount: 100, commentsCount: 0 },
+      { id: "2", permalink: "b", mediaType: "IMAGE", likeCount: 9999, commentsCount: 0 },
+      { id: "3", permalink: "c", mediaType: "CAROUSEL_ALBUM", likeCount: 280, commentsCount: 20 },
+      { id: "4", mediaType: "VIDEO", likeCount: 5 },
+    ]);
+    expect(r.map((m) => m.id)).toEqual(["3", "1"]);
+    expect(r.map((m) => m.score)).toEqual([1.5, 0.5]);
   });
   it("normaliza hashtags", () => {
     expect(normalizeHashtag("#VideoMaker")).toBe("videomaker");

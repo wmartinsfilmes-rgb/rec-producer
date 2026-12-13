@@ -20,6 +20,21 @@ export function SourceForm() {
   );
 }
 
+export function ProfileForm() {
+  const [state, action, pending] = useActionState(addSource, undefined);
+  const e = state?.errors ?? {};
+  return (
+    <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-3">
+      <FormMessage state={state} />
+      <input type="hidden" name="kind" value="PERFIL" />
+      <Field label="Perfil do Instagram" htmlFor="prf-value" error={e.value}><Input id="prf-value" name="value" required maxLength={400} placeholder="@perfil" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>
+      <p className="-mt-1 text-xs text-zinc-500">Pode pôr vários de uma vez, separados por espaço. Só perfis públicos comerciais ou de criador.</p>
+      <Field label="Observação (opcional)" htmlFor="prf-notes"><Input id="prf-notes" name="notes" maxLength={300} placeholder="Ex.: concorrente, referência de casamento" /></Field>
+      <SubmitButton>Adicionar perfil</SubmitButton>
+    </ActionForm>
+  );
+}
+
 export function ReferenceForm({ themes }: { themes: { id: string; value: string }[] }) {
   const [state, action, pending] = useActionState(saveReference, undefined);
   const e = state?.errors ?? {};

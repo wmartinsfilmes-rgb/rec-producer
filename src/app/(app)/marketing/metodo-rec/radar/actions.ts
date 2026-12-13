@@ -7,7 +7,7 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { analisePrompt, normalizeProfile, parseHashtags, parsePostUrl } from "@/lib/radar";
+import { analisePrompt, normalizeProfile, parseHashtags, parsePostUrl, parseProfiles } from "@/lib/radar";
 import { generateText, iaConfigured, IaError } from "@/lib/ia";
 import { assertPermission } from "@/lib/session";
 import { buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
@@ -18,34 +18,35 @@ const rv = () => revalidatePath("/marketing/metodo-rec/radar");
 export async function addSource(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
     const me = await assertPermission("marketing", "criar");
-    const kind = String(formData.get("kind"));
+    const kind = String(formData.get("kind")) === "PERFIL" ? "PERFIL" : "HASHTAG";
     const raw = String(formData.get("value") ?? "");
-    // O radar é geral no Instagram: acompanha temas (hashtags), não perfis.
-    if (kind !== "HASHTAG") return { message: "O radar acompanha temas (hashtags)." };
-    const { valid, invalid } = parseHashtags(raw);
-    if (invalid.length) return { errors: { value: `"${invalid[0]}" não serve como hashtag. Use só letras, números e _, ex.: #videomaker.` } };
-    if (!valid.length) return { errors: { value: "Escreva o tema, ex.: #videomaker." } };
-    if (valid.length > 30) return { errors: { value: "No máximo 30 temas de uma vez." } };
+    const perfil = kind === "PERFIL";
+    const { valid, invalid } = perfil ? parseProfiles(raw) : parseHashtags(raw);
+    if (invalid.length) return { errors: { value: perfil ? `"${invalid[0]}" não é um @ do Instagram. Ex.: @produtora.exemplo.` : `"${invalid[0]}" não serve como hashtag. Use só letras, números e _, ex.: #videomaker.` } };
+    if (!valid.length) return { errors: { value: perfil ? "Escreva o @ do perfil." : "Escreva o tema, ex.: #videomaker." } };
+    if (valid.length > (perfil ? 10 : 30)) return { errors: { value: perfil ? "No máximo 10 perfis de uma vez." : "No máximo 30 temas de uma vez." } };
+    const sinal = perfil ? "@" : "#";
     const existing = await db.radarSource.findMany({ where: { kind, value: { in: valid }, deletedAt: null }, select: { value: true } });
     const already = new Set(existing.map((e) => e.value));
     const fresh = valid.filter((v) => !already.has(v));
-    if (!fresh.length) return { errors: { value: valid.length === 1 ? "Já está no radar." : "Esses temas já estão no radar." } };
+    if (!fresh.length) return { errors: { value: valid.length === 1 ? "Já está no radar." : perfil ? "Esses perfis já estão no radar." : "Esses temas já estão no radar." } };
     const notes = String(formData.get("notes") ?? "").trim().slice(0, 300) || null;
     const created = await db.$transaction(async (tx) => {
       const ids: string[] = [];
       for (const value of fresh) {
         const s = await tx.radarSource.create({ data: { kind, value, notes } });
-        await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs #${value} no Radar REC` }, tx);
+        await audit({ userId: me.id, action: "create", entity: "Radar", entityId: s.id, summary: `Pôs ${sinal}${value} no Radar REC` }, tx);
         ids.push(s.id);
       }
       return ids;
     });
-    // Primeira busca no Instagram já na hora (depois o cron repete a cada 15 minutos).
-    await buscarTemas(created).catch(() => null);
+    // Primeira busca no Instagram já na hora (depois o cron repete sozinho).
+    const busca = await buscarTemas(created).catch(() => null);
     rv();
-    const list = fresh.map((v) => `#${v}`).join(", ");
-    const skipped = already.size ? ` (${[...already].map((v) => `#${v}`).join(", ")} já estava${already.size > 1 ? "m" : ""} no radar)` : "";
-    return { ok: true, message: `${list} ${fresh.length > 1 ? "adicionados" : "adicionado"} ao radar.${skipped}`, nonce: Date.now() };
+    const list = fresh.map((v) => `${sinal}${v}`).join(", ");
+    const skipped = already.size ? ` (${[...already].map((v) => `${sinal}${v}`).join(", ")} já estava${already.size > 1 ? "m" : ""} no radar)` : "";
+    const aviso = perfil && busca?.erro ? ` Atenção: ${busca.erro}` : "";
+    return { ok: !aviso, message: `${list} ${fresh.length > 1 ? "adicionados" : "adicionado"} ao radar.${skipped}${aviso}`, nonce: Date.now() };
   });
 }
 
@@ -54,7 +55,7 @@ export async function refreshRadar(): Promise<FormState> {
   return guard(async () => {
     await assertPermission("marketing", "ver");
     const ids = await temasParaBuscar(true);
-    if (!ids.length) return { message: "Adicione um tema primeiro." };
+    if (!ids.length) return { message: "Adicione um tema ou perfil primeiro." };
     const r = await buscarTemas(ids);
     rv();
     if (r.erro && !r.novas) return { message: r.erro };
@@ -68,7 +69,7 @@ export async function removeSource(_: FormState, formData: FormData): Promise<Fo
     const s = await db.radarSource.findFirst({ where: { id: String(formData.get("id")), deletedAt: null } });
     if (!s) return { message: "Não encontrado." };
     await db.radarSource.update({ where: { id: s.id }, data: { deletedAt: new Date() } });
-    await audit({ userId: me.id, action: "delete", entity: "Radar", entityId: s.id, summary: `Tirou #${s.value} do Radar REC` });
+    await audit({ userId: me.id, action: "delete", entity: "Radar", entityId: s.id, summary: `Tirou ${s.kind === "PERFIL" ? "@" : "#"}${s.value} do Radar REC` });
     rv();
     return { ok: true };
   });
