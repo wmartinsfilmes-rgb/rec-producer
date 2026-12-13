@@ -42,7 +42,7 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
 
 export type AlvoOption = { value: string; label: string; perfilId: string | null; semPerfil: boolean; clientId: string | null };
 
-export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string }) {
+export function RoteiroForm({ ia, perfis, perfilInicial, referencia }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string }) {
   const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
@@ -50,7 +50,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis
   const [seconds, setSeconds] = useState(DURACAO_MIN);
   const [funis, setFunis] = useState<string[]>(["TOPO"]);
   const toggleFunil = (k: string) => setFunis((xs) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]));
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(referencia ? [{ kind: "INSTAGRAM", url: referencia, note: "", id: 0 }] : []);
   const [inspMsg, setInspMsg] = useState<string>();
   const [inspiring, startInspire] = useTransition();
   const [which, setWhich] = useState<"topico" | "titulo">();

@@ -8,6 +8,7 @@ test.use({ actionTimeout: 10_000 });
 const run = Date.now();
 const PERFIL = `perfil_exemplo_${run}`;
 const CODE = `Ex${run}`;
+const MODELO = `modelo_${String(run).slice(-8)}`;
 const TEMA = `temaexemplo${run}`;
 
 test("radar REC: tema no radar, referência salva e virar ideia de post", async ({ page }) => {
@@ -28,6 +29,15 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await page.getByRole("button", { name: "Adicionar tema" }).click();
   await expect(page.getByText(`#${TEMA}b, #${TEMA}c adicionados ao radar.`)).toBeVisible();
   await expect(page.getByTestId("fontes")).toContainText(`${TEMA}c`);
+
+  // Perfil para modelar: entra na lista mesmo sem Zernio (a linha do perfil mostra o motivo).
+  await page.getByLabel("Perfil do Instagram").fill("nome errado!");
+  await page.getByRole("button", { name: "Adicionar perfil" }).click();
+  await expect(page.getByText("não é um @ do Instagram")).toBeVisible();
+  await page.getByLabel("Perfil do Instagram").fill(`@${MODELO}`);
+  await page.getByRole("button", { name: "Adicionar perfil" }).click();
+  await expect(page.getByText(`@${MODELO} adicionado ao radar.`)).toBeVisible();
+  await expect(page.getByTestId("perfis")).toContainText(MODELO);
 
   await page.getByLabel("Link da publicação").fill("https://www.instagram.com/exemplo/");
   await page.getByRole("button", { name: "Salvar referência" }).click();
