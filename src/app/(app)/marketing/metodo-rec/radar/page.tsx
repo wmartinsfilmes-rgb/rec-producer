@@ -13,7 +13,10 @@ import { MetodoTabs } from "../tabs";
 export const metadata = { title: "Radar REC · Método REC" };
 const nf = new Intl.NumberFormat("pt-BR");
 // O radar mostra só Reels e Carrossel; fotos únicas achadas antes ficam guardadas, mas escondidas. Referências salvas pela equipe aparecem sempre.
-const SEM_FOTO_DO_RADAR = { NOT: { origin: "INSTAGRAM", mediaType: "POST" } };
+// Tirar um tema ou perfil esconde o que o radar achou por ele (fica guardado, não é apagado).
+const SEM_FOTO_DO_RADAR = {
+  AND: [{ NOT: { origin: "INSTAGRAM", mediaType: "POST" } }, { OR: [{ origin: "MANUAL" }, { source: { is: { deletedAt: null } } }] }],
+};
 
 export default async function RadarPage({ searchParams }: { searchParams: Promise<{ fonte?: string; ordem?: string }> }) {
   const me = await requirePermission("marketing", "ver");
@@ -152,7 +155,7 @@ function FonteLista({ fontes, sinal, canDelete }: { fontes: Fonte[]; sinal: "#" 
               <span className="truncate">{s.value}</span>
               <span className="text-xs text-zinc-500">({s.qtd})</span>
             </Link>
-            {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar ${sinal}${s.value} do radar? As publicações já encontradas continuam salvas.`} />}
+            {canDelete && <ActionButton action={removeSource} fields={{ id: s.id }} label="Tirar" confirmMessage={`Tirar ${sinal}${s.value} do radar? O que o radar achou por ele sai da lista (fica guardado, não é apagado).`} />}
           </div>
           {s.checkError ? (
             <p className="mt-0.5 pl-5 text-xs text-red-600">{s.checkError}</p>

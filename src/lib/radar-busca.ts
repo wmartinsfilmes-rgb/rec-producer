@@ -144,7 +144,7 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
   const links = midias.map((m) => m.permalink!);
   const existentes = await db.radarItem.findMany({
     where: { OR: [{ igMediaId: { in: ids } }, { permalink: { in: links } }] },
-    select: { id: true, igMediaId: true, permalink: true, likes: true, comments: true, inTop: true },
+    select: { id: true, igMediaId: true, permalink: true, likes: true, comments: true, inTop: true, source: { select: { deletedAt: true } } },
   });
   const porId = new Map(existentes.filter((e) => e.igMediaId).map((e) => [e.igMediaId!, e]));
   const porLink = new Map(existentes.map((e) => [e.permalink, e]));
@@ -172,8 +172,10 @@ export async function buscarTema(sourceId: string, lista?: Conta[]) {
     const e = porId.get(m.id!) ?? porLink.get(m.permalink!);
     if (!e) continue;
     const likes = m.likeCount ?? e.likes, comments = m.commentsCount ?? e.comments, inTop = e.inTop || m.inTop;
-    if (likes !== e.likes || comments !== e.comments || inTop !== e.inTop || !e.igMediaId)
-      await db.radarItem.update({ where: { id: e.id }, data: { likes, comments, inTop, igMediaId: e.igMediaId ?? m.id! } }).catch(() => {});
+    // Achada antes por um tema/perfil que foi tirado: passa a ser deste tema e volta a aparecer.
+    const adotar = !e.source || !!e.source.deletedAt;
+    if (likes !== e.likes || comments !== e.comments || inTop !== e.inTop || !e.igMediaId || adotar)
+      await db.radarItem.update({ where: { id: e.id }, data: { likes, comments, inTop, igMediaId: e.igMediaId ?? m.id!, ...(adotar && { sourceId: src.id }) } }).catch(() => {});
   }
   await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: null, igHashtagId: resp.hashtag?.id ?? src.igHashtagId } });
   return { novas: novas.length };
@@ -207,7 +209,7 @@ async function guardarPerfil(src: { id: string; value: string }, todas: Conta[])
   const links = midias.map((m) => m.permalink);
   const existentes = await db.radarItem.findMany({
     where: { OR: [{ igMediaId: { in: ids } }, { permalink: { in: links } }] },
-    select: { id: true, igMediaId: true, permalink: true },
+    select: { id: true, igMediaId: true, permalink: true, origin: true, source: { select: { deletedAt: true } } },
   });
   const porId = new Map(existentes.filter((e) => e.igMediaId).map((e) => [e.igMediaId!, e]));
   const porLink = new Map(existentes.map((e) => [e.permalink, e]));
@@ -236,7 +238,7 @@ async function guardarPerfil(src: { id: string; value: string }, todas: Conta[])
     const e = porId.get(m.id) ?? porLink.get(m.permalink);
     if (!e) continue;
     await db.radarItem
-      .update({ where: { id: e.id }, data: { author: autor, likes: m.likeCount ?? undefined, comments: m.commentsCount ?? undefined, views: m.viewCount ?? undefined, score: m.score, igMediaId: e.igMediaId ?? m.id } })
+      .update({ where: { id: e.id }, data: { author: autor, likes: m.likeCount ?? undefined, comments: m.commentsCount ?? undefined, views: m.viewCount ?? undefined, score: m.score, igMediaId: e.igMediaId ?? m.id, ...(e.origin === "INSTAGRAM" && (!e.source || e.source.deletedAt) && { sourceId: src.id }) } })
       .catch(() => {});
   }
   await db.radarSource.update({ where: { id: src.id }, data: { checkedAt: new Date(), checkError: null, value: autor } });
