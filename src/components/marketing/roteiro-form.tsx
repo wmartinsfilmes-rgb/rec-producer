@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
+import { prepararModelo } from "@/app/(app)/marketing/metodo-rec/radar/actions";
 import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, GATILHOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
@@ -42,7 +43,7 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
 
 export type AlvoOption = { value: string; label: string; perfilId: string | null; semPerfil: boolean; clientId: string | null };
 
-export function RoteiroForm({ ia, perfis, perfilInicial, referencia }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string }) {
+export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string; radarId?: string }) {
   const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
@@ -55,6 +56,23 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia }: { ia: boo
   const [inspiring, startInspire] = useTransition();
   const [which, setWhich] = useState<"topico" | "titulo">();
   const nextId = useRef(1);
+  // "Modelar roteiro" do Radar REC: transcreve o vídeo e já preenche tópico, título e a fala da referência.
+  const [modelando, setModelando] = useState(!!radarId);
+  const [modeloMsg, setModeloMsg] = useState<string>();
+  const pedido = useRef(false);
+  useEffect(() => {
+    if (!radarId || pedido.current) return;
+    pedido.current = true;
+    prepararModelo(radarId)
+      .then((m) => {
+        if (m.topic) setTopic(m.topic);
+        if (m.title) setTitle(m.title);
+        if (m.url) setItems([{ kind: "INSTAGRAM", url: m.url, note: m.fala ?? "", id: 0 }]);
+        setModeloMsg(m.message ?? m.aviso);
+      })
+      .catch(() => setModeloMsg("Não consegui analisar o vídeo agora. Preencha os campos ou tente de novo."))
+      .finally(() => setModelando(false));
+  }, [radarId]);
 
   const add = (it: NewItem) => setItems((xs) => [...xs, { ...it, id: nextId.current++ }]);
   const update = (id: number, patch: Partial<Record<string, string>>) => setItems((xs) => xs.map((x) => (x.id === id ? ({ ...x, ...patch } as Item) : x)));
@@ -83,6 +101,17 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia }: { ia: boo
           A IA não está disponível neste endereço. No sistema publicado (app.recproducer.com.br) ela já vem ligada, de graça.
         </p>
       )}
+      {modelando && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800">
+          <Sparkles className="size-4 animate-pulse" />Analisando o vídeo: transcrevendo a fala e modelando o tema e o gancho. Leva até 1 minuto…
+        </p>
+      )}
+      {!modelando && radarId && !modeloMsg && (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Vídeo modelado: tópico, título e fala do vídeo de referência já estão preenchidos. Escolha o perfil, ajuste se quiser e clique em Gerar roteiro.
+        </p>
+      )}
+      {modeloMsg && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{modeloMsg}</p>}
       {inspMsg && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{inspMsg}</p>}
 
       <Step n={1} title="Perfil do Instagram">
@@ -220,7 +249,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia }: { ia: boo
 
       <FormMessage state={state} />
       <div className="flex justify-center">
-        <button type="submit" disabled={!ia || pending || funis.length === 0}
+        <button type="submit" disabled={!ia || pending || modelando || funis.length === 0}
           className="inline-flex items-center gap-3 rounded-full bg-zinc-950 py-2 pl-2 pr-6 font-semibold text-white shadow-lg hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50">
           <span className="grid size-9 place-items-center rounded-full bg-white text-zinc-950"><Sparkles className="size-4" /></span>
           {pending ? "Gerando roteiro… (pode levar 1 minuto)" : "Gerar roteiro"}

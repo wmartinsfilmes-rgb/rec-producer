@@ -54,8 +54,10 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await expect(refs).toContainText("120.000 visualizações");
   await expect(refs.locator(`a[href="https://www.instagram.com/reel/${CODE}/"]`)).toBeVisible();
 
-  await refs.locator("li", { hasText: `@${PERFIL}` }).getByRole("button", { name: "Virar ideia de post" }).click();
-  await expect(page).toHaveURL(/\/marketing\/instagram\/.+voltar=%2Fmarketing%2Fmetodo-rec%2Fradar/);
-  await expect(page.getByLabel("Título do post")).toHaveValue(`Ideia inspirada em @${PERFIL}`);
-  await expect(page.getByLabel("Observações internas")).toHaveValue(new RegExp(`reel/${CODE}/`));
+  // Modelar roteiro: abre o Novo roteiro com o post como vídeo de referência (sem IA aqui, avisa e deixa o link preenchido).
+  await expect(refs.getByRole("button", { name: "Virar ideia de post" })).toHaveCount(0);
+  await refs.locator("li", { hasText: `@${PERFIL}` }).getByRole("link", { name: "Modelar roteiro" }).click();
+  await expect(page).toHaveURL(/\/marketing\/metodo-rec\/roteiros\/novo\?radar=/);
+  await expect(page.getByLabel("Link do Instagram")).toHaveValue(`https://www.instagram.com/reel/${CODE}/`);
+  await expect(page.getByText("A IA não está disponível neste endereço. No sistema publicado ela já vem ligada.")).toBeVisible();
 });
