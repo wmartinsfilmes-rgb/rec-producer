@@ -21,7 +21,10 @@ export async function perfilIgOptions(currentClientId?: string): Promise<PerfilI
       out.push({ clientId: "", label: `@${a.username} · REC Producer (produtora)`, instagram: "@" + a.username, disabled: true, hint: "sem cliente ligado" });
       continue;
     }
-    if (a.client.deletedAt) continue;
+    if (a.client.deletedAt) {
+      out.push({ clientId: "", label: `@${a.username} · ${nomeCliente(a.client)}`, instagram: "@" + a.username, disabled: true, hint: "cliente excluído em Clientes" });
+      continue;
+    }
     if (a.client.perfilConteudo && a.clientId !== currentClientId) continue;
     out.push({ clientId: a.clientId, label: `@${a.username} · ${nomeCliente(a.client)}`, instagram: "@" + a.username });
   }

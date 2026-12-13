@@ -62,6 +62,12 @@ test("método REC: novo roteiro lista os perfis do Instagram, inclusive o da pro
   await campo.selectOption({ label: "@produtora.roteiro · REC Producer (produtora)" });
   await expect(page.getByText("Este perfil ainda não tem nicho, público e tom no Método REC")).toHaveCount(0);
 
+  // cliente excluído em Clientes: o perfil continua em Perfis do Instagram, então continua aqui
+  await sql(`UPDATE clients SET "deletedAt" = now() WHERE id = 'e2e_mr_cli'`);
+  await page.reload();
+  await expect(page.getByLabel(/Para qual perfil é este roteiro/).getByRole("option", { name: "@otica.roteiro · Ótica Roteiro" })).toHaveCount(1);
+  await sql(`UPDATE clients SET "deletedAt" = NULL WHERE id = 'e2e_mr_cli'`);
+
   // com perfil de conteúdo, o botão "Novo roteiro" do perfil já deixa o @ escolhido
   await sql(`INSERT INTO perfis_conteudo (id, "clientId", instagram, niche, audience, "createdAt", "updatedAt") VALUES ('e2e_mr_perfil', 'e2e_mr_cli', '@otica.roteiro', 'Ótica', 'Quem usa óculos', now(), now())`);
   await page.goto("/marketing/metodo-rec/roteiros/novo?perfil=e2e_mr_perfil");
