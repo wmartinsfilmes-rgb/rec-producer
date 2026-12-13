@@ -122,12 +122,17 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     await page.getByLabel("Duração do vídeo").fill("90");
     await expect(page.getByTestId("faixa-palavras")).toHaveText("1 min 30 s · 338–413 palavras");
 
+    // (7) gatilhos escolhidos
+    await page.getByRole("checkbox", { name: /^Mistério/ }).check();
+    await page.getByRole("checkbox", { name: /^Autoridade/ }).check();
+
     await page.getByRole("button", { name: "Gerar roteiro" }).click();
     await expect(page).toHaveURL(/\/marketing\/metodo-rec\/roteiros\/[^/]+$/);
     const texto = page.getByTestId("texto-roteiro");
     await expect(texto).toContainText(`[Câmera passando pelo set ${run}]`);
     await expect(texto).toContainText("## Abertura");
     await expect(page.getByText("Topo de funil, Meio de funil", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mistério, Autoridade", { exact: true })).toBeVisible();
 
     const gen = calls.find((c) => c.body.system)!;
     expect(gen.key).toBe("chave-de-teste");
@@ -142,6 +147,7 @@ test("método REC: inspirar, detalhes, estruturas, gerar roteiro e ver só a nar
     expect(prompt).toContain("Peso emocional");
     expect(prompt).toContain("o vídeo passa por topo de funil, meio de funil, nesta ordem");
     expect(prompt).not.toContain("Gatilhos psicológicos");
+    expect(prompt).toContain("GATILHOS ESCOLHIDOS (obrigatório): use os gatilhos Mistério, Autoridade.");
     expect(prompt).toContain(`https://www.instagram.com/reel/teste${run}/`);
     expect(prompt).toContain("Falar da luz natural.");
     expect(prompt).toContain(`Fala fictícia da referência ${run}.`);
