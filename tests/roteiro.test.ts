@@ -77,3 +77,15 @@ describe("perfil do cliente", () => {
     expect(p).not.toContain("Cidade");
   });
 });
+
+describe("gatilhos escolhidos", () => {
+  it("sem gatilho, a IA escolhe; com gatilhos, só os escolhidos", () => {
+    const livre = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], detalhes: [] });
+    expect(livre).not.toContain("GATILHO");
+    const um = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], gatilhos: ["misterio"], detalhes: [] });
+    expect(um).toContain("GATILHO ESCOLHIDO (obrigatório): o gancho e o roteiro usam o gatilho Mistério.");
+    expect(um).toContain("siga só os gatilhos escolhidos acima");
+    const dois = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], gatilhos: ["recompensa", "disrupcao"], detalhes: [] });
+    expect(dois).toContain("use os gatilhos Recompensa, Disrupção.");
+  });
+});

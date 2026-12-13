@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, formatDuracao, formatWordRange } from "@/lib/roteiro";
+import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, GATILHOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
 import { ActionForm, FormMessage } from "../form-bits";
@@ -188,6 +188,21 @@ export function RoteiroForm({ ia, perfis, perfilInicial }: { ia: boolean; perfis
               <span>
                 <span className="block font-medium">{e.label}</span>
                 <span className="block text-sm text-zinc-500">{e.description}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Step>
+
+      <Step n={7} title="Gatilhos" badges={<><Pill tone="green">Novo</Pill><Pill tone="zinc">Opcional</Pill></>}>
+        <p className="mb-3 text-sm">Escolha os gatilhos do gancho. A IA usa só os escolhidos. Sem nenhum marcado, ela escolhe o que mais combina com o tema.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {GATILHOS.map((g) => (
+            <label key={g.key} className="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-4 has-[:checked]:border-zinc-900 dark:border-zinc-800 dark:has-[:checked]:border-zinc-200">
+              <input type="checkbox" name="gatilhos" value={g.key} className="mt-1 size-4 accent-zinc-900" />
+              <span>
+                <span className="block font-medium">{g.label}</span>
+                <span className="block text-sm text-zinc-500">{g.description}</span>
               </span>
             </label>
           ))}

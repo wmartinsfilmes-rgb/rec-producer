@@ -17,6 +17,30 @@ Formas de escala: (1) repetir em outro vídeo um tema que já viralizou; (2) a e
 Criação de headline por engenharia reversa: pegue um gancho viral de outra área e traga para o tema. Ex.: "Quem foi que decidiu que criança precisa estudar em tempo integral?" vira, para arquitetos, "Quem foi que decidiu que as casas deveriam deixar de ser assim e começar a ser assim?".
 Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não copie as frases e não traga fatos, números ou afirmações dos exemplos para o roteiro.`;
 
+export type Gatilho = { key: string; label: string; description: string };
+
+/** Gatilhos de gancho viral (os mesmos de GANCHOS_VIRAIS) para escolher na tela; pedido do Wellington em 13/12/2026. */
+export const GATILHOS: Gatilho[] = [
+  { key: "recompensa", label: "Recompensa", description: "Promete um ganho rápido e concreto." },
+  { key: "misterio", label: "Mistério", description: "Anuncia uma causa ou verdade escondida." },
+  { key: "reconhecimento", label: "Reconhecimento", description: "Cita uma característica do público para ele se sentir chamado." },
+  { key: "popularidade", label: "Popularidade", description: "Usa uma pessoa ou assunto popular e vira a leitura comum." },
+  { key: "autoridade", label: "Autoridade", description: "Parte da profissão ou de um resultado de quem fala." },
+  { key: "disrupcao", label: "Disrupção", description: "Uma afirmação que contraria o senso comum." },
+];
+export const GATILHO_KEYS = GATILHOS.map((g) => g.key) as [string, ...string[]];
+/** Os gatilhos escolhidos ficam guardados em roteiros.structures como "gatilho:<chave>" (sem coluna nova). */
+export const GATILHO_PREFIXO = "gatilho:";
+
+export function gatilhosPrompt(keys: string[]) {
+  const gs = GATILHOS.filter((g) => keys.includes(g.key));
+  if (!gs.length) return null;
+  const nomes = gs.map((g) => g.label).join(", ");
+  return gs.length === 1
+    ? `GATILHO ESCOLHIDO (obrigatório): o gancho e o roteiro usam o gatilho ${nomes}. Não use outro gatilho de gancho.`
+    : `GATILHOS ESCOLHIDOS (obrigatório): use os gatilhos ${nomes}. O gancho combina estes gatilhos e o resto do roteiro reforça cada um deles. Não use outros gatilhos de gancho.`;
+}
+
 export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
 
 /**
@@ -197,7 +221,7 @@ export function perfilPrompt(p: PerfilCliente) {
   return `PERFIL DO CLIENTE (o vídeo será publicado no Instagram deste cliente; escreva como a empresa dele falando com o público dele, com o tom dele, e use a chamada preferida dele no fechamento; não fale da REC Producer):\n${linhas.join("\n")}`;
 }
 
-export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; seconds: number; funis: Funil[]; perfil?: PerfilCliente };
+export type RoteiroInput = { topic: string; title: string; detalhes: Detalhe[]; estruturas: string[]; gatilhos?: string[]; seconds: number; funis: Funil[]; perfil?: PerfilCliente };
 
 export const SYSTEM_PROMPT = `Você é roteirista da REC Producer, produtora de vídeo de Arapongas/PR, e escreve roteiros para os clientes dela.
 O roteiro é do cliente indicado no perfil: fale do negócio dele, para o público dele. Só fale da REC Producer se o perfil for o da própria REC.
@@ -245,8 +269,10 @@ export function buildPrompt(input: RoteiroInput) {
     lines.push("", "Estruturas do Método REC a aplicar:");
     for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);
   }
+  const gat = gatilhosPrompt(input.gatilhos ?? []);
+  if (gat) lines.push("", gat);
   // Templates de headline do caderno: memória fixa da IA, valem para todo roteiro (não aparecem na tela).
-  lines.push("", `Gatilhos de gancho viral do Método REC (memória fixa, use como inspiração):\n${GANCHOS_VIRAIS}`);
+  lines.push("", `Gatilhos de gancho viral do Método REC (memória fixa, use como inspiração${gat ? "; siga só os gatilhos escolhidos acima" : ""}):\n${GANCHOS_VIRAIS}`);
   lines.push("", headlineTemplatesPrompt());
   return lines.join("\n");
 }

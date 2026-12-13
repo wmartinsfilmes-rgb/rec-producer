@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { ESTRUTURAS, formatDuracao, funilLabels, type Detalhe } from "@/lib/roteiro";
+import { ESTRUTURAS, formatDuracao, funilLabels, GATILHO_PREFIXO, GATILHOS, type Detalhe } from "@/lib/roteiro";
 import { can, requirePermission } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
@@ -18,6 +18,7 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
   if (!r) notFound();
   const detalhes = (r.details ?? []) as Detalhe[];
   const estruturas = ESTRUTURAS.filter((e) => r.structures.includes(e.key)).map((e) => e.label);
+  const gatilhos = GATILHOS.filter((g) => r.structures.includes(GATILHO_PREFIXO + g.key)).map((g) => g.label);
   const fileName = r.title.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) || "roteiro";
   return (
     <>
@@ -30,6 +31,7 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
           <div><p className="eyebrow mb-1">Etapa do funil</p><p>{funilLabels(r.funnels)}</p></div>
           <div><p className="eyebrow mb-1">Duração</p><p>{formatDuracao(r.durationSec)}</p></div>
           {estruturas.length > 0 && <div><p className="eyebrow mb-1">Estruturas</p><p>{estruturas.join(", ")}</p></div>}
+          {gatilhos.length > 0 && <div><p className="eyebrow mb-1">Gatilhos</p><p>{gatilhos.join(", ")}</p></div>}
           {detalhes.length > 0 && (
             <div>
               <p className="eyebrow mb-1">Detalhes</p>

@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, GATILHO_KEYS, GATILHO_PREFIXO, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
 import { assertPermission } from "@/lib/session";
 import { resolverAlvo } from "./alvos";
 
@@ -41,6 +41,7 @@ const schema = z.object({
   seconds: z.coerce.number().int().min(DURACAO_MIN).max(DURACAO_MAX).refine((n) => n % DURACAO_PASSO === 0),
   funis: z.array(z.enum(FUNIL_KEYS)).min(1, "Escolha pelo menos uma etapa do funil."),
   estruturas: z.array(z.enum(ESTRUTURAS.map((e) => e.key) as [string, ...string[]])),
+  gatilhos: z.array(z.enum(GATILHO_KEYS)),
   detalhes: z.array(detalheSchema).max(10, "No máximo 10 detalhes."),
 });
 
@@ -57,6 +58,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
       seconds: formData.get("seconds"),
       funis: [...new Set(formData.getAll("funil").map(String))],
       estruturas: formData.getAll("estruturas").map(String),
+      gatilhos: [...new Set(formData.getAll("gatilhos").map(String))],
       detalhes: detalhesRaw,
     });
     if (!parsed.success) {
@@ -92,7 +94,7 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
           topic: input.topic,
           title: input.title,
           details: detalhes,
-          structures: input.estruturas,
+          structures: [...input.estruturas, ...input.gatilhos.map((g) => GATILHO_PREFIXO + g)],
           durationSec: input.seconds,
           funnels: FUNIL_KEYS.filter((k) => input.funis.includes(k)),
           perfilId: alvo.perfilId,
