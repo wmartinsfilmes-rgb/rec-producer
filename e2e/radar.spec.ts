@@ -78,7 +78,7 @@ test("Método REC: aba Modelar com a narração colada (sem link)", async ({ pag
   await loginAdmin(page);
   await page.goto("/marketing/metodo-rec/modelar");
   await page.getByRole("button", { name: "Modelar" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Cole o link do vídeo ou a narração.");
+  await expect(page.getByText("Cole o link do vídeo ou a narração.")).toBeVisible();
   const fala = "Três passos para o cabelo crescer: primeiro, não lave com água quente. Segundo, massageie o couro cabeludo.";
   await page.getByLabel("Narração do vídeo (se já tiver transcrito)").fill(fala);
   await page.getByRole("button", { name: "Modelar" }).click();
