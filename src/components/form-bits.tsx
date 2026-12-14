@@ -41,7 +41,7 @@ export function ActionForm({
   );
 }
 
-export function SubmitButton({ children, pendingText = "Salvando…", variant }: { children: React.ReactNode; pendingText?: string; variant?: "primary" | "secondary" | "danger" }) {
+export function SubmitButton({ children, pendingText = "Salvando…", variant }: { children: React.ReactNode; pendingText?: string; variant?: "primary" | "secondary" | "danger" | "success" }) {
   const ctx = useContext(PendingContext);
   const { pending: formPending } = useFormStatus();
   const pending = ctx ?? formPending;

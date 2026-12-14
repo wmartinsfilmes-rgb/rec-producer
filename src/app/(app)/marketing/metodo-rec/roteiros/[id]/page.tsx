@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { RoteiroViewer } from "@/components/marketing/roteiro-viewer";
-import { deleteRoteiro } from "../../actions";
+import { deleteRoteiro, toggleAprovarRoteiro } from "../../actions";
 
 export const metadata = { title: "Roteiro" };
 
@@ -23,7 +23,10 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader eyebrow="Método REC" title={r.title} description={<Link href="/marketing/metodo-rec" className="text-brand-600 hover:underline">← Roteiros</Link>}
-        actions={can(me, "marketing", "excluir") ? <ActionButton action={deleteRoteiro} fields={{ id: r.id }} label="Excluir" variant="danger" confirmMessage="Excluir este roteiro?" /> : undefined} />
+        actions={<>
+          {can(me, "marketing", "editar") && <ActionButton action={toggleAprovarRoteiro} fields={{ id: r.id }} label={r.approvedAt ? "✓ Aprovado" : "Aprovar"} variant={r.approvedAt ? "success" : "secondary"} />}
+          {can(me, "marketing", "excluir") && <ActionButton action={deleteRoteiro} fields={{ id: r.id }} label="Excluir" variant="danger" confirmMessage="Excluir este roteiro?" />}
+        </>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <RoteiroViewer content={r.content} model={r.model} fileName={fileName} />
         <Card className="self-start space-y-3 p-5 text-sm">

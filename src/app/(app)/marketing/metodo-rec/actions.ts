@@ -115,6 +115,24 @@ export async function generateRoteiro(_: FormState, formData: FormData): Promise
   });
 }
 
+/** Botão "Aprovado" da lista: marca o roteiro como aprovado; clicar de novo desfaz. */
+export async function toggleAprovarRoteiro(_: FormState, formData: FormData): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const id = String(formData.get("id") ?? "");
+    const r = await db.roteiro.findFirst({ where: { id, deletedAt: null } });
+    if (!r) return { message: "Roteiro não encontrado." };
+    const aprovar = !r.approvedAt;
+    await db.$transaction(async (tx) => {
+      await tx.roteiro.update({ where: { id }, data: { approvedAt: aprovar ? new Date() : null } });
+      await audit({ userId: me.id, action: "update", entity: "Roteiro", entityId: id, summary: aprovar ? `Aprovou o roteiro "${r.title}"` : `Tirou a aprovação do roteiro "${r.title}"` }, tx);
+    });
+    revalidatePath("/marketing/metodo-rec");
+    revalidatePath(`/marketing/metodo-rec/roteiros/${id}`);
+    return { ok: true };
+  });
+}
+
 export async function deleteRoteiro(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
   const me = await assertPermission("marketing", "excluir");
