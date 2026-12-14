@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pcmParaWav } from "@/lib/audio-wav";
+import { pcmParaWav } from "../src/lib/audio-wav";
 
 describe("pcmParaWav", () => {
   it("monta um WAV mono 16 bits com o cabeçalho certo", async () => {
