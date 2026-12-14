@@ -188,6 +188,10 @@ async function lerAte(res: Response, max: number) {
   return { data: out.buffer, cortado: total >= max };
 }
 
+/** O Instagram não entrega o arquivo de vídeos com música licenciada para nenhum sistema de fora (nem pela API oficial). */
+const AVISO_SEM_ARQUIVO =
+  "O Instagram não entrega o arquivo de vídeos com música licenciada para sistemas de fora. Grave a tela do celular com o som ligado enquanto o vídeo toca (ou baixe o vídeo) e clique em \"Enviar o vídeo\", logo abaixo da fala, que eu transcrevo.";
+
 export type Modelo = { url?: string; fala?: string; topic?: string; title?: string; aviso?: string; message?: string };
 
 type Alvo = { permalink: string; author?: string | null; hashtag?: string | null; igMediaId?: string | null; caption?: string | null; mediaType?: string | null };
@@ -213,7 +217,7 @@ async function modelar(alvo: Alvo): Promise<Modelo> {
         ? `Não achei este vídeo entre as publicações recentes de @${alvo.author} (a Meta só mostra as mais novas, e só de perfis comerciais ou de criador). Assista e cole a fala no campo do vídeo de referência.`
         : "Não sei de qual perfil é este vídeo. Cole a fala no campo do vídeo de referência.";
     } else if (tipo === "REELS") {
-      if (!post.mediaUrl) aviso = "O Instagram não liberou o arquivo deste vídeo (acontece com música licenciada). Assista e cole a fala no campo do vídeo de referência.";
+      if (!post.mediaUrl) aviso = AVISO_SEM_ARQUIVO;
       else {
         const res = await fetch(post.mediaUrl, { signal: AbortSignal.timeout(30_000) });
         if (!res.ok || !res.body) aviso = "Não consegui baixar o vídeo agora. Cole a fala no campo do vídeo de referência.";
@@ -230,17 +234,22 @@ async function modelar(alvo: Alvo): Promise<Modelo> {
     aviso = e instanceof IaError || e instanceof Error ? `${e.message} Cole a fala no campo do vídeo de referência.` : "Não consegui transcrever o vídeo. Cole a fala no campo do vídeo de referência.";
   }
 
-  if (!fala && !caption?.trim()) return { url: alvo.permalink, aviso };
+  return sugerir({ url: alvo.permalink, fala, caption, author: alvo.author, tipo, aviso });
+}
+
+/** Com a fala (ou a legenda), sugere tópico e título modelados. */
+async function sugerir({ url, fala, caption, author, tipo, aviso }: { url?: string; fala: string; caption: string | null; author?: string | null; tipo: string | null; aviso: string }): Promise<Modelo> {
+  if (!fala && !caption?.trim()) return { url, aviso };
   let sugestao: { topic?: string; title?: string } = {};
   try {
-    const { text } = await generateText({ prompt: modeloPrompt({ caption, fala, author: alvo.author, mediaType: tipo }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
+    const { text } = await generateText({ prompt: modeloPrompt({ caption, fala, author, mediaType: tipo }), maxTokens: 1200, effort: "low", timeoutMs: 60_000 });
     sugestao = parseModelo(text);
   } catch (e) {
     if (!(e instanceof IaError)) throw e;
     aviso = [aviso, e.message].filter(Boolean).join(" ");
   }
   const legenda = caption?.trim() ? `Legenda do post:\n${caption.trim().slice(0, 2000)}` : "";
-  return { url: alvo.permalink, fala: (fala || legenda).slice(0, 8000), topic: sugestao.topic, title: sugestao.title, aviso: aviso || undefined };
+  return { url, fala: (fala || legenda).slice(0, 8000), topic: sugestao.topic, title: sugestao.title, aviso: aviso || undefined };
 }
 
 /** "Modelar roteiro" de uma publicação do Radar REC. */
@@ -273,5 +282,34 @@ export async function prepararModeloLink(link: string, perfil = ""): Promise<Mod
     }
     if (!author && !hashtag) return { url: post.permalink, message: "Esse link não mostra de qual perfil é o vídeo. Volte na aba Modelar e informe também o @ do perfil." };
     return modelar({ permalink: post.permalink, author, hashtag, caption, igMediaId, mediaType: post.mediaType });
+  }) as Promise<Modelo>;
+}
+
+/** Áudio que o navegador tirou do vídeo enviado (WAV mono 16 kHz: 4 min ≈ 7,7 MB). */
+const AUDIO_MAX = 9 * 1024 * 1024;
+
+/**
+ * "Enviar o vídeo": quando o Instagram não entrega o arquivo (música licenciada), a pessoa grava a tela
+ * ou baixa o vídeo; o navegador tira só o áudio e aqui a IA grátis transcreve e sugere tópico e título.
+ */
+export async function modelarArquivo(fd: FormData): Promise<Modelo> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    if (!iaConfigured()) return { message: "A IA não está disponível neste endereço. No sistema publicado ela já vem ligada." };
+    const audio = fd.get("audio");
+    if (!(audio instanceof File) || audio.size === 0) return { message: "Escolha o vídeo para enviar." };
+    if (audio.size > AUDIO_MAX) return { message: "O áudio ficou grande demais. Envie um vídeo de até 4 minutos." };
+    const url = String(fd.get("url") ?? "").trim() || undefined;
+    let fala = "";
+    const aviso = fd.get("cortado") === "1" ? "O vídeo é longo: transcrevi só os primeiros 4 minutos." : "";
+    try {
+      fala = await transcribe(await audio.arrayBuffer());
+    } catch (e) {
+      console.error("Enviar o vídeo:", e instanceof Error ? e.message : e);
+      return { message: e instanceof Error ? `${e.message} Tente de novo ou cole a fala.` : "Não consegui transcrever o vídeo. Tente de novo ou cole a fala." };
+    }
+    if (!fala) return { message: "Não ouvi fala nesse vídeo (só música ou som baixo). Confira se gravou com o som ligado." };
+    const post = url ? parsePostUrl(url) : null;
+    return sugerir({ url, fala, caption: null, author: post?.author ?? null, tipo: "REELS", aviso });
   }) as Promise<Modelo>;
 }

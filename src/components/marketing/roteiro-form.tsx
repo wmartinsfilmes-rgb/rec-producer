@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Camera, FileText, NotebookPen, Sparkles, WandSparkles, X } from "lucide-react";
+import { Camera, FileText, NotebookPen, Sparkles, Upload, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { prepararModelo, prepararModeloLink } from "@/app/(app)/marketing/metodo-rec/radar/actions";
+import { modelarArquivo, prepararModelo, prepararModeloLink } from "@/app/(app)/marketing/metodo-rec/radar/actions";
+import { audioParaWav } from "@/lib/audio-wav";
 import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, GATILHOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
@@ -74,6 +75,37 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, mo
       .catch(() => setModeloMsg("Não consegui analisar o vídeo agora. Preencha os campos ou tente de novo."))
       .finally(() => setModelando(false));
   }, [vaiModelar, radarId, modeloLink]);
+
+  // "Enviar o vídeo": o navegador tira só o áudio (pequeno) e a IA transcreve. Serve para vídeo com música licenciada.
+  const [enviando, setEnviando] = useState<number>();
+  async function enviarVideo(itemId: number, url: string, file: File) {
+    setEnviando(itemId);
+    setModeloMsg(undefined);
+    try {
+      let audio: Awaited<ReturnType<typeof audioParaWav>>;
+      try {
+        audio = await audioParaWav(file);
+      } catch {
+        setModeloMsg("Não consegui ler o som desse arquivo. Envie um vídeo MP4 ou MOV (gravação de tela ou vídeo baixado).");
+        return;
+      }
+      const fd = new FormData();
+      fd.set("audio", audio.wav, "audio.wav");
+      fd.set("url", url);
+      if (audio.cortado) fd.set("cortado", "1");
+      const m = await modelarArquivo(fd);
+      if (m.fala) {
+        update(itemId, { note: m.fala });
+        if (m.topic) setTopic(m.topic);
+        if (m.title) setTitle(m.title);
+      }
+      setModeloMsg(m.message ?? m.aviso ?? (m.fala ? "Vídeo transcrito: a fala do vídeo de referência, o tópico e o título já estão preenchidos. Confira e clique em Gerar roteiro." : undefined));
+    } catch {
+      setModeloMsg("Não consegui transcrever o vídeo agora. Tente de novo ou cole a fala.");
+    } finally {
+      setEnviando(undefined);
+    }
+  }
 
   const add = (it: NewItem) => setItems((xs) => [...xs, { ...it, id: nextId.current++ }]);
   const update = (id: number, patch: Partial<Record<string, string>>) => setItems((xs) => xs.map((x) => (x.id === id ? ({ ...x, ...patch } as Item) : x)));
@@ -196,7 +228,13 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, mo
                   {x.kind === "INSTAGRAM" && (
                     <>
                       <Input aria-label="Link do Instagram" type="url" value={x.url} onChange={(e) => update(x.id, { url: e.target.value })} placeholder="https://www.instagram.com/reel/..." />
-                      <Textarea aria-label="Fala do vídeo de referência" rows={4} value={x.note} onChange={(e) => update(x.id, { note: e.target.value })} placeholder="Cole aqui a fala do vídeo (a IA não abre o Instagram). O roteiro vai modelar esse vídeo: mesma estrutura, trocando só o assunto." maxLength={8000} />
+                      <Textarea aria-label="Fala do vídeo de referência" rows={4} value={x.note} onChange={(e) => update(x.id, { note: e.target.value })} placeholder="Cole aqui a fala do vídeo, ou clique em Enviar o vídeo para a IA transcrever." maxLength={8000} />
+                      <label className={cn("inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm hover:bg-zinc-50 dark:border-zinc-700", (!ia || enviando !== undefined) && "pointer-events-none opacity-50")}>
+                        <Upload className="size-4" />{enviando === x.id ? "Transcrevendo o vídeo…" : "Enviar o vídeo"}
+                        <input type="file" accept="video/*,audio/*" className="sr-only" aria-label="Enviar o vídeo para transcrever" disabled={!ia || enviando !== undefined}
+                          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void enviarVideo(x.id, x.url, f); }} />
+                      </label>
+                      <p className="text-xs text-zinc-500">Gravação da tela do celular com som, ou o vídeo baixado. A IA ouve e escreve a fala aqui.</p>
                     </>
                   )}
                   {x.kind === "NOTA" && <Textarea aria-label="Nota de texto" rows={3} value={x.text} onChange={(e) => update(x.id, { text: e.target.value })} maxLength={5000} />}
@@ -250,7 +288,7 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, mo
 
       <FormMessage state={state} />
       <div className="flex justify-center">
-        <button type="submit" disabled={!ia || pending || modelando || funis.length === 0}
+        <button type="submit" disabled={!ia || pending || modelando || enviando !== undefined || funis.length === 0}
           className="inline-flex items-center gap-3 rounded-full bg-zinc-950 py-2 pl-2 pr-6 font-semibold text-white shadow-lg hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50">
           <span className="grid size-9 place-items-center rounded-full bg-white text-zinc-950"><Sparkles className="size-4" /></span>
           {pending ? "Gerando roteiro… (pode levar 1 minuto)" : "Gerar roteiro"}
