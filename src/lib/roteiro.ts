@@ -287,7 +287,7 @@ export function buildPrompt(input: RoteiroInput) {
   const pdfs = input.detalhes.filter((d) => d.kind === "PDF");
   if (insta.length || notas.length || pdfs.length) {
     lines.push("", "Detalhes para usar no roteiro:");
-    for (const d of insta) lines.push(`- Referência do Instagram: ${d.url}${d.note ? `\n  Fala do vídeo de referência:\n"""\n${d.note}\n"""` : " (fala não informada: você não consegue abrir o link)"}`);
+    for (const d of insta) lines.push(`- Referência do Instagram: ${d.url || "(sem link)"}${d.note ? `\n  Fala do vídeo de referência:\n"""\n${d.note}\n"""` : " (fala não informada: você não consegue abrir o link)"}`);
     for (const d of notas) lines.push(`- Nota: ${d.text}`);
     for (const d of pdfs) lines.push(`- PDF anexado: ${d.name} (use o conteúdo dele)`);
   }

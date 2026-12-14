@@ -38,7 +38,7 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
               <ul className="space-y-1">
                 {detalhes.map((d, i) => (
                   <li key={i} className="break-words">
-                    {d.kind === "INSTAGRAM" ? <a href={d.url} target="_blank" rel="noreferrer noopener" className="text-brand-600 hover:underline">{d.url}</a> : d.kind === "PDF" ? `PDF: ${d.name}` : `Nota: ${d.text}`}
+                    {d.kind === "INSTAGRAM" ? (d.url ? <a href={d.url} target="_blank" rel="noreferrer noopener" className="text-brand-600 hover:underline">{d.url}</a> : "Vídeo de referência (fala colada)") : d.kind === "PDF" ? `PDF: ${d.name}` : `Nota: ${d.text}`}
                   </li>
                 ))}
               </ul>

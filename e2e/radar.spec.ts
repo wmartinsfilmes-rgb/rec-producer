@@ -73,3 +73,16 @@ test("Método REC: aba Modelar abre o Novo roteiro com o vídeo de referência",
   await expect(page.getByLabel("Link do Instagram")).toHaveValue(`https://www.instagram.com/reel/M${CODE}/`);
   await expect(page.getByText("A IA não está disponível neste endereço. No sistema publicado ela já vem ligada.")).toBeVisible();
 });
+
+test("Método REC: aba Modelar com a narração colada (sem link)", async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto("/marketing/metodo-rec/modelar");
+  await page.getByRole("button", { name: "Modelar" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Cole o link do vídeo ou a narração.");
+  const fala = "Três passos para o cabelo crescer: primeiro, não lave com água quente. Segundo, massageie o couro cabeludo.";
+  await page.getByLabel("Narração do vídeo (se já tiver transcrito)").fill(fala);
+  await page.getByRole("button", { name: "Modelar" }).click();
+  await expect(page).toHaveURL(/\/marketing\/metodo-rec\/roteiros\/novo\?narracao=1$/);
+  await expect(page.getByLabel("Fala do vídeo de referência")).toHaveValue(fala);
+  await expect(page.getByLabel("Link do Instagram")).toHaveValue("");
+});

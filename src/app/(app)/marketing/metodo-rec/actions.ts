@@ -31,7 +31,9 @@ export async function inspire(kind: "topico" | "titulo", topic: string, title: s
 }
 
 const detalheSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("INSTAGRAM"), url: z.string().trim().regex(/^https:\/\/(www\.)?instagram\.com\/\S+$/i, "Use um link do Instagram (https://www.instagram.com/...)."), note: z.string().transform((v) => v.replace(/\r\n?/g, "\n")).pipe(z.string().trim().max(8000)).optional() }),
+  // Link opcional quando a fala foi colada (aba Modelar com a narração transcrita em outro lugar).
+  z.object({ kind: z.literal("INSTAGRAM"), url: z.string().trim().regex(/^(https:\/\/(www\.)?instagram\.com\/\S+)?$/i, "Use um link do Instagram (https://www.instagram.com/...)."), note: z.string().transform((v) => v.replace(/\r\n?/g, "\n")).pipe(z.string().trim().max(8000)).optional() })
+    .refine((d) => d.url || d.note, "Informe o link do Instagram ou a fala do vídeo de referência."),
   z.object({ kind: z.literal("NOTA"), text: z.string().trim().min(1, "Nota vazia.").max(5000) }),
 ]);
 
