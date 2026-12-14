@@ -19,7 +19,7 @@ export function ActionButton({
   fields: Record<string, string>;
   label: string;
   pendingText?: string;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "danger" | "success";
   confirmMessage?: string;
 }) {
   const [state, act, pending] = useActionState(action, undefined);

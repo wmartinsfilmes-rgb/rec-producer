@@ -823,6 +823,8 @@ model Roteiro {
   words              Int
   createdById        String?
   createdAt          DateTime          @default(now())
+  /// Quando o roteiro foi marcado como Aprovado (vazio = não aprovado)
+  approvedAt         DateTime?
   deletedAt          DateTime?
 
   @@index([createdAt])
