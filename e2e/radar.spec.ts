@@ -61,3 +61,15 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await expect(page.getByLabel("Link do Instagram")).toHaveValue(`https://www.instagram.com/reel/${CODE}/`);
   await expect(page.getByText("A IA não está disponível neste endereço. No sistema publicado ela já vem ligada.")).toBeVisible();
 });
+
+test("Método REC: aba Modelar abre o Novo roteiro com o vídeo de referência", async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto("/marketing/metodo-rec");
+  await page.getByRole("navigation", { name: "Método REC" }).getByRole("link", { name: "Modelar" }).click();
+  await expect(page).toHaveURL(/\/marketing\/metodo-rec\/modelar$/);
+  await page.getByLabel("Link do vídeo do Instagram").fill(`https://www.instagram.com/${PERFIL}/reel/M${CODE}/?igsh=x`);
+  await page.getByRole("button", { name: "Modelar" }).click();
+  await expect(page).toHaveURL(/\/marketing\/metodo-rec\/roteiros\/novo\?link=/);
+  await expect(page.getByLabel("Link do Instagram")).toHaveValue(`https://www.instagram.com/reel/M${CODE}/`);
+  await expect(page.getByText("A IA não está disponível neste endereço. No sistema publicado ela já vem ligada.")).toBeVisible();
+});

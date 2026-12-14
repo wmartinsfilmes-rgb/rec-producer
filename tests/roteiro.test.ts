@@ -60,6 +60,15 @@ describe("modelagem da referência", () => {
     expect(p).toContain("MODELAGEM DA REFERÊNCIA");
     expect(p).toContain("Fala fictícia de teste.");
   });
+  it("modelar = mesma fala com outras palavras: mesmo tamanho, sem marcadores e sem estruturas", () => {
+    const fala = Array.from({ length: 100 }, (_, i) => `palavra${i}`).join(" ");
+    const p = buildPrompt({ ...base, estruturas: ["ganchos"], detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/p/x/", note: fala }] });
+    expect(p).toContain("entre 90 e 110 palavras");
+    expect(p).toContain("os MESMOS passos");
+    expect(p).toContain("NÃO deixe lacunas");
+    expect(p).not.toContain("Estruturas do Método REC a aplicar");
+    expect(p).not.toContain("Duração:");
+  });
   it("sem a fala, não manda modelar", () => {
     const p = buildPrompt({ ...base, detalhes: [{ kind: "INSTAGRAM", url: "https://www.instagram.com/p/x/" }] });
     expect(p).not.toContain("MODELAGEM DA REFERÊNCIA");

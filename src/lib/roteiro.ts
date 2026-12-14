@@ -237,22 +237,49 @@ Regras obrigatórias de conteúdo do Método REC (valem para todo roteiro):
 3. Seja breve, sem encher linguiça: diga a mesma coisa com poucas palavras.
 Responda apenas com o roteiro, sem comentários antes ou depois.`;
 
-/** Referência com fala: o roteiro MODELA o vídeo (pedido do Wellington em 11/12), não cria um novo. */
-export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório). Modelar, para o Wellington, é usar o MESMO TEMA falado no vídeo de referência, mas de um jeito diferente. Não crie um roteiro novo só inspirado nela:
+/**
+ * Referência com fala: o roteiro MODELA o vídeo. Definição do Wellington (13/12, com exemplo): modelar é reescrever
+ * a MESMA fala, com o mesmo conteúdo na mesma ordem, trocando as palavras por sinônimos para não ficar o mesmo texto.
+ */
+export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório, vale mais que qualquer outra instrução deste pedido).
+Modelar, para o Wellington, é reescrever a fala do vídeo de referência com OUTRAS PALAVRAS (sinônimos e frases reescritas) para não ficar o mesmo texto, mantendo TODO o conteúdo:
+- Siga a fala da referência do começo ao fim, na MESMA ORDEM: mesmo gancho, mesma promessa, mesmo desafio, os MESMOS passos (mesma quantidade e o mesmo conteúdo de cada passo), as mesmas explicações, exemplos, números, valores, ressalvas e a mesma chamada final.
+- Reescreva frase por frase: troque a maioria das palavras por sinônimos e mude a construção da frase (ordem das palavras, voz, conectivos), no mesmo tom e ritmo. Nenhuma frase pode ficar igual ou quase igual à da referência; só nomes próprios, números e valores continuam iguais. Não resuma, não junte nem pule partes.
+- Não acrescente explicações, definições nem comentários que a referência não tem (a regra de explicar termos técnicos não vale aqui).
+- NÃO invente passos, dicas, produtos ou argumentos que não estão na referência, NÃO troque a ordem e NÃO deixe lacunas nem marcadores como "(coloque aqui ...)".
+- NÃO troque o assunto da referência pelo negócio do cliente: o perfil do cliente serve só para o tom de voz.
+- Tamanho: praticamente o mesmo número de palavras da fala da referência (a duração escolhida não vale aqui).
+- Ignore as estruturas, gatilhos e templates do Método REC que mudariam a ordem ou o conteúdo: o gancho e a retenção já vêm da referência.`;
+
+/**
+ * Jeito ANTERIOR de modelar (até 13/12): mesmo tema e mesma estrutura de blocos, dito de outro jeito, adaptado ao
+ * cliente, com marcadores "(coloque aqui ...)". Guardado para voltar se o Wellington preferir: troque MODELAGEM por
+ * MODELAGEM_POR_TEMA em buildPrompt e tire o "return" antecipado do modo modelagem (volta a usar estruturas e duração).
+ */
+export const MODELAGEM_POR_TEMA = `MODELAGEM DA REFERÊNCIA (obrigatório). Modelar, para o Wellington, é usar o MESMO TEMA falado no vídeo de referência, mas de um jeito diferente. Não crie um roteiro novo só inspirado nela:
 - Mantenha o tema e a ideia central da referência, adaptados ao tópico e ao título deste vídeo e ao perfil do cliente.
 - Divida a fala da referência em blocos (ex.: gancho, prova ou caso, desenvolvimento, quebra de objeção, virada, chamada) e reproduza os mesmos blocos, na mesma ordem e com o mesmo peso de cada um.
 - Mantenha o mesmo tipo de gancho, o mesmo ritmo de frases, os mesmos recursos (perguntas, contraste, listas, repetições) e o mesmo tipo de chamada final.
 - Diga de outro jeito: palavras, exemplos e ângulo novos. Não copie frases da referência palavra por palavra e não use dados, números, nomes ou casos dela como se fossem do cliente; onde a referência usa um caso ou número real, deixe um marcador entre parênteses, como (coloque aqui o seu caso), para o cliente inserir o dele.
 - As estruturas do Método REC abaixo se encaixam dentro dessa modelagem, sem mudar a ordem dos blocos.`;
 
+/** Número de palavras de um texto. */
+const palavras = (t: string) => t.split(/\s+/).filter(Boolean).length;
+
+
 export function buildPrompt(input: RoteiroInput) {
   const r = wordRange(input.seconds);
-  const estruturas = ESTRUTURAS.filter((e) => input.estruturas.includes(e.key));
+  const referencia = input.detalhes.filter((d): d is Extract<Detalhe, { kind: "INSTAGRAM" }> => d.kind === "INSTAGRAM" && !!d.note?.trim());
+  const modelando = referencia.length > 0;
+  const estruturas = modelando ? [] : ESTRUTURAS.filter((e) => input.estruturas.includes(e.key));
+  const nRef = referencia.reduce((n, d) => n + palavras(d.note!), 0);
   const lines = [
     `Tópico do vídeo: ${input.topic}`,
     `Título do vídeo: ${input.title}`,
-    funilPrompt(input.funis),
-    `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
+    modelando ? "O conteúdo vem da fala da referência abaixo; tópico e título são só um resumo dela." : funilPrompt(input.funis),
+    modelando
+      ? `Tamanho: a narração deve ter entre ${Math.round(nRef * 0.9)} e ${Math.round(nRef * 1.1)} palavras, o mesmo tamanho da fala da referência (sem contar títulos e indicações de cena).`
+      : `Duração: ${formatDuracao(input.seconds)}. A narração deve ter entre ${r.min} e ${r.max} palavras (sem contar títulos e indicações de cena).`,
   ];
   if (input.perfil) lines.unshift(perfilPrompt(input.perfil), "");
   const insta = input.detalhes.filter((d) => d.kind === "INSTAGRAM");
@@ -264,7 +291,10 @@ export function buildPrompt(input: RoteiroInput) {
     for (const d of notas) lines.push(`- Nota: ${d.text}`);
     for (const d of pdfs) lines.push(`- PDF anexado: ${d.name} (use o conteúdo dele)`);
   }
-  if (insta.some((d) => d.note)) lines.push("", MODELAGEM);
+  if (modelando) {
+    lines.push("", MODELAGEM);
+    return lines.join("\n");
+  }
   if (estruturas.length) {
     lines.push("", "Estruturas do Método REC a aplicar:");
     for (const e of estruturas) lines.push(`- ${e.label}: ${e.instrucoes}`);

@@ -58,6 +58,11 @@ export function parseProfiles(input: string) {
   return { valid, invalid };
 }
 
+/** Código da publicação no link do Instagram (/p/CODE, /reel/CODE); null se não for publicação. */
+export function codigoDoPost(url: string | null | undefined) {
+  return url?.match(/instagram\.com\/(?:[a-z0-9._]+\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]+)/i)?.[1] ?? null;
+}
+
 /** Link de publicação do Instagram → link limpo (sem parâmetros) e o tipo; null se não for publicação. */
 export function parsePostUrl(input: string) {
   const m = input.trim().match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:([a-z0-9._]+)\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
