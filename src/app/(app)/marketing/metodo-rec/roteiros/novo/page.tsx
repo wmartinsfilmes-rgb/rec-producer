@@ -8,7 +8,7 @@ import { parsePostUrl } from "@/lib/radar";
 
 export const metadata = { title: "Novo roteiro" };
 
-export default async function NovoRoteiroPage({ searchParams }: { searchParams: Promise<{ perfil?: string; ref?: string; radar?: string; link?: string; de?: string }> }) {
+export default async function NovoRoteiroPage({ searchParams }: { searchParams: Promise<{ perfil?: string; ref?: string; radar?: string; link?: string; de?: string; narracao?: string }> }) {
   await requirePermission("marketing", "criar");
   const sp = await searchParams;
   const perfis = await roteiroAlvos();
@@ -19,7 +19,7 @@ export default async function NovoRoteiroPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="Método REC" title="Novo roteiro" description={<Link href="/marketing/metodo-rec" className="text-brand-600 hover:underline">← Roteiros</Link>} />
-      <RoteiroForm ia={iaConfigured()} perfis={perfis} perfilInicial={inicial?.value} referencia={referencia} radarId={sp.radar?.slice(0, 40)} modeloLink={sp.link ? { link: sp.link.slice(0, 500), perfil: sp.de?.slice(0, 60) } : undefined} />
+      <RoteiroForm ia={iaConfigured()} perfis={perfis} perfilInicial={inicial?.value} referencia={referencia} radarId={sp.radar?.slice(0, 40)} modeloLink={sp.link || sp.narracao ? { link: (sp.link ?? "").slice(0, 500), perfil: sp.de?.slice(0, 60), narracao: sp.narracao === "1" } : undefined} />
     </>
   );
 }

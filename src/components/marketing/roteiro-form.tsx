@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Camera, FileText, NotebookPen, Sparkles, Upload, WandSparkles, X } from "lucide-react";
 import { generateRoteiro, inspire } from "@/app/(app)/marketing/metodo-rec/actions";
-import { modelarArquivo, prepararModelo, prepararModeloLink } from "@/app/(app)/marketing/metodo-rec/radar/actions";
+import { modelarArquivo, modelarTexto, prepararModelo, prepararModeloLink, type Modelo } from "@/app/(app)/marketing/metodo-rec/radar/actions";
 import { audioParaWav } from "@/lib/audio-wav";
+import { NARRACAO_KEY } from "./modelar-form";
 import { DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIS, GATILHOS, formatDuracao, formatWordRange } from "@/lib/roteiro";
 import { cn } from "@/lib/utils";
 import { Input, Textarea } from "../ui";
@@ -44,7 +45,7 @@ function InspireButton({ onClick, pending, disabled, label }: { onClick: () => v
 
 export type AlvoOption = { value: string; label: string; perfilId: string | null; semPerfil: boolean; clientId: string | null };
 
-export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, modeloLink }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string; radarId?: string; modeloLink?: { link: string; perfil?: string } }) {
+export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, modeloLink }: { ia: boolean; perfis: AlvoOption[]; perfilInicial?: string; referencia?: string; radarId?: string; modeloLink?: { link: string; perfil?: string; narracao?: boolean } }) {
   const [perfilId, setPerfilId] = useState(perfilInicial ?? "");
   const [state, action, pending] = useActionState(generateRoteiro, undefined);
   const [topic, setTopic] = useState("");
@@ -65,11 +66,21 @@ export function RoteiroForm({ ia, perfis, perfilInicial, referencia, radarId, mo
   useEffect(() => {
     if (!vaiModelar || pedido.current) return;
     pedido.current = true;
-    (radarId ? prepararModelo(radarId) : prepararModeloLink(modeloLink!.link, modeloLink!.perfil))
+    // Narração colada na aba Modelar: usa o texto dela (não transcreve o vídeo).
+    const colada = modeloLink?.narracao ? sessionStorage.getItem(NARRACAO_KEY) ?? "" : "";
+    if (modeloLink?.narracao) sessionStorage.removeItem(NARRACAO_KEY);
+    const pedidoModelo: Promise<Modelo> = radarId
+      ? prepararModelo(radarId)
+      : colada.trim()
+        ? modelarTexto(colada, modeloLink!.link).then((m) => ({ ...m, url: m.url ?? modeloLink!.link, fala: m.fala ?? colada }))
+        : modeloLink!.link
+          ? prepararModeloLink(modeloLink!.link, modeloLink!.perfil)
+          : Promise.resolve({ message: "A narração não chegou. Volte na aba Modelar e cole de novo." });
+    pedidoModelo
       .then((m) => {
         if (m.topic) setTopic(m.topic);
         if (m.title) setTitle(m.title);
-        if (m.url) setItems([{ kind: "INSTAGRAM", url: m.url, note: m.fala ?? "", id: 0 }]);
+        if (m.url !== undefined || m.fala) setItems([{ kind: "INSTAGRAM", url: m.url ?? "", note: m.fala ?? "", id: 0 }]);
         setModeloMsg(m.message ?? m.aviso);
       })
       .catch(() => setModeloMsg("Não consegui analisar o vídeo agora. Preencha os campos ou tente de novo."))

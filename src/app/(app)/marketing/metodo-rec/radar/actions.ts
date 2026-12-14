@@ -313,3 +313,15 @@ export async function modelarArquivo(fd: FormData): Promise<Modelo> {
     return sugerir({ url, fala, caption: null, author: post?.author ?? null, tipo: "REELS", aviso });
   }) as Promise<Modelo>;
 }
+
+/** Aba "Modelar" com a narração colada (transcrita em outro lugar): não baixa o vídeo, só sugere tópico e título. */
+export async function modelarTexto(texto: string, link = ""): Promise<Modelo> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    const fala = String(texto).trim().slice(0, 8000);
+    if (!fala) return { message: "Cole a narração do vídeo." };
+    const post = link ? parsePostUrl(String(link)) : null;
+    if (!iaConfigured()) return { url: post?.permalink, fala, message: "A IA não está disponível neste endereço. No sistema publicado ela já vem ligada." };
+    return sugerir({ url: post?.permalink, fala, caption: null, author: post?.author ?? null, tipo: "REELS", aviso: "" });
+  }) as Promise<Modelo>;
+}
