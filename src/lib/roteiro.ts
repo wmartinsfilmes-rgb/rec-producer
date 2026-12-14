@@ -244,7 +244,8 @@ Responda apenas com o roteiro, sem comentários antes ou depois.`;
 export const MODELAGEM = `MODELAGEM DA REFERÊNCIA (obrigatório, vale mais que qualquer outra instrução deste pedido).
 Modelar, para o Wellington, é reescrever a fala do vídeo de referência com OUTRAS PALAVRAS (sinônimos e frases reescritas) para não ficar o mesmo texto, mantendo TODO o conteúdo:
 - Siga a fala da referência do começo ao fim, na MESMA ORDEM: mesmo gancho, mesma promessa, mesmo desafio, os MESMOS passos (mesma quantidade e o mesmo conteúdo de cada passo), as mesmas explicações, exemplos, números, valores, ressalvas e a mesma chamada final.
-- Reescreva frase por frase com sinônimos e outra construção, no mesmo tom e ritmo. Pode ajustar uma palavra ou outra para soar natural, mas não resuma, não junte nem pule partes.
+- Reescreva frase por frase: troque a maioria das palavras por sinônimos e mude a construção da frase (ordem das palavras, voz, conectivos), no mesmo tom e ritmo. Nenhuma frase pode ficar igual ou quase igual à da referência; só nomes próprios, números e valores continuam iguais. Não resuma, não junte nem pule partes.
+- Não acrescente explicações, definições nem comentários que a referência não tem (a regra de explicar termos técnicos não vale aqui).
 - NÃO invente passos, dicas, produtos ou argumentos que não estão na referência, NÃO troque a ordem e NÃO deixe lacunas nem marcadores como "(coloque aqui ...)".
 - NÃO troque o assunto da referência pelo negócio do cliente: o perfil do cliente serve só para o tom de voz.
 - Tamanho: praticamente o mesmo número de palavras da fala da referência (a duração escolhida não vale aqui).
