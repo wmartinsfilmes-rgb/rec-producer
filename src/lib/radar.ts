@@ -134,7 +134,7 @@ ${headlineTemplatesPrompt()}
 
 Responda em português do Brasil, curto e direto, exatamente com estes títulos:
 Gatilho usado no post:
-(qual gatilho do Método REC a legenda usa: Recompensa, Mistério, Reconhecimento, Popularidade, Autoridade ou Disrupção; diga "nenhum claro" se for o caso)
+(qual gatilho do Método REC a legenda usa: Recompensa, Mistério, Reconhecimento, Popularidade, Autoridade, Disrupção ou Combo Method; diga "nenhum claro" se for o caso)
 Por que funcionou:
 (2 a 4 frases: gancho, tema, emoção, chamada para ação, uso de hashtags; diga se os números são altos ou baixos)
 Gancho que dá para copiar:

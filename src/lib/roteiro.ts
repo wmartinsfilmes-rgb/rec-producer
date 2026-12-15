@@ -13,6 +13,7 @@ export const GANCHOS_VIRAIS = `Comece direto com um gancho: a primeira frase pre
 • Popularidade: usa uma pessoa ou assunto popular e vira a leitura comum. Ex.: "O Trump não bloqueou os vistos porque odeia imigrantes. O motivo é muito mais sério." Bom para destravar o perfil.
 • Autoridade: parte da profissão ou de um resultado de quem fala. Ex.: "Produtos que eu jamais usaria na minha pele como dermatologista."; "Como agente de viagem, vou te falar a melhor data para comprar sua viagem."; "Depois de 1 ano sem furar a dieta, preciso falar sobre disciplina."
 • Disrupção: uma afirmação que contraria o senso comum. Ex.: "O Neymar não é pago para jogar futebol."
+• Combo Method (Adley Kinsman): o gancho junta duas coisas que normalmente não andam juntas, o que gera ao mesmo tempo uma lacuna de curiosidade e uma reação emocional, para segurar quase todo mundo nos primeiros 6 segundos. A curiosidade só é resolvida no final do vídeo (payoff). Forma: "[coisa A] + [coisa B que não combina com A]".
 Formas de escala: (1) repetir em outro vídeo um tema que já viralizou; (2) a estrutura "não é X, não é Y, não é Z", ex.: "O maior veneno para sua pele não é o sol, não é a idade e muito menos o excesso de maquiagem."
 Criação de headline por engenharia reversa: pegue um gancho viral de outra área e traga para o tema. Ex.: "Quem foi que decidiu que criança precisa estudar em tempo integral?" vira, para arquitetos, "Quem foi que decidiu que as casas deveriam deixar de ser assim e começar a ser assim?".
 Os exemplos acima são só inspiração de forma: adapte ao tema do vídeo, não copie as frases e não traga fatos, números ou afirmações dos exemplos para o roteiro.`;
@@ -27,18 +28,24 @@ export const GATILHOS: Gatilho[] = [
   { key: "popularidade", label: "Popularidade", description: "Usa uma pessoa ou assunto popular e vira a leitura comum." },
   { key: "autoridade", label: "Autoridade", description: "Parte da profissão ou de um resultado de quem fala." },
   { key: "disrupcao", label: "Disrupção", description: "Uma afirmação que contraria o senso comum." },
+  { key: "combo", label: "Combo Method", description: "Junta duas coisas que não combinam e gera curiosidade e emoção." },
 ];
 export const GATILHO_KEYS = GATILHOS.map((g) => g.key) as [string, ...string[]];
 /** Os gatilhos escolhidos ficam guardados em roteiros.structures como "gatilho:<chave>" (sem coluna nova). */
 export const GATILHO_PREFIXO = "gatilho:";
 
+/** Regra extra do Combo Method (Adley Kinsman): duas coisas que não combinam no gancho e o payoff só no final. */
+export const COMBO_METHOD_REGRA =
+  "COMBO METHOD: nos primeiros 6 segundos, o gancho junta duas coisas que normalmente não andam juntas (ligadas ao tema), criando ao mesmo tempo uma lacuna de curiosidade e uma reação emocional. Não explique a combinação no começo: o roteiro vai construindo até o final, e só no fim entrega o payoff que resolve a curiosidade do gancho.";
+
 export function gatilhosPrompt(keys: string[]) {
   const gs = GATILHOS.filter((g) => keys.includes(g.key));
   if (!gs.length) return null;
   const nomes = gs.map((g) => g.label).join(", ");
-  return gs.length === 1
+  const base = gs.length === 1
     ? `GATILHO ESCOLHIDO (obrigatório): o gancho e o roteiro usam o gatilho ${nomes}. Não use outro gatilho de gancho.`
     : `GATILHOS ESCOLHIDOS (obrigatório): use os gatilhos ${nomes}. O gancho combina estes gatilhos e o resto do roteiro reforça cada um deles. Não use outros gatilhos de gancho.`;
+  return keys.includes("combo") ? `${base}\n${COMBO_METHOD_REGRA}` : base;
 }
 
 export type Estrutura = { key: string; label: string; description: string; padrao: boolean; instrucoes: string };
