@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Copy, Download, Search, Sparkles, Trash2, X, Zap } from "lucide-react";
+import { Check, Copy, Search, Sparkles, Trash2, X, Zap } from "lucide-react";
 import { avaliar, BIO_MAX, contar, LINHAS, montarBio, NOME_MAX, separarLinhas, type OpcaoBio } from "@/lib/biopower";
-import { analisarPerfil, excluirBio, gerarOpcoes, puxarBioAtual, salvarBio } from "@/app/(app)/marketing/metodo-rec/biopower/actions";
+import { analisarPerfil, excluirBio, gerarOpcoes, salvarBio } from "@/app/(app)/marketing/metodo-rec/biopower/actions";
 import { cn } from "@/lib/utils";
 import { Button, Card, Field, Input } from "../ui";
 import { normalizeUsername } from "@/lib/instagram-discovery";
@@ -64,39 +64,26 @@ async function copiar(texto: string) {
   }
 }
 
-export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial, podePuxar, podeGerar, podeSalvar }: {
-  accountId: string; username: string; nicho: string | null; atual: Dados; podePuxar: boolean; podeGerar: boolean; podeSalvar: boolean;
+export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial, podeGerar, podeSalvar }: {
+  accountId: string; username: string; nicho: string | null; atual: Dados; podeGerar: boolean; podeSalvar: boolean;
 }) {
   const router = useRouter();
-  const [atual, setAtual] = useState(atualInicial);
+  const atual = atualInicial;
   const [nome, setNome] = useState("");
   const [linhas, setLinhas] = useState<[string, string, string]>(["", "", ""]);
   const [link, setLink] = useState(atualInicial.link);
   const [opcoes, setOpcoes] = useState<OpcaoBio[]>([]);
   const [msg, setMsg] = useState<{ tipo: "erro" | "ok"; texto: string }>();
-  const [ocupado, setOcupado] = useState<"puxar" | "gerar" | "salvar">();
+  const [ocupado, setOcupado] = useState<"gerar" | "salvar">();
   const [, startTransition] = useTransition();
 
   const bio = montarBio(linhas);
   const dados = { nome, bio, link };
-  const temAtual = !!(atual.bio || atual.nome);
 
   function usar(d: { nome: string; linhas: string[] }) {
     setNome(d.nome);
     setLinhas(separarLinhas(d.linhas.join("\n")));
     setMsg(undefined);
-  }
-
-  async function puxar() {
-    setOcupado("puxar");
-    setMsg(undefined);
-    const r = await puxarBioAtual(accountId);
-    setOcupado(undefined);
-    if (r.message) return setMsg({ tipo: "erro", texto: r.message });
-    setAtual({ nome: r.nome ?? "", bio: r.bio ?? "", link: r.link ?? "" });
-    if (r.link && !link) setLink(r.link);
-    if (r.info) setMsg({ tipo: "ok", texto: r.info });
-    startTransition(() => router.refresh());
   }
 
   async function gerar() {
@@ -127,26 +114,6 @@ export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial
   return (
     <div className="space-y-6">
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("rounded-lg border px-3 py-2 text-sm", msg.tipo === "erro" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>{msg.texto}</p>}
-
-      <Card className="p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-medium">Bio atual no Instagram</h2>
-          <div className="flex flex-wrap gap-2">
-            {podePuxar && <Button variant="secondary" onClick={puxar} disabled={!!ocupado}><Download className="size-4" />{ocupado === "puxar" ? "Puxando…" : "Puxar do Instagram"}</Button>}
-            {temAtual && <Button variant="secondary" onClick={() => { usar({ nome: atual.nome, linhas: atual.bio.split("\n") }); if (atual.link) setLink(atual.link); }} disabled={!!ocupado}>Levar para o editor</Button>}
-          </div>
-        </div>
-        {temAtual ? (
-          <div className="grid items-start gap-6 md:grid-cols-2">
-            <Previa dados={atual} username={username} />
-            <Avaliacao dados={atual} username={username} nicho={nicho} titulo="Avaliação da bio atual" />
-          </div>
-        ) : (
-          <p className="text-sm text-zinc-500">
-            {podePuxar ? "Ainda não temos a bio deste perfil no sistema. Clique em Puxar do Instagram (funciona com perfis comerciais ou de criador) ou monte uma nova abaixo." : "Ainda não temos a bio deste perfil no sistema. Monte uma nova abaixo."}
-          </p>
-        )}
-      </Card>
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

@@ -55,7 +55,6 @@ export default async function BioPowerPage({ searchParams }: { searchParams: Pro
         username={sel.username}
         nicho={nicho}
         atual={{ nome: conta.name ?? "", bio: conta.biography ?? "", link: conta.website ?? "" }}
-        podePuxar={can(me, "marketing", "editar")}
         podeGerar={iaConfigured() && can(me, "marketing", "criar")}
         podeSalvar={can(me, "marketing", "criar")}
       />
