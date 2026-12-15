@@ -8,7 +8,8 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { generateText, IaError } from "@/lib/ia";
-import { buildPrompt, countWords, GATILHO_KEYS, GATILHO_PREFIXO, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { buildPrompt, countWords, GATILHO_KEYS, GATILHO_PREFIXO, DURACAO_MAX, DURACAO_MIN, DURACAO_PASSO, ESTRUTURAS, FUNIL_KEYS, inspirePrompt, narrationOnly, perfilPrompt, SYSTEM_PROMPT, type Detalhe } from "@/lib/roteiro";
+import { HEADLINE_MAX, normalizar, parseHooks, promptHooks, type HeadlineHooks, type Hook } from "@/lib/hooks";
 import { assertPermission } from "@/lib/session";
 import { resolverAlvo } from "./alvos";
 
@@ -128,4 +129,48 @@ export async function deleteRoteiro(_: FormState, formData: FormData): Promise<F
   revalidatePath("/marketing/metodo-rec");
   redirect("/marketing/metodo-rec");
   });
+}
+
+type HooksRes = { message?: string; info?: string; headlines?: string[]; hooks?: Hook[]; ok?: boolean };
+
+/** Headline + hooks: a IA grátis escreve 3 headlines e 2 hooks de cada categoria a partir do roteiro pronto. Não salva nada. */
+export async function gerarHeadlineHooks(roteiroId: string): Promise<HooksRes> {
+  return guard(async () => {
+    await assertPermission("marketing", "criar");
+    const r = await db.roteiro.findFirst({ where: { id: roteiroId, deletedAt: null }, select: { title: true, topic: true, content: true, perfilId: true, instagramAccountId: true } });
+    if (!r) return { message: "Roteiro não encontrado." };
+    const alvo = await resolverAlvo(r.instagramAccountId ? `ig:${r.instagramAccountId}` : r.perfilId ?? "");
+    try {
+      const { text } = await generateText({
+        prompt: promptHooks({ titulo: r.title, topico: r.topic.slice(0, 2000), narracao: narrationOnly(r.content).slice(0, 8000), perfil: alvo?.perfil ? perfilPrompt(alvo.perfil) : null }),
+        maxTokens: 4096,
+        effort: "low",
+        timeoutMs: 90_000,
+      });
+      const out = parseHooks(text);
+      if (!out.hooks.length && !out.headlines.length) return { message: "A IA não devolveu hooks válidos. Tente de novo." };
+      return { ...out, info: "Confira e edite antes de salvar. O que estiver entre colchetes precisa de um dado real do cliente." };
+    } catch (e) {
+      if (e instanceof IaError) return { message: e.message };
+      throw e;
+    }
+  }) as Promise<HooksRes>;
+}
+
+/** Salva a headline e os hooks junto do roteiro (substitui os salvos antes; o histórico fica na auditoria). */
+export async function salvarHeadlineHooks(roteiroId: string, dados: HeadlineHooks): Promise<HooksRes> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "criar");
+    const r = await db.roteiro.findFirst({ where: { id: roteiroId, deletedAt: null }, select: { id: true, title: true, headlineHooks: true } });
+    if (!r) return { message: "Roteiro não encontrado." };
+    const d = normalizar(dados);
+    if (d.headline.length > HEADLINE_MAX) return { message: `A headline passa de ${HEADLINE_MAX} caracteres: encurte para caber na tela.` };
+    if (!d.headline && !d.hooks.length) return { message: "Escreva a headline ou pelo menos um hook." };
+    await db.$transaction(async (tx) => {
+      await tx.roteiro.update({ where: { id: r.id }, data: { headlineHooks: d } });
+      await audit({ userId: me.id, action: "update", entity: "Roteiro", entityId: r.id, summary: `Salvou headline + ${d.hooks.length} hook(s) do roteiro "${r.title}"`, before: r.headlineHooks ?? undefined, after: d }, tx);
+    });
+    revalidatePath(`/marketing/metodo-rec/roteiros/${r.id}`);
+    return { ok: true, info: "Headline e hooks salvos no roteiro." };
+  }) as Promise<HooksRes>;
 }

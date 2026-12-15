@@ -7,6 +7,9 @@ import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { RoteiroViewer } from "@/components/marketing/roteiro-viewer";
+import { HeadlineHooksEditor } from "@/components/marketing/headline-hooks";
+import { iaConfigured } from "@/lib/ia";
+import { normalizar } from "@/lib/hooks";
 import { deleteRoteiro } from "../../actions";
 
 export const metadata = { title: "Roteiro" };
@@ -25,7 +28,10 @@ export default async function RoteiroPage({ params }: { params: Promise<{ id: st
       <PageHeader eyebrow="Método REC" title={r.title} description={<Link href="/marketing/metodo-rec" className="text-brand-600 hover:underline">← Roteiros</Link>}
         actions={can(me, "marketing", "excluir") ? <ActionButton action={deleteRoteiro} fields={{ id: r.id }} label="Excluir" variant="danger" confirmMessage="Excluir este roteiro?" /> : undefined} />
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <RoteiroViewer content={r.content} model={r.model} fileName={fileName} />
+        <div className="min-w-0 space-y-6">
+          <RoteiroViewer content={r.content} model={r.model} fileName={fileName} />
+          <HeadlineHooksEditor roteiroId={r.id} inicial={normalizar(r.headlineHooks)} podeGerar={iaConfigured() && can(me, "marketing", "criar")} podeSalvar={can(me, "marketing", "criar")} />
+        </div>
         <Card className="self-start space-y-3 p-5 text-sm">
           <div><p className="eyebrow mb-1">Tópico</p><p className="whitespace-pre-wrap">{r.topic}</p></div>
           <div><p className="eyebrow mb-1">Etapa do funil</p><p>{funilLabels(r.funnels)}</p></div>
