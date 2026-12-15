@@ -822,6 +822,8 @@ model Roteiro {
   content            String
   model              String
   words              Int
+  /// Headline + hooks escolhidos para a abertura (src/lib/hooks.ts): { headline, hooks: [{ categoria, texto, escolhido }] }
+  headlineHooks      Json?
   createdById        String?
   createdAt          DateTime          @default(now())
   deletedAt          DateTime?
