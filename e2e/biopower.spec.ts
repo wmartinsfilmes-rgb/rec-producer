@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import http from "node:http";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -61,14 +62,6 @@ test("BioPower: avalia a bio atual, monta uma nova, salva e exclui", async ({ pa
     await page.getByRole("button", { name: "Levar para o editor" }).click();
     await expect(page.getByLabel(/Linha 2/)).toHaveValue("Gratidão #doces");
 
-    // analisar qualquer perfil colando a bio (sem busca)
-    const analise = page.getByRole("heading", { name: "Analisar qualquer perfil" }).locator("..");
-    if (!(await analise.getByLabel("Bio colada").isVisible())) await analise.getByText(/Cole a bio/).click();
-    await analise.getByLabel("Bio colada").fill("🍕 Pizzaria para quem mora no centro\nMassa de longa fermentação\n👇 Peça pelo link");
-    await analise.getByRole("button", { name: "Analisar" }).click();
-    await expect(page.getByTestId("analise")).toContainText("Avaliação da bio colada");
-    await expect(page.getByTestId("analise").getByTestId("nota")).toHaveText("100/100");
-
     page.once("dialog", (d) => d.accept());
     await lista.getByRole("button", { name: "Excluir bio" }).click();
     await expect(page.getByRole("list", { name: "Bios salvas" })).toHaveCount(0);
@@ -120,29 +113,44 @@ test("BioPower: gera 3 opções com IA e usa uma", async ({ page }) => {
   }
 });
 
-// Zernio SIMULADO: servidor com ZERNIO_API_KEY=chave-de-teste ZERNIO_API_URL=http://127.0.0.1:4015/api/v1 e E2E_IA=1.
-test("BioPower: analisa a bio de qualquer perfil pelo link", async ({ page }) => {
+/** Mesma cifra de src/lib/instagram.ts (chave do Zernio guardada na conta). */
+function cifrar(token: string) {
+  const key = createHash("sha256").update(`instagram:${process.env.BETTER_AUTH_SECRET}`).digest();
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([c.update(token, "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64")).join(".");
+}
+
+// Zernio SIMULADO: servidor com ZERNIO_API_URL=http://127.0.0.1:4015/api/v1 e E2E_IA=1.
+test("BioPower: analisa a bio de qualquer perfil pelo link, com a chave de um perfil cadastrado", async ({ page }) => {
   test.skip(process.env.E2E_IA !== "1", "rode com E2E_IA=1 e o Zernio simulado");
-  const urls: string[] = [];
+  await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_bp_zern'`);
+  await sql(`INSERT INTO instagram_accounts (id, "igUserId", username, fonte, "zernioAccountId", "tokenEnc", "tokenExpiresAt", "createdAt", "updatedAt")
+    VALUES ('e2e_bp_zern', 'ig_bp_z', 'produtora.bp', 'zernio', 'conta-ig-teste', $1, now() + interval '1 year', now(), now())`, [cifrar("chave-da-conta")]);
+  const pedidos: { url: string; auth?: string }[] = [];
   const zernio = http.createServer((req, res) => {
-    urls.push(decodeURIComponent(req.url!));
+    pedidos.push({ url: decodeURIComponent(req.url!), auth: req.headers.authorization });
     res.writeHead(200, { "content-type": "application/json" });
     if (req.url!.startsWith("/api/v1/accounts?") || req.url === "/api/v1/accounts")
-      return res.end(JSON.stringify({ accounts: [{ _id: "conta-ig-teste", platform: "instagram", username: "rec_teste", metadata: { loginMethod: "facebook_login" } }] }));
+      return res.end(JSON.stringify({ accounts: [{ _id: "conta-ig-teste", platform: "instagram", username: "produtora.bp", metadata: { loginMethod: "facebook_login" } }] }));
     res.end(JSON.stringify({ profile: { username: "padaria.ficticia", name: "Padaria Fictícia", biography: "Amante de pães 🍞🥐🥖\n#padaria", website: null }, media: [] }));
   });
   await new Promise<void>((r) => zernio.listen(4015, "127.0.0.1", r));
   try {
     await loginAdmin(page);
     await page.goto("/marketing/metodo-rec/biopower");
+    await expect(page.getByText(/Cole a bio/)).toHaveCount(0);
     await page.getByLabel("Link ou @ do Instagram").fill("https://www.instagram.com/padaria.ficticia/");
     await page.getByRole("button", { name: "Analisar" }).click();
     const a = page.getByTestId("analise");
     await expect(a).toContainText("Avaliação de @padaria.ficticia");
     await expect(a).toContainText("Amante de pães");
     await expect(a).toContainText("Sem hashtags");
-    expect(urls.some((u) => u.includes("business-discovery?username=padaria.ficticia"))).toBe(true);
+    const busca = pedidos.find((p) => p.url.includes("/accounts/conta-ig-teste/instagram/business-discovery?username=padaria.ficticia"));
+    expect(busca?.auth).toBe("Bearer chave-da-conta");
   } finally {
     zernio.close();
+    await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_bp_zern'`);
   }
 });
