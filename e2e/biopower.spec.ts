@@ -28,7 +28,7 @@ async function criar() {
   await sql(`INSERT INTO perfis_conteudo (id, "clientId", niche, audience, "createdAt", "updatedAt") VALUES ('e2e_bp_perfil', 'e2e_bp_cli', 'Doceria artesanal', 'Famílias do bairro', now(), now())`);
 }
 
-test("BioPower: avalia a bio atual, monta uma nova, salva e exclui", async ({ page }) => {
+test("BioPower: monta uma bio nova, salva e exclui", async ({ page }) => {
   await criar();
   try {
     await loginAdmin(page);
@@ -38,18 +38,16 @@ test("BioPower: avalia a bio atual, monta uma nova, salva e exclui", async ({ pa
     await page.getByTestId("perfil-picker").selectOption({ label: "@doceria.bio · Doceria Bio" });
     await expect(page.getByTestId("perfil-picker")).toHaveValue("e2e_bp_conta");
 
-    // bio atual: emoji demais, hashtag, frase vaga, sem link
-    await expect(page.getByText("Avaliação da bio atual")).toBeVisible();
-    const notaAtual = Number((await page.getByTestId("nota").first().textContent())!.replace("/100", ""));
-    expect(notaAtual).toBeLessThan(50);
+    // o quadro "Bio atual no Instagram" saiu (pedido do Wellington): a bio de um perfil se vê pela consulta do link
+    await expect(page.getByText("Bio atual no Instagram")).toHaveCount(0);
 
     await page.getByLabel("Nome (campo Nome do Instagram)").fill("Doceria Bio · Doceria Artesanal");
     await page.getByLabel(/Linha 1/).fill("🍰 Doceria artesanal para festas em família");
     await page.getByLabel(/Linha 2/).fill("Receitas da avó, feitas no dia");
     await page.getByLabel(/Linha 3/).fill("👇 Peça seu bolo pelo WhatsApp");
     await page.getByLabel("Link da bio").fill("https://wa.me/5500000000000");
-    await expect(page.getByTestId("nota").nth(1)).toHaveText("100/100");
-    await expect(page.getByTestId("previa").nth(1)).toContainText("Receitas da avó");
+    await expect(page.getByTestId("nota").first()).toHaveText("100/100");
+    await expect(page.getByTestId("previa").first()).toContainText("Receitas da avó");
 
     await page.getByRole("button", { name: "Salvar bio" }).click();
     await expect(page.getByText("Bio salva.")).toBeVisible();
@@ -57,10 +55,6 @@ test("BioPower: avalia a bio atual, monta uma nova, salva e exclui", async ({ pa
     await expect(lista).toContainText("Peça seu bolo pelo WhatsApp");
     const r = await sql(`SELECT nome, bio, link, nota FROM bios_instagram WHERE "accountId" = 'e2e_bp_conta' AND "deletedAt" IS NULL`);
     expect(r.rows).toEqual([{ nome: "Doceria Bio · Doceria Artesanal", bio: "🍰 Doceria artesanal para festas em família\nReceitas da avó, feitas no dia\n👇 Peça seu bolo pelo WhatsApp", link: "https://wa.me/5500000000000", nota: 100 }]);
-
-    // levar a atual para o editor
-    await page.getByRole("button", { name: "Levar para o editor" }).click();
-    await expect(page.getByLabel(/Linha 2/)).toHaveValue("Gratidão #doces");
 
     page.once("dialog", (d) => d.accept());
     await lista.getByRole("button", { name: "Excluir bio" }).click();

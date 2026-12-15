@@ -35,25 +35,6 @@ async function conta(id: string) {
   });
 }
 
-/** "Puxar do Instagram": lê nome, bio e link atuais do perfil público (Zernio / Business Discovery) e guarda na conta. */
-export async function puxarBioAtual(accountId: string): Res<{ nome?: string; bio?: string; link?: string }> {
-  return guard(async () => {
-    await assertPermission("marketing", "editar");
-    const a = await conta(accountId);
-    if (!a) return { message: "Perfil do Instagram não encontrado." };
-    try {
-      const p = await lerPerfil(a.username);
-      await db.instagramAccount.update({ where: { id: a.id }, data: { name: p.name || a.name, biography: p.biography || null, website: p.website || null } });
-      revalidatePath(PATH);
-      return { nome: p.name, bio: p.biography, link: p.website, info: p.biography ? `Bio atual de @${p.username} carregada.` : `@${p.username} está sem bio no Instagram.` };
-    } catch (e) {
-      const m = erroPerfil(e);
-      if (m) return { message: m };
-      throw e;
-    }
-  }) as Res<{ nome?: string; bio?: string; link?: string }>;
-}
-
 /** "Gerar 3 opções": a IA (grátis, Workers AI) escreve opções seguindo a fórmula de 3 linhas. */
 export async function gerarOpcoes(accountId: string, atual: { nome: string; bio: string; link: string }): Res<{ opcoes?: OpcaoBio[] }> {
   return guard(async () => {
