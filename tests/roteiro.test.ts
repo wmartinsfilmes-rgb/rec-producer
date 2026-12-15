@@ -97,4 +97,14 @@ describe("gatilhos escolhidos", () => {
     const dois = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], gatilhos: ["recompensa", "disrupcao"], detalhes: [] });
     expect(dois).toContain("use os gatilhos Recompensa, Disrupção.");
   });
+
+  it("Combo Method: duas coisas que não combinam no gancho e payoff no final", () => {
+    const livre = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], detalhes: [] });
+    expect(livre).toContain("Combo Method");
+    expect(livre).not.toContain("COMBO METHOD:");
+    const combo = buildPrompt({ topic: "T", title: "T", seconds: 60, funis: ["TOPO"], estruturas: [], gatilhos: ["combo"], detalhes: [] });
+    expect(combo).toContain("usam o gatilho Combo Method.");
+    expect(combo).toContain("COMBO METHOD:");
+    expect(combo).toContain("payoff");
+  });
 });
