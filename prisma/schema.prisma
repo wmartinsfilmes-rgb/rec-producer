@@ -709,6 +709,7 @@ model InstagramAccount {
   days            InstagramDay[]
   media           InstagramMedia[]
   roteiros        Roteiro[]
+  bios            BioInstagram[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -848,4 +849,22 @@ model PerfilConteudo {
   updatedAt     DateTime  @updatedAt
 
   @@map("perfis_conteudo")
+}
+
+/// BioPower (Método REC): bios do Instagram montadas para um perfil (nome de até 64 + bio de até 150 + link).
+model BioInstagram {
+  id          String           @id @default(cuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  nome        String
+  bio         String
+  link        String?
+  /// Nota da avaliação BioPower no momento em que foi salva (0 a 100)
+  nota        Int
+  createdById String?
+  createdAt   DateTime         @default(now())
+  deletedAt   DateTime?
+
+  @@index([accountId, createdAt])
+  @@map("bios_instagram")
 }
