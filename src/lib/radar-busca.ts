@@ -303,3 +303,29 @@ export async function acharPost(it: { igMediaId?: string | null; permalink: stri
   }
   return null;
 }
+
+export class PerfilIndisponivel extends Error {}
+
+/**
+ * Nome, bio e link públicos de um @ (BioPower), pelo mesmo caminho do Radar: Business Discovery do Zernio
+ * com as chaves de Perfis do Instagram. Só funciona com perfis comerciais ou de criador.
+ */
+export async function perfilPublicoPelasContas(username: string) {
+  const todas = await contas();
+  if (!todas.length) throw new PerfilIndisponivel("Nenhum Instagram cadastrado pelo Zernio. Cadastre um em Marketing > Instagram > Perfis (conectado no Zernio pelo login do Facebook).");
+  let erro = "";
+  for (const conta of todas) {
+    try {
+      const r = (await pedir(conta, `/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=12`, `@${username}`)) as {
+        profile?: { username?: string; name?: string | null; biography?: string | null; website?: string | null };
+      };
+      if (!r.profile) throw new FalhaConta(`A Meta não mostrou @${username}.`, false);
+      return { username: r.profile.username ?? username, name: r.profile.name ?? "", biography: r.profile.biography ?? "", website: r.profile.website ?? "" };
+    } catch (e) {
+      if (!(e instanceof FalhaConta)) throw e;
+      erro = e.message.replace(/ O radar tenta de novo sozinho\.$/, " Tente de novo em instantes.");
+      if (!e.tentarOutra) break;
+    }
+  }
+  throw new PerfilIndisponivel(erro);
+}

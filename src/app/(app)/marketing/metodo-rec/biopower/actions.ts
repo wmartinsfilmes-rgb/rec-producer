@@ -6,12 +6,27 @@ import { audit } from "@/lib/audit";
 import { avaliar, BIO_MAX, contar, NOME_MAX, parseOpcoes, promptBio, type OpcaoBio } from "@/lib/biopower";
 import { db } from "@/lib/db";
 import { generateText, IaError } from "@/lib/ia";
-import { DiscoveryError, fetchPerfilPublico } from "@/lib/instagram-discovery";
+import { DiscoveryError, discoveryConfigured, fetchPerfilPublico, normalizeUsername } from "@/lib/instagram-discovery";
+import { PerfilIndisponivel, perfilPublicoPelasContas } from "@/lib/radar-busca";
 import { ZERNIO } from "@/lib/instagram-perfis";
 import { assertPermission } from "@/lib/session";
 
 type Res<T = object> = Promise<T & { message?: string; info?: string }>;
 const PATH = "/marketing/metodo-rec/biopower";
+
+/** Perfil público: primeiro pelas chaves de Perfis do Instagram (como o Radar); sem nenhuma, pela chave geral ZERNIO_API_KEY, se houver. */
+async function lerPerfil(raw: string) {
+  const username = normalizeUsername(raw);
+  if (!username) throw new PerfilIndisponivel("Esse link não parece de um perfil do Instagram. Use algo como instagram.com/perfil ou @perfil.");
+  const temContas = (await db.instagramAccount.count({ where: { ...ZERNIO, zernioAccountId: { not: null } } })) > 0;
+  if (!temContas && discoveryConfigured()) {
+    const p = await fetchPerfilPublico(username);
+    return { username: p.username, name: p.name ?? "", biography: p.biography ?? "", website: p.website ?? "" };
+  }
+  return perfilPublicoPelasContas(username);
+}
+
+const erroPerfil = (e: unknown) => (e instanceof DiscoveryError || e instanceof PerfilIndisponivel ? e.message : null);
 
 async function conta(id: string) {
   return db.instagramAccount.findFirst({
@@ -27,12 +42,13 @@ export async function puxarBioAtual(accountId: string): Res<{ nome?: string; bio
     const a = await conta(accountId);
     if (!a) return { message: "Perfil do Instagram não encontrado." };
     try {
-      const p = await fetchPerfilPublico(a.username);
-      await db.instagramAccount.update({ where: { id: a.id }, data: { name: p.name ?? a.name, biography: p.biography ?? null, website: p.website ?? null } });
+      const p = await lerPerfil(a.username);
+      await db.instagramAccount.update({ where: { id: a.id }, data: { name: p.name || a.name, biography: p.biography || null, website: p.website || null } });
       revalidatePath(PATH);
-      return { nome: p.name ?? "", bio: p.biography ?? "", link: p.website ?? "", info: p.biography ? `Bio atual de @${p.username} carregada.` : `@${p.username} está sem bio no Instagram.` };
+      return { nome: p.name, bio: p.biography, link: p.website, info: p.biography ? `Bio atual de @${p.username} carregada.` : `@${p.username} está sem bio no Instagram.` };
     } catch (e) {
-      if (e instanceof DiscoveryError) return { message: e.message };
+      const m = erroPerfil(e);
+      if (m) return { message: m };
       throw e;
     }
   }) as Res<{ nome?: string; bio?: string; link?: string }>;
@@ -113,10 +129,11 @@ export async function analisarPerfil(raw: string): Res<{ perfil?: { username: st
   return guard(async () => {
     await assertPermission("marketing", "ver");
     try {
-      const p = await fetchPerfilPublico(raw.slice(0, 300));
-      return { perfil: { username: p.username, nome: p.name ?? "", bio: p.biography ?? "", link: p.website ?? "" } };
+      const p = await lerPerfil(raw.slice(0, 300));
+      return { perfil: { username: p.username, nome: p.name, bio: p.biography, link: p.website } };
     } catch (e) {
-      if (e instanceof DiscoveryError) return { message: e.message };
+      const m = erroPerfil(e);
+      if (m) return { message: m };
       throw e;
     }
   }) as Res<{ perfil?: { username: string; nome: string; bio: string; link: string } }>;
