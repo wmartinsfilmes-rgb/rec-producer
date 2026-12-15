@@ -281,7 +281,7 @@ export function AnalisarPerfil({ podeBuscar }: { podeBuscar: boolean }) {
   }
 
   return (
-    <Card className="mt-6 p-5">
+    <Card className="mb-6 p-5">
       <h2 className="mb-1 flex items-center gap-2 text-lg font-medium"><Search className="size-5 text-accent-500" />Analisar qualquer perfil</h2>
       <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">Cole o link ou o @ de qualquer Instagram (empresa ou pessoa) para ver a nota da bio. Nada é salvo.</p>
       <form onSubmit={analisar} className="space-y-3">
