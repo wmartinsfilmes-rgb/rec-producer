@@ -75,10 +75,15 @@ export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial
   const [opcoes, setOpcoes] = useState<OpcaoBio[]>([]);
   const [msg, setMsg] = useState<{ tipo: "erro" | "ok"; texto: string }>();
   const [ocupado, setOcupado] = useState<"gerar" | "salvar">();
+  const [base, setBase] = useState<Consultado>();
   const [, startTransition] = useTransition();
 
   const bio = montarBio(linhas);
   const dados = { nome, bio, link };
+  // Com um perfil consultado como base, a prévia e a avaliação usam o @ dele.
+  const outroPerfil = !!base && base.username.toLowerCase() !== username.toLowerCase();
+  const userPrevia = base?.username ?? username;
+  const nichoAval = outroPerfil ? null : nicho;
 
   function usar(d: { nome: string; linhas: string[] }) {
     setNome(d.nome);
@@ -86,10 +91,24 @@ export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial
     setMsg(undefined);
   }
 
-  async function gerar() {
+  /** Vem de "Analisar qualquer perfil": leva nome, bio e link para a Nova bio e, se pedido, já gera as opções. */
+  function usarConsultado(p: Consultado, gerarJa: boolean) {
+    setBase(p);
+    setNome(p.nome);
+    setLinhas(separarLinhas(p.bio));
+    setLink(p.link);
+    setOpcoes([]);
+    setMsg(undefined);
+    document.getElementById("nova-bio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (gerarJa) void gerar(p);
+  }
+
+  async function gerar(b: Consultado | undefined = base) {
     setOcupado("gerar");
     setMsg(undefined);
-    const r = await gerarOpcoes(accountId, { nome: nome || atual.nome, bio: bio || atual.bio, link: link || atual.link });
+    const r = b
+      ? await gerarOpcoes(accountId, { nome: b.nome, bio: b.bio, link: b.link }, b)
+      : await gerarOpcoes(accountId, { nome: nome || atual.nome, bio: bio || atual.bio, link: link || atual.link });
     setOcupado(undefined);
     if (r.message) return setMsg({ tipo: "erro", texto: r.message });
     setOpcoes(r.opcoes ?? []);
@@ -113,23 +132,31 @@ export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial
 
   return (
     <div className="space-y-6">
+      <AnalisarPerfil onUsar={podeGerar || podeSalvar ? usarConsultado : undefined} podeGerar={podeGerar} ocupado={ocupado === "gerar"} />
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("rounded-lg border px-3 py-2 text-sm", msg.tipo === "erro" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>{msg.texto}</p>}
 
-      <Card className="p-5">
+      <Card className="scroll-mt-4 p-5" id="nova-bio">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-medium"><Zap className="size-5 text-accent-500" />Nova bio</h2>
-          {podeGerar && <Button variant="secondary" onClick={gerar} disabled={!!ocupado}><Sparkles className="size-4" />{ocupado === "gerar" ? "Escrevendo… (até 1 min)" : "Gerar 3 opções com IA"}</Button>}
+          {podeGerar && <Button variant="secondary" onClick={() => gerar()} disabled={!!ocupado}><Sparkles className="size-4" />{ocupado === "gerar" ? "Escrevendo… (até 1 min)" : "Gerar 3 opções com IA"}</Button>}
         </div>
+
+        {base && (
+          <p className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:border-brand-800 dark:bg-brand-900 dark:text-brand-100" data-testid="base">
+            <span>Base: bio de <b>@{base.username}</b> (consultada pelo link). A IA escreve a partir dela.</span>
+            <button type="button" className="ml-auto text-xs underline" onClick={() => { setBase(undefined); setOpcoes([]); }}>Voltar para @{username}</button>
+          </p>
+        )}
 
         {opcoes.length > 0 && (
           <div className="mb-6 grid gap-3 md:grid-cols-3" aria-label="Opções da IA">
             {opcoes.map((o, i) => {
               const d = { nome: o.nome, bio: montarBio(o.linhas), link };
-              const { nota } = avaliar({ ...d, username, palavraChave: nicho });
+              const { nota } = avaliar({ ...d, username: userPrevia, palavraChave: nichoAval });
               return (
                 <div key={i} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" data-testid="opcao">
                   <div className="flex items-center justify-between text-xs text-zinc-500"><span>Opção {i + 1} · {contar(d.bio)}/{BIO_MAX}</span><span className={cn("font-mono font-semibold", corNota(nota))}>{nota}/100</span></div>
-                  <Previa dados={d} username={username} />
+                  <Previa dados={d} username={userPrevia} />
                   <Button variant="secondary" onClick={() => usar(o)}>Usar esta</Button>
                 </div>
               );
@@ -161,8 +188,8 @@ export function BioPowerEditor({ accountId, username, nicho, atual: atualInicial
             </div>
           </div>
           <div className="space-y-5">
-            <Previa dados={dados} username={username} />
-            <Avaliacao dados={dados} username={username} nicho={nicho} titulo="Avaliação BioPower" />
+            <Previa dados={dados} username={userPrevia} />
+            <Avaliacao dados={dados} username={userPrevia} nicho={nichoAval} titulo="Avaliação BioPower" />
           </div>
         </div>
       </Card>
@@ -223,9 +250,11 @@ export function BiosSalvas({ bios, podeExcluir }: { bios: { id: string; nome: st
 }
 
 /** "Analisar qualquer perfil": cola o link ou o @ de qualquer Instagram e vê a avaliação da bio (nada é salvo). */
-export function AnalisarPerfil() {
+type Consultado = { username: string; nome: string; bio: string; link: string };
+
+export function AnalisarPerfil({ onUsar, podeGerar = false, ocupado: gerando = false }: { onUsar?: (p: Consultado, gerar: boolean) => void; podeGerar?: boolean; ocupado?: boolean }) {
   const [alvo, setAlvo] = useState("");
-  const [res, setRes] = useState<{ username: string; nome: string; bio: string; link: string }>();
+  const [res, setRes] = useState<Consultado>();
   const [erro, setErro] = useState<string>();
   const [ocupado, setOcupado] = useState(false);
 
@@ -256,6 +285,12 @@ export function AnalisarPerfil() {
         <div className="mt-5 grid items-start gap-6 md:grid-cols-2" data-testid="analise">
           <Previa dados={res} username={res.username} />
           <Avaliacao dados={res} username={res.username} nicho={null} titulo={`Avaliação de @${res.username}`} />
+        </div>
+      )}
+      {res && onUsar && (
+        <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          <Button variant="secondary" onClick={() => onUsar(res, false)}>Levar para a Nova bio</Button>
+          {podeGerar && <Button onClick={() => onUsar(res, true)} disabled={gerando}><Sparkles className="size-4" />{gerando ? "Escrevendo… (até 1 min)" : `Gerar opções com IA para @${res.username}`}</Button>}
         </div>
       )}
     </Card>

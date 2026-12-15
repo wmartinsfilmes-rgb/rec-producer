@@ -36,15 +36,28 @@ async function conta(id: string) {
 }
 
 /** "Gerar 3 opções": a IA (grátis, Workers AI) escreve opções seguindo a fórmula de 3 linhas. */
-export async function gerarOpcoes(accountId: string, atual: { nome: string; bio: string; link: string }): Res<{ opcoes?: OpcaoBio[] }> {
+/**
+ * "Gerar 3 opções": a IA (grátis, Workers AI) escreve opções seguindo a fórmula de 3 linhas.
+ * Com `base` (perfil consultado em "Analisar qualquer perfil"), a IA escreve para aquele @ a partir da bio dele;
+ * o perfil de conteúdo do cliente só entra se o @ consultado for o do perfil escolhido.
+ */
+export async function gerarOpcoes(accountId: string, atual: { nome: string; bio: string; link: string }, base?: { username: string; nome: string; bio: string; link: string }): Res<{ opcoes?: OpcaoBio[] }> {
   return guard(async () => {
     await assertPermission("marketing", "criar");
     const a = await conta(accountId);
     if (!a) return { message: "Perfil do Instagram não encontrado." };
-    const perfil = a.client?.perfilConteudo ?? null;
+    const baseUser = base ? normalizeUsername(base.username) : null;
+    const outro = !!baseUser && baseUser !== a.username.toLowerCase();
+    const perfil = outro ? null : a.client?.perfilConteudo ?? null;
     try {
       const { text } = await generateText({
-        prompt: promptBio({
+        prompt: promptBio(outro ? {
+          username: baseUser!,
+          nomeAtual: (base!.nome || atual.nome).trim().slice(0, 120),
+          bioAtual: (base!.bio || atual.bio).trim().slice(0, 600),
+          link: (base!.link || atual.link).trim().slice(0, 300),
+          perfil: null,
+        } : {
           username: a.username,
           cliente: a.client ? a.client.tradeName || a.client.name : null,
           nomeAtual: atual.nome.trim().slice(0, 120) || a.name,
@@ -58,6 +71,7 @@ export async function gerarOpcoes(accountId: string, atual: { nome: string; bio:
       });
       const opcoes = parseOpcoes(text);
       if (!opcoes.length) return { message: "A IA não devolveu opções válidas. Tente de novo." };
+      if (outro) return { opcoes, info: `A IA escreveu a partir da bio de @${baseUser}. Confira antes de usar.` };
       return { opcoes, info: perfil ? undefined : "Este perfil não tem perfil de conteúdo cadastrado (aba Perfis), então a IA usou só o @, o nome e a bio atual. Confira antes de usar." };
     } catch (e) {
       if (e instanceof IaError) return { message: e.message };

@@ -48,7 +48,6 @@ export default async function BioPowerPage({ searchParams }: { searchParams: Pro
           <p className="text-sm text-zinc-500">Dica: cadastre o nicho deste cliente na aba <Link href="/marketing/metodo-rec/perfis/novo" className="text-brand-700 hover:underline">Perfis</Link> para a avaliação e a IA ficarem mais certeiras.</p>
         )}
       </div>
-      <AnalisarPerfil />
       <BioPowerEditor
         key={sel.id}
         accountId={sel.id}
