@@ -28,7 +28,7 @@ export default async function BioPowerPage({ searchParams }: { searchParams: Pro
         <Card className="p-5 text-sm text-zinc-600">
           Nenhum perfil do Instagram cadastrado ainda. Cadastre em <Link href="/marketing/instagram/perfis" className="text-brand-700 hover:underline">Marketing › Instagram › Perfis do Instagram</Link> e volte aqui.
         </Card>
-        <AnalisarPerfil podeBuscar={discoveryConfigured()} />
+        <div className="mt-6"><AnalisarPerfil podeBuscar={discoveryConfigured()} /></div>
       </>
     );
   }
@@ -49,6 +49,7 @@ export default async function BioPowerPage({ searchParams }: { searchParams: Pro
           <p className="text-sm text-zinc-500">Dica: cadastre o nicho deste cliente na aba <Link href="/marketing/metodo-rec/perfis/novo" className="text-brand-700 hover:underline">Perfis</Link> para a avaliação e a IA ficarem mais certeiras.</p>
         )}
       </div>
+      <AnalisarPerfil podeBuscar={discoveryConfigured()} />
       <BioPowerEditor
         key={sel.id}
         accountId={sel.id}
@@ -59,7 +60,6 @@ export default async function BioPowerPage({ searchParams }: { searchParams: Pro
         podeGerar={iaConfigured() && can(me, "marketing", "criar")}
         podeSalvar={can(me, "marketing", "criar")}
       />
-      <AnalisarPerfil podeBuscar={discoveryConfigured()} />
       <BiosSalvas
         podeExcluir={can(me, "marketing", "excluir")}
         bios={bios.map((b) => ({ id: b.id, nome: b.nome, bio: b.bio, link: b.link, nota: avaliar({ nome: b.nome, bio: b.bio, link: b.link, username: sel.username, palavraChave: nicho }).nota, quando: formatDateTime(b.createdAt) }))}
