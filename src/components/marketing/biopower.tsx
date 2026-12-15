@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Copy, Download, Sparkles, Trash2, X, Zap } from "lucide-react";
+import { Check, Copy, Download, Search, Sparkles, Trash2, X, Zap } from "lucide-react";
 import { avaliar, BIO_MAX, contar, LINHAS, montarBio, NOME_MAX, separarLinhas, type OpcaoBio } from "@/lib/biopower";
-import { excluirBio, gerarOpcoes, puxarBioAtual, salvarBio } from "@/app/(app)/marketing/metodo-rec/biopower/actions";
+import { analisarPerfil, excluirBio, gerarOpcoes, puxarBioAtual, salvarBio } from "@/app/(app)/marketing/metodo-rec/biopower/actions";
 import { cn } from "@/lib/utils";
-import { Button, Card, Field, Input } from "../ui";
+import { Button, Card, Field, Input, Textarea } from "../ui";
+import { normalizeUsername } from "@/lib/instagram-discovery";
 
 type Dados = { nome: string; bio: string; link: string };
 
@@ -15,8 +16,8 @@ function corNota(n: number) {
 }
 
 /** Nota + lista das regras do BioPower (verde = cumpre, vermelho = falta). */
-function Avaliacao({ dados, username, nicho, titulo }: { dados: Dados; username: string; nicho: string | null; titulo: string }) {
-  const { checagens, nota } = avaliar({ ...dados, username, palavraChave: nicho });
+function Avaliacao({ dados, username, nicho, titulo, soTexto }: { dados: Dados; username: string; nicho: string | null; titulo: string; soTexto?: boolean }) {
+  const { checagens, nota } = avaliar({ ...dados, username, palavraChave: nicho, soTexto });
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -250,6 +251,57 @@ export function BiosSalvas({ bios, podeExcluir }: { bios: { id: string; nome: st
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** "Analisar qualquer perfil": cola o link ou o @ de qualquer Instagram (ou a bio, se o perfil for pessoal/privado) e vê a avaliação. */
+export function AnalisarPerfil({ podeBuscar }: { podeBuscar: boolean }) {
+  const [alvo, setAlvo] = useState("");
+  const [colada, setColada] = useState("");
+  const [res, setRes] = useState<{ username: string; nome: string; bio: string; link: string; soTexto?: boolean }>();
+  const [erro, setErro] = useState<string>();
+  const [ocupado, setOcupado] = useState(false);
+
+  async function analisar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(undefined);
+    const bio = colada.replace(/\r\n?/g, "\n").trim();
+    if (bio) {
+      // Bio colada: avalia só o texto (nome e link não vêm junto e ficam fora da nota).
+      return setRes({ username: normalizeUsername(alvo) ?? "perfil", nome: "", bio, link: "", soTexto: true });
+    }
+    if (!alvo.trim()) return setErro(podeBuscar ? "Cole o link ou o @ do perfil." : "Cole a bio do perfil.");
+    if (!normalizeUsername(alvo)) return setErro("Esse link não parece de um perfil do Instagram. Use algo como instagram.com/perfil ou @perfil.");
+    setOcupado(true);
+    const r = await analisarPerfil(alvo);
+    setOcupado(false);
+    if (r.message) return setErro(`${r.message} Se quiser, cole a bio no campo abaixo.`);
+    setRes(r.perfil);
+  }
+
+  return (
+    <Card className="mt-6 p-5">
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-medium"><Search className="size-5 text-accent-500" />Analisar qualquer perfil</h2>
+      <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">Cole o link ou o @ de qualquer Instagram (empresa ou pessoa) para ver a nota da bio. Nada é salvo.</p>
+      <form onSubmit={analisar} className="space-y-3">
+        {erro && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{erro}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Input aria-label="Link ou @ do Instagram" value={alvo} onChange={(e) => setAlvo(e.target.value)} placeholder="https://www.instagram.com/perfil ou @perfil" maxLength={300} className="min-w-64 flex-1" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <Button type="submit" disabled={ocupado}>{ocupado ? "Analisando…" : "Analisar"}</Button>
+        </div>
+        <details className="text-sm" open={!podeBuscar}>
+          <summary className="cursor-pointer text-zinc-600">{podeBuscar ? "Perfil pessoal ou privado? Cole a bio" : "Cole a bio do perfil"}</summary>
+          <Textarea aria-label="Bio colada" className="mt-2" rows={4} maxLength={600} value={colada} onChange={(e) => setColada(e.target.value)} placeholder="Cole aqui o texto da bio, com as quebras de linha." />
+          <p className="mt-1 text-xs text-zinc-500">{podeBuscar ? "O Instagram só libera a bio de perfis comerciais ou de criador. Com a bio colada, o sistema avalia o texto e não busca nada." : "A busca automática pelo @ ainda não está ligada neste sistema."}</p>
+        </details>
+      </form>
+      {res && (
+        <div className="mt-5 grid items-start gap-6 md:grid-cols-2" data-testid="analise">
+          <Previa dados={res} username={res.username} />
+          <Avaliacao dados={res} username={res.username} nicho={null} titulo={res.soTexto ? "Avaliação da bio colada" : `Avaliação de @${res.username}`} soTexto={res.soTexto} />
+        </div>
+      )}
     </Card>
   );
 }

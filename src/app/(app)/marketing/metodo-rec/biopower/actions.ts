@@ -107,3 +107,17 @@ export async function excluirBio(id: string): Res<{ ok?: boolean }> {
     return { ok: true };
   }) as Res<{ ok?: boolean }>;
 }
+
+/** "Analisar qualquer perfil": lê nome, bio e link públicos de qualquer @ (perfil comercial ou de criador). Não guarda nada. */
+export async function analisarPerfil(raw: string): Res<{ perfil?: { username: string; nome: string; bio: string; link: string } }> {
+  return guard(async () => {
+    await assertPermission("marketing", "ver");
+    try {
+      const p = await fetchPerfilPublico(raw.slice(0, 300));
+      return { perfil: { username: p.username, nome: p.name ?? "", bio: p.biography ?? "", link: p.website ?? "" } };
+    } catch (e) {
+      if (e instanceof DiscoveryError) return { message: e.message };
+      throw e;
+    }
+  }) as Res<{ perfil?: { username: string; nome: string; bio: string; link: string } }>;
+}

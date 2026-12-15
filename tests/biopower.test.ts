@@ -57,3 +57,12 @@ describe("BioPower", () => {
     expect(separarLinhas("um\ndois\ntrês\nquatro")).toEqual(["um", "dois", "três quatro"]);
   });
 });
+
+describe("BioPower: bio colada", () => {
+  it("sem nome e link, esses itens ficam fora da nota", () => {
+    const r = avaliar({ nome: "", bio: "🥗 Nutricionista para corredores\nPlanos que cabem na rotina\n👇 Agende sua consulta", soTexto: true });
+    expect(r.checagens.map((c) => c.key)).not.toContain("nome-palavra");
+    expect(r.checagens.map((c) => c.key)).not.toContain("link");
+    expect(r.nota).toBe(100);
+  });
+});

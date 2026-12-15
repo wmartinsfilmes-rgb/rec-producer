@@ -50,7 +50,7 @@ const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCas
 
 export type Checagem = { key: string; label: string; ok: boolean; dica: string };
 
-export type Entrada = { nome: string; bio: string; link?: string | null; username?: string; palavraChave?: string | null };
+export type Entrada = { nome: string; bio: string; link?: string | null; username?: string; palavraChave?: string | null; /** bio colada sem o nome e o link: esses itens ficam fora da nota */ soTexto?: boolean };
 
 /** Palavras do nicho (do perfil de conteúdo) que valem como palavra-chave: tira as curtinhas e as comuns. */
 export function palavrasDoNicho(nicho?: string | null) {
@@ -60,7 +60,7 @@ export function palavrasDoNicho(nicho?: string | null) {
 }
 
 /** Avaliação BioPower: cada item é uma regra do guia. A nota é a porcentagem de itens cumpridos. */
-export function avaliar({ nome, bio, link, username, palavraChave }: Entrada): { checagens: Checagem[]; nota: number } {
+export function avaliar({ nome, bio, link, username, palavraChave, soTexto }: Entrada): { checagens: Checagem[]; nota: number } {
   const linhas = bio.split("\n").map((l) => l.trim()).filter(Boolean);
   const nomeS = sem(nome);
   const bioS = sem(bio);
@@ -88,8 +88,9 @@ export function avaliar({ nome, bio, link, username, palavraChave }: Entrada): {
     { key: "vaga", label: "Sem frase motivacional ou vaga", ok: !vaga, dica: vaga ? `"${vaga}" não diz o que o perfil entrega. Troque por algo concreto.` : "Ok." },
     { key: "link", label: "Tem link", ok: !!link?.trim(), dica: "A bio ganha o clique, mas quem converte é a página do link. Coloque o link (WhatsApp, agenda, site)." },
   ];
-  const nota = Math.round((checagens.filter((c) => c.ok).length / checagens.length) * 100);
-  return { checagens, nota };
+  const lista = soTexto ? checagens.filter((c) => !["nome-tamanho", "nome-palavra", "link"].includes(c.key)) : checagens;
+  const nota = Math.round((lista.filter((c) => c.ok).length / lista.length) * 100);
+  return { checagens: lista, nota };
 }
 
 export type OpcaoBio = { nome: string; linhas: string[] };
