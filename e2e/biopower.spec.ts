@@ -28,6 +28,32 @@ async function criar() {
   await sql(`INSERT INTO perfis_conteudo (id, "clientId", niche, audience, "createdAt", "updatedAt") VALUES ('e2e_bp_perfil', 'e2e_bp_cli', 'Doceria artesanal', 'Famílias do bairro', now(), now())`);
 }
 
+/** IA SIMULADA (formato da API do Claude, em streaming) que devolve 3 opções de bio. */
+async function iaSimulada() {
+  const prompts: string[] = [];
+  const opcoes = { opcoes: [1, 2, 3].map((i) => ({ nome: `Doceria Bio · Opção ${i}`, linhas: [`🍰 Doceria artesanal para festas ${i}`, "Feito no dia", "👇 Peça pelo WhatsApp"] })) };
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const body = JSON.parse(raw);
+      const blocks = body.messages[0].content as { text?: string }[];
+      prompts.push(blocks[blocks.length - 1].text!);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const ev = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      ev("message_start", { message: { id: "msg_teste", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
+      ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+      ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: JSON.stringify(opcoes) } });
+      ev("content_block_stop", { index: 0 });
+      ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 50 } });
+      ev("message_stop", {});
+      res.end();
+    });
+  });
+  await new Promise<void>((r) => server.listen(4014, "127.0.0.1", r));
+  return { server, prompts };
+}
+
 test("BioPower: monta uma bio nova, salva e exclui", async ({ page }) => {
   await criar();
   try {
@@ -70,27 +96,7 @@ test("BioPower: monta uma bio nova, salva e exclui", async ({ page }) => {
 test("BioPower: gera 3 opções com IA e usa uma", async ({ page }) => {
   test.skip(process.env.E2E_IA !== "1", "rode com E2E_IA=1 e a IA simulada");
   await criar();
-  const prompts: string[] = [];
-  const opcoes = { opcoes: [1, 2, 3].map((i) => ({ nome: `Doceria Bio · Opção ${i}`, linhas: [`🍰 Doceria artesanal para festas ${i}`, "Feito no dia", "👇 Peça pelo WhatsApp"] })) };
-  const server = http.createServer((req, res) => {
-    let raw = "";
-    req.on("data", (c) => (raw += c));
-    req.on("end", () => {
-      const body = JSON.parse(raw);
-      const blocks = body.messages[0].content as { text?: string }[];
-      prompts.push(blocks[blocks.length - 1].text!);
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      const ev = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
-      ev("message_start", { message: { id: "msg_teste", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
-      ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
-      ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: JSON.stringify(opcoes) } });
-      ev("content_block_stop", { index: 0 });
-      ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 50 } });
-      ev("message_stop", {});
-      res.end();
-    });
-  });
-  await new Promise<void>((r) => server.listen(4014, "127.0.0.1", r));
+  const { server, prompts } = await iaSimulada();
   try {
     await loginAdmin(page);
     await page.goto("/marketing/metodo-rec/biopower?perfil=e2e_bp_conta");
@@ -131,9 +137,10 @@ test("BioPower: analisa a bio de qualquer perfil pelo link, com a chave de um pe
     res.end(JSON.stringify({ profile: { username: "padaria.ficticia", name: "Padaria Fictícia", biography: "Amante de pães 🍞🥐🥖\n#padaria", website: null }, media: [] }));
   });
   await new Promise<void>((r) => zernio.listen(4015, "127.0.0.1", r));
+  const { server: ia, prompts } = await iaSimulada();
   try {
     await loginAdmin(page);
-    await page.goto("/marketing/metodo-rec/biopower");
+    await page.goto("/marketing/metodo-rec/biopower?perfil=e2e_bp_zern");
     await expect(page.getByText(/Cole a bio/)).toHaveCount(0);
     await page.getByLabel("Link ou @ do Instagram").fill("https://www.instagram.com/padaria.ficticia/");
     await page.getByRole("button", { name: "Analisar" }).click();
@@ -143,8 +150,21 @@ test("BioPower: analisa a bio de qualquer perfil pelo link, com a chave de um pe
     await expect(a).toContainText("Sem hashtags");
     const busca = pedidos.find((p) => p.url.includes("/accounts/conta-ig-teste/instagram/business-discovery?username=padaria.ficticia"));
     expect(busca?.auth).toBe("Bearer chave-da-conta");
+
+    // levar para a Nova bio e gerar opções com IA a partir do perfil consultado
+    await page.getByRole("button", { name: "Levar para a Nova bio" }).click();
+    await expect(page.getByTestId("base")).toContainText("@padaria.ficticia");
+    await expect(page.getByLabel("Nome (campo Nome do Instagram)")).toHaveValue("Padaria Fictícia");
+    await expect(page.getByLabel(/Linha 1/)).toHaveValue("Amante de pães 🍞🥐🥖");
+    await page.getByRole("button", { name: "Gerar opções com IA para @padaria.ficticia" }).click();
+    await expect(page.getByTestId("opcao")).toHaveCount(3);
+    expect(prompts.at(-1)).toContain("@padaria.ficticia");
+    expect(prompts.at(-1)).toContain("Amante de pães");
+    expect(prompts.at(-1)).not.toContain("produtora.bp");
+    await expect(page.getByText("A IA escreveu a partir da bio de @padaria.ficticia")).toBeVisible();
   } finally {
     zernio.close();
+    ia.close();
     await sql(`DELETE FROM instagram_accounts WHERE id = 'e2e_bp_zern'`);
   }
 });
