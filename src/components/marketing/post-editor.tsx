@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Alert, Field, Input, Select, Textarea } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
-type Opt = { id: string; name: string };
+type Opt = { id: string; name: string; handle?: string };
 export type PostValues = {
   id?: string; title: string; format: string; status: string; scheduledAt: string; caption: string; clientId: string;
   link: string; likes: string; comments: string; reach: string; notes: string;
@@ -61,7 +61,8 @@ export function PostEditor({ values, clients, back, disabled, media = [], profil
   const limit = MEDIA_LIMIT[format];
   const current = Math.min(slide, Math.max(items.length - 1, 0));
   const tags = hashtags(caption);
-  const profile = clients.find((c) => c.id === clientId)?.name ?? profileName ?? "Perfil da produtora";
+  const chosen = clients.find((c) => c.id === clientId);
+  const profile = chosen?.handle ?? chosen?.name.replace(/ \(sem perfil do Zernio\)$/, "") ?? profileName ?? "Perfil da produtora";
 
   function addFiles(list: FileList | File[]) {
     setPickError("");
@@ -236,10 +237,10 @@ export function PostEditor({ values, clients, back, disabled, media = [], profil
             <Field label="Data e hora da postagem" htmlFor="scheduledAt" error={e.scheduledAt} hint="Horário de Brasília. Obrigatório para agendado ou publicado.">
               <Input id="scheduledAt" name="scheduledAt" type="datetime-local" defaultValue={values.scheduledAt} />
             </Field>
-            <Field label="Perfil / cliente" htmlFor="clientId" error={e.clientId} hint="Vazio = perfil da produtora">
+            <Field label="Perfil / cliente" htmlFor="clientId" error={e.clientId} hint={<>Perfis cadastrados em <Link href="/marketing/instagram/perfis" className="text-brand-700 hover:underline">Perfis do Instagram</Link></>}>
               <Select id="clientId" name="clientId" value={clientId} onChange={(ev) => setClientId(ev.target.value)}>
-                <option value="">Perfil da produtora</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {clients.length === 0 && <option value="">Nenhum perfil do Zernio cadastrado</option>}
+                {clients.map((c) => <option key={c.id || "produtora"} value={c.id}>{c.name}</option>)}
               </Select>
             </Field>
           </section>

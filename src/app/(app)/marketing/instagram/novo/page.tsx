@@ -1,4 +1,4 @@
-import { marketingClients } from "@/lib/marketing-options";
+import { perfisDoPost } from "@/lib/marketing-options";
 import { requirePermission } from "@/lib/session";
 import { Card, PageHeader } from "@/components/ui";
 import { PostForm } from "@/components/marketing/forms";
@@ -9,8 +9,9 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   await requirePermission("marketing", "criar");
   const sp = await searchParams;
   const day = sp.data && /^\d{4}-\d{2}-\d{2}$/.test(sp.data) ? sp.data : "";
-  const clients = await marketingClients();
-  const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente! : "";
+  const clients = await perfisDoPost();
+  // Vem do calendário com o perfil escolhido; sem escolha, o primeiro perfil do Zernio.
+  const clientId = clients.find((c) => c.id === (sp.cliente ?? ""))?.id ?? clients[0]?.id ?? "";
   const back = sp.voltar?.startsWith("/marketing") ? sp.voltar : "/marketing/instagram";
   return (
     <>

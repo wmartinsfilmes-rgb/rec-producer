@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { POST_STATUS_LABELS, POST_STATUS_TONE, toLocalDateTimeInput } from "@/lib/marketing";
-import { marketingClients } from "@/lib/marketing-options";
+import { perfisDoPost } from "@/lib/marketing-options";
 import { can, requirePermission } from "@/lib/session";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
@@ -93,7 +93,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         <PostForm
           back={back}
           media={p.media.map((m) => ({ id: m.id, kind: m.kind, fileName: m.fileName, url: `/api/marketing/midia/${m.id}` }))}
-          clients={await marketingClients(p.clientId)}
+          clients={await perfisDoPost(p.clientId)}
           disabled={!can(me, "marketing", "editar")}
           values={{
             id: p.id, title: p.title, format: p.format, status: p.status, scheduledAt: toLocalDateTimeInput(p.scheduledAt), caption: p.caption ?? "", clientId: p.clientId ?? "",
