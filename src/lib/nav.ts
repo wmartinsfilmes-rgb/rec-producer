@@ -52,6 +52,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/administrativo/funcionarios", label: "Funcionários", icon: "id-card", module: "administrativo", action: "ver" },
       { href: "/administrativo/departamentos", label: "Departamentos", icon: "building", module: "administrativo", action: "ver" },
+      { href: "/planejamento", label: "Planejamento", icon: "compass", module: "planejamento", action: "ver" },
     ],
   },
   {
