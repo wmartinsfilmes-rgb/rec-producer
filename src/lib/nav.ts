@@ -11,6 +11,7 @@ export const NAV: NavGroup[] = [
       { href: "/", label: "Dashboard", icon: "layout-dashboard", module: "dashboard", action: "ver" },
       { href: "/email", label: "E-mail", icon: "mail", module: "email", action: "ver" },
       { href: "/agenda", label: "Agenda", icon: "calendar-clock", module: "agenda", action: "ver" },
+      { href: "/planejamento", label: "Planejamento", icon: "compass", module: "planejamento", action: "ver" },
     ],
   },
   {

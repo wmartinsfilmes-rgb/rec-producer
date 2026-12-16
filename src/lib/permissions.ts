@@ -21,6 +21,7 @@ export const MODULES = {
   email: { label: "E-mail", ready: true },
   producao: { label: "Produção", ready: false },
   administrativo: { label: "Administrativo", ready: true },
+  planejamento: { label: "Planejamento estratégico", ready: true },
   relatorios: { label: "Relatórios gerenciais", ready: false },
   configuracoes: { label: "Configurações", ready: true },
 } as const;
