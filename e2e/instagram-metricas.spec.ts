@@ -50,17 +50,19 @@ test("métricas do Instagram: mostra só o que o Zernio devolve, por período", 
     if (p === "/analytics") return send(200, { posts: [{ _id: "x1", content: "Post campeão de alcance", publishedAt: new Date().toISOString(), platform: "instagram", mediaType: "video", mediaProductType: "REELS", platformPostUrl: "https://www.instagram.com/p/x1/", analytics: { reach: 900, likes: 40, comments: 5, shares: 3, saves: 2, views: 1800, profileViews: 0, igReelsAvgWatchTime: 12500, reelsSkipRate: 40 } }] });
     send(404, { error: "not_found" });
   });
+  // ids novos a cada rodada: a tela guarda as respostas do Zernio por 15 minutos
+  const m1 = `e2e_ig_m1_${Date.now()}`, m2 = `e2e_ig_m2_${Date.now()}`;
   await new Promise<void>((r) => server.listen(4011, "127.0.0.1", r));
   try {
     await sql(`DELETE FROM instagram_accounts`);
     await sql(`INSERT INTO instagram_accounts (id, "igUserId", username, "followersCount", fonte, "zernioAccountId", "tokenEnc", "tokenExpiresAt", "createdAt", "updatedAt")
-      VALUES ('e2e_ig_m1', 'zernio:acc_m1', 'metricas.teste', 1210, 'zernio', 'acc_m1', $1, '2100-01-01', now(), now()),
-             ('e2e_ig_m2', 'zernio:acc_m2', 'sem.plano', 50, 'zernio', 'acc_m2', $2, '2100-01-01', now() + interval '1 second', now())`, [cifrar(CHAVE), cifrar(CHAVE_SEM_PLANO)]);
+      VALUES ($3, 'zernio:acc_m1', 'metricas.teste', 1210, 'zernio', 'acc_m1', $1, '2100-01-01', now(), now()),
+             ($4, 'zernio:acc_m2', 'sem.plano', 50, 'zernio', 'acc_m2', $2, '2100-01-01', now() + interval '1 second', now())`, [cifrar(CHAVE), cifrar(CHAVE_SEM_PLANO), m1, m2]);
 
     await loginAdmin(page);
     await page.goto("/marketing/instagram");
     await page.getByRole("link", { name: "Métricas" }).click();
-    await expect(page).toHaveURL(/\/marketing\/instagram\/metricas\?perfil=e2e_ig_m1/);
+    await expect(page).toHaveURL(new RegExp(`/marketing/instagram/metricas\\?perfil=${m1}`));
     const painel = page.getByTestId("metricas");
     await expect(painel).toContainText("Contas alcançadas");
     await expect(painel).toContainText("1.500");
@@ -94,7 +96,7 @@ test("métricas do Instagram: mostra só o que o Zernio devolve, por período", 
     expect(pedidos.some((q) => q.includes("account-insights") && q.includes(`fromDate=${de7}`) && q.includes(`toDate=${hoje}`))).toBe(true);
 
     // perfil sem o Analytics no plano do Zernio: avisa, sem números
-    await page.goto("/marketing/instagram/metricas?perfil=e2e_ig_m2");
+    await page.goto(`/marketing/instagram/metricas?perfil=${m2}`);
     await expect(page.getByText(/não inclui as métricas \(Analytics\)/).first()).toBeVisible();
     await expect(page.getByTestId("indicador").filter({ hasText: "Contas alcançadas" })).toHaveCount(0);
   } finally {
