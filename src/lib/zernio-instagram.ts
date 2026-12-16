@@ -13,7 +13,7 @@ const base = () => (process.env.ZERNIO_API_URL?.trim() || "https://zernio.com/ap
 
 export class ZernioError extends Error {}
 
-async function call(key: string, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+export async function call(key: string, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
   let res: Response;
   try {
     res = await fetch(base() + path, {
@@ -30,6 +30,7 @@ async function call(key: string, path: string, init: { method?: string; body?: u
   if (res.ok) return body ?? {};
   const msg = typeof body?.error === "string" && body.error.length > 3 && body.error.length < 300 ? ` (${body.error})` : "";
   if (res.status === 401) throw new ZernioError("A chave do Zernio é inválida. Gere outra no Zernio (API keys) e troque a chave deste perfil.");
+  if (res.status === 402 && /analytics/i.test(`${body?.code ?? ""} ${body?.error ?? ""}`)) throw new ZernioError("O plano do Zernio deste perfil não inclui as métricas (Analytics).");
   if (res.status === 402) throw new ZernioError("O Zernio pediu pagamento ou a conta está pausada: confira o plano no Zernio.");
   if (res.status === 403) throw new ZernioError("A chave do Zernio não tem permissão para isso. Gere uma chave com acesso completo.");
   if (res.status === 409 && path.startsWith("/posts")) throw new ZernioError("O Zernio recusou: esse mesmo conteúdo já foi enviado nas últimas 24 horas.");
