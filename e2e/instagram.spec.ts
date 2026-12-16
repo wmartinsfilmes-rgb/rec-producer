@@ -104,6 +104,14 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
   await page.goto("/marketing/instagram?perfil=e2e_ig_cli");
   await page.getByRole("link", { name: "Novo post" }).click();
   await expect(page.locator("#clientId")).toHaveValue("e2e_cli_ig");
+  // campo "Perfil / cliente" do post lista só os perfis do Zernio (não todos os clientes do CRM)
+  await expect(page.locator("#clientId option")).toHaveText(["@rec.exemplo · Produtora", "@loja.exemplo · Loja Exemplo"]);
+
+  // post antigo de um cliente sem perfil no Zernio continua ligado a ele
+  await sql(`INSERT INTO social_posts (id, title, format, status, "clientId", "createdAt", "updatedAt") VALUES ('e2e_mc3', 'Post de cliente sem Zernio', 'REELS', 'IDEIA', 'e2e_cli_sem', now(), now())`);
+  await page.goto("/marketing/instagram/e2e_mc3");
+  await expect(page.locator("#clientId")).toHaveValue("e2e_cli_sem");
+  await expect(page.locator("#clientId option")).toHaveText(["Cliente Sem Instagram (sem perfil do Zernio)", "@rec.exemplo · Produtora", "@loja.exemplo · Loja Exemplo"]);
 
   await sql(`DELETE FROM instagram_accounts`);
   await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_mc%'`);
