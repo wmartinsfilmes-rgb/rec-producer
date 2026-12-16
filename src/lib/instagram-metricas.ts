@@ -135,7 +135,28 @@ export type PostMetrica = {
   comentarios: number | null;
   compartilhamentos: number | null;
   salvos: number | null;
+  visualizacoes: number | null;
+  /** Visitas ao perfil vindas do post (só fotos e carrosséis). */
+  visitasPerfil: number | null;
+  /** Seguidores ganhos pelo post (o Instagram não informa em Reels). */
+  seguidores: number | null;
+  /** Reels: tempo médio assistido (ms) e % que pulou nos 3 primeiros segundos. */
+  tempoMedioMs: number | null;
+  pulos: number | null;
 };
+
+/** Interações do post sobre o alcance, em % com uma casa. */
+export function taxaEngajamento(p: PostMetrica) {
+  if (!p.alcance) return null;
+  return Math.round(((p.curtidas ?? 0) + (p.comentarios ?? 0) + (p.compartilhamentos ?? 0) + (p.salvos ?? 0)) / p.alcance * 1000) / 10;
+}
+
+/** 12500 ms → "12,5 s"; 75000 → "1 min 15 s". */
+export function duracao(ms: number) {
+  const s = ms / 1000;
+  if (s < 60) return `${(Math.round(s * 10) / 10).toLocaleString("pt-BR")} s`;
+  return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+}
 
 const engaj = (p: PostMetrica) => (p.curtidas ?? 0) + (p.comentarios ?? 0) + (p.compartilhamentos ?? 0) + (p.salvos ?? 0);
 

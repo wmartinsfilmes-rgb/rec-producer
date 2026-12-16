@@ -47,7 +47,7 @@ test("métricas do Instagram: mostra só o que o Zernio devolve, por período", 
     if (p === "/analytics/instagram/follower-history") return send(200, { metrics: { follower_count: { values: [{ date: "2026-12-14", value: 1200 }, { date: "2026-12-15", value: 1210 }] }, followers_gained: { total: 15 }, followers_lost: { total: 5 } } });
     if (p === "/analytics/instagram/demographics") return send(200, { demographics: { gender: [{ dimension: "F", value: 700 }, { dimension: "M", value: 300 }], age: [], country: [{ dimension: "BR", value: 990 }], city: [] } });
     if (p === "/analytics/instagram/online-followers") return send(200, { days: [] });
-    if (p === "/analytics") return send(200, { posts: [{ _id: "x1", content: "Post campeão de alcance", publishedAt: new Date().toISOString(), platform: "instagram", mediaType: "video", mediaProductType: "REELS", platformPostUrl: "https://www.instagram.com/p/x1/", analytics: { reach: 900, likes: 40 } }] });
+    if (p === "/analytics") return send(200, { posts: [{ _id: "x1", content: "Post campeão de alcance", publishedAt: new Date().toISOString(), platform: "instagram", mediaType: "video", mediaProductType: "REELS", platformPostUrl: "https://www.instagram.com/p/x1/", analytics: { reach: 900, likes: 40, comments: 5, shares: 3, saves: 2, views: 1800, profileViews: 0, igReelsAvgWatchTime: 12500, reelsSkipRate: 40 } }] });
     send(404, { error: "not_found" });
   });
   await new Promise<void>((r) => server.listen(4011, "127.0.0.1", r));
@@ -72,6 +72,14 @@ test("métricas do Instagram: mostra só o que o Zernio devolve, por período", 
     await expect(page.getByTestId("formatos")).toContainText("Reels");
     await expect(painel).toContainText("Melhor dia: quarta-feira, 18 de novembro, com 1.967 contas alcançadas.");
     await expect(page.getByTestId("top-posts")).toContainText("Post campeão de alcance");
+    // insights de cada post: só as colunas que o Zernio mandou
+    const tabela = page.getByTestId("insights-posts");
+    await expect(tabela).toContainText("Post campeão de alcance");
+    await expect(tabela).toContainText("1.800");
+    await expect(tabela).toContainText("5,6%");
+    await expect(tabela).toContainText("12,5 s");
+    await expect(tabela).toContainText("40%");
+    await expect(tabela).not.toContainText("Visitas");
     await expect(page.getByTestId("genero")).toContainText("Mulheres");
     await expect(page.getByTestId("paises")).toContainText("Brasil");
     await expect(page.getByTestId("mapa-online")).toHaveCount(0);
