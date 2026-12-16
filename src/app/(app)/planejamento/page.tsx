@@ -70,7 +70,7 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
         ))}
       </nav>
       <PlanejamentoEditor
-        key={`${ano}-${registro?.updatedAt.getTime() ?? 0}`}
+        key={ano}
         ano={ano}
         inicial={registro ? lerPlanejamento(registro.dados) : planejamentoVazio()}
         novo={!registro}
