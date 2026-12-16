@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comParte, diaHoraBR, janelas, mapaOnline, melhorDia, melhoresHorarios, nomeCidade, nomeFormato, nomePais, ordenarIdade, resumoPublico, variacao } from "../src/lib/instagram-metricas";
+import { comParte, diaHoraBR, duracao, taxaEngajamento, janelas, mapaOnline, melhorDia, melhoresHorarios, nomeCidade, nomeFormato, nomePais, ordenarIdade, resumoPublico, variacao } from "../src/lib/instagram-metricas";
 
 describe("métricas do Instagram", () => {
   it("janela atual e anterior do mesmo tamanho", () => {
@@ -34,7 +34,7 @@ describe("métricas do Instagram", () => {
     expect(m?.pico).toEqual({ dia: "segunda", hora: 14 });
   });
   it("melhores horários e melhor dia", () => {
-    const base = { texto: "", link: null, formato: "Foto", alcance: 1, comentarios: 0, compartilhamentos: 0, salvos: 0 };
+    const base = { texto: "", link: null, formato: "Foto", alcance: 1, comentarios: 0, compartilhamentos: 0, salvos: 0, visualizacoes: null, visitasPerfil: null, seguidores: null, tempoMedioMs: null, pulos: null };
     const r = melhoresHorarios([
       { ...base, id: "1", publicadoEm: "2026-12-13T23:00:00Z", curtidas: 90 },
       { ...base, id: "2", publicadoEm: "2026-12-15T16:00:00Z", curtidas: 10 },
@@ -45,5 +45,12 @@ describe("métricas do Instagram", () => {
   it("resumo do público", () => {
     expect(resumoPublico([{ nome: "Mulheres", parte: 65 }, { nome: "Homens", parte: 29 }], [{ nome: "35-44", parte: 40 }, { nome: "25-34", parte: 29 }, { nome: "18-24", parte: 5 }]))
       .toBe("65% dos seguidores são mulheres, e as faixas de 35-44 e 25-34 anos somam 69%.");
+  });
+  it("engajamento e duração", () => {
+    const p = { id: "1", texto: "", link: null, formato: "Reels", publicadoEm: null, alcance: 200, curtidas: 10, comentarios: 5, compartilhamentos: 4, salvos: 1, visualizacoes: null, visitasPerfil: null, seguidores: null, tempoMedioMs: null, pulos: null };
+    expect(taxaEngajamento(p)).toBe(10);
+    expect(taxaEngajamento({ ...p, alcance: null })).toBeNull();
+    expect(duracao(12500)).toBe("12,5 s");
+    expect(duracao(75000)).toBe("1 min 15 s");
   });
 });

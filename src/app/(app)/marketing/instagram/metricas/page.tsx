@@ -6,6 +6,7 @@ import { formatDateTime, cn } from "@/lib/utils";
 import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { InstagramAbas } from "@/components/marketing/instagram-abas";
+import { InsightsPosts } from "@/components/marketing/insights-posts";
 import { GraficoAlcance, GraficoSeguidores } from "@/components/marketing/metricas-graficos";
 import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { metricasInstagram, type Metricas } from "@/lib/zernio-metricas";
@@ -207,7 +208,7 @@ function Painel({ m, acc }: { m: Metricas; acc: { username: string; followersCou
           {formatos.length > 0 && <Bloco titulo="Alcance por formato" sub="De onde vieram as contas alcançadas"><Barras itens={formatos} testId="formatos" /></Bloco>}
           {segSerie.length > 1 && <Bloco titulo="Crescimento de seguidores" sub="Seguidores no fim de cada dia"><GraficoSeguidores serie={segSerie} /></Bloco>}
           {top.length > 0 && (
-            <Bloco titulo="Posts com maior alcance" sub={periodo.replace(/^n/, "N")}>
+            <Bloco titulo="Posts com maior alcance" sub={periodo.replace(/^n/, "N")} acao={<a href="#insights-posts" className="text-xs font-medium text-brand-700 hover:underline">Ver todos</a>}>
               <ul className="space-y-3" data-testid="top-posts">
                 {top.map((p) => (
                   <li key={p.id} className="text-sm">
@@ -218,6 +219,15 @@ function Painel({ m, acc }: { m: Metricas; acc: { username: string; followersCou
               </ul>
             </Bloco>
           )}
+        </div>
+      )}
+
+      {m.posts && m.posts.length > 0 && (
+        <div id="insights-posts" className="scroll-mt-6">
+          <Bloco titulo="Insights de cada post" sub={`Posts publicados ${periodo}${m.posts.length >= 50 ? " (os 50 mais recentes)" : ""}. Clique no nome da coluna para ordenar.`}>
+            <InsightsPosts posts={m.posts} />
+            <p className="mt-3 text-xs text-zinc-500">— = o Instagram não mede isso nesse formato (ex.: visitas ao perfil não existem em Reels; tempo médio só existe em Reels).</p>
+          </Bloco>
         </div>
       )}
 

@@ -50,7 +50,10 @@ const serieDe = (m?: Metrica) =>
 
 type PostZ = {
   _id?: string; content?: string | null; publishedAt?: string; platformPostUrl?: string; mediaType?: string; mediaProductType?: string; platform?: string;
-  analytics?: { reach?: number | null; likes?: number | null; comments?: number | null; shares?: number | null; saves?: number | null };
+  analytics?: {
+    reach?: number | null; likes?: number | null; comments?: number | null; shares?: number | null; saves?: number | null; views?: number | null;
+    profileViews?: number | null; follows?: number | null; igReelsAvgWatchTime?: number | null; reelsSkipRate?: number | null;
+  };
 };
 const formatoPost = (p: PostZ) => {
   const t = (p.mediaProductType ?? "").toUpperCase();
@@ -100,7 +103,7 @@ export async function metricasInstagram(accountId: string, dias: Dias): Promise<
   const [anteriores, hist, posts] = await Promise.all([
     ler<Insights>("Período anterior", ins(`metrics=${TOTAIS}&metricType=total_value&fromDate=${anterior.from}&toDate=${anterior.to}`)),
     ler<Insights>("Seguidores", `/analytics/instagram/follower-history?accountId=${id}&metrics=follower_count,followers_gained,followers_lost&metricType=time_series&fromDate=${fromSeg}&toDate=${atual.to}`),
-    ler<{ posts?: PostZ[] }>("Posts", `/analytics?accountId=${id}&platform=instagram&source=all&fromDate=${atual.from}&toDate=${atual.to}&sortBy=reach&order=desc&limit=50`),
+    ler<{ posts?: PostZ[] }>("Posts", `/analytics?accountId=${id}&platform=instagram&source=all&fromDate=${atual.from}&toDate=${atual.to}&sortBy=date&order=desc&limit=50`),
   ]);
   const [demo, online] = await Promise.all([
     ler<{ demographics?: Record<string, { dimension?: string; value?: number }[]> }>("Público", `/analytics/instagram/demographics?accountId=${id}&metric=follower_demographics&breakdown=age,gender,country,city&timeframe=this_month`),
@@ -141,6 +144,12 @@ export async function metricasInstagram(accountId: string, dias: Dias): Promise<
             comentarios: p.analytics?.comments ?? null,
             compartilhamentos: p.analytics?.shares ?? null,
             salvos: p.analytics?.saves ?? null,
+            visualizacoes: p.analytics?.views ?? null,
+            // o Zernio manda 0 quando o Instagram não mede isso no formato: vira "sem dado"
+            visitasPerfil: formatoPost(p) === "Reels" || formatoPost(p) === "Story" ? null : p.analytics?.profileViews ?? null,
+            seguidores: p.analytics?.follows ?? null,
+            tempoMedioMs: formatoPost(p) === "Reels" && p.analytics?.igReelsAvgWatchTime ? p.analytics.igReelsAvgWatchTime : null,
+            pulos: formatoPost(p) === "Reels" && p.analytics?.reelsSkipRate ? p.analytics.reelsSkipRate : null,
           }))
       : null,
     erros,
