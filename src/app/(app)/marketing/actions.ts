@@ -50,7 +50,17 @@ export async function savePost(_: FormState, formData: FormData): Promise<FormSt
     const scheduledAt = raw ? parseLocalDateTime(raw) : null;
     if (raw && !scheduledAt) return { errors: { scheduledAt: "Data e hora inválidas." } };
     if ((p.status === "AGENDADO" || p.status === "PUBLICADO") && !scheduledAt) return { errors: { scheduledAt: "Informe a data para posts agendados ou publicados." } };
-    if (p.clientId && !(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    // Vale cliente ativo, cliente de um perfil do Zernio (mesmo que excluído do CRM) ou o cliente que o post já tinha.
+    if (p.clientId) {
+      const ok = await db.client.findFirst({
+        where: {
+          id: p.clientId,
+          OR: [{ deletedAt: null }, { instagramAccount: { fonte: "zernio" } }, ...(id ? [{ socialPosts: { some: { id } } }] : [])],
+        },
+        select: { id: true },
+      });
+      if (!ok) return { errors: { clientId: "Cliente não encontrado." } };
+    }
     const data = { ...p, scheduledAt, caption: p.caption ?? null, clientId: p.clientId ?? null, link: p.link ?? null, likes: p.likes ?? null, comments: p.comments ?? null, reach: p.reach ?? null, notes: p.notes ?? null };
     const before = id ? await db.socialPost.findFirst({ where: { id, deletedAt: null } }) : null;
     if (id && !before) return { message: "Post não encontrado." };
