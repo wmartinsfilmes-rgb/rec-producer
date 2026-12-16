@@ -9,6 +9,7 @@ import { Badge, Button, Card, Input, PageHeader, Select, tdClass, thClass } from
 import { InstagramCharts, InstagramGrid, SyncButtons } from "@/components/marketing/instagram-panel";
 import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
+import { InstagramAbas } from "@/components/marketing/instagram-abas";
 import { todayBR } from "@/lib/finance";
 
 export const metadata = { title: "Instagram" };
@@ -49,6 +50,7 @@ export default async function InstagramPage({ searchParams }: { searchParams: Pr
           </>
         }
       />
+      <InstagramAbas ativa="pauta" perfil={conta?.id} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         {conta ? (
           <div className="flex flex-wrap items-center gap-3">
