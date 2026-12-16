@@ -89,4 +89,10 @@ test("planejamento: começa vazio, edita tudo, salva por ano e puxa receita do F
   await page.goto(`/planejamento?ano=${ANO + 1}`);
   await expect(page.getByText("Este ano ainda não tem planejamento salvo.")).toBeVisible();
   await expect(page.getByText("Atendimento de qualidade")).toHaveCount(0);
+
+  // Pelo menu (grupo Administrativo) a página abre direto em 2027, sem seletor de ano
+  await page.goto("/");
+  await page.getByRole("link", { name: "Planejamento", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Planejamento Estratégico 2027" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ano" })).toHaveCount(0);
 });

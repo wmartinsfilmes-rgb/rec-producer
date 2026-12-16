@@ -1,16 +1,14 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { lerPlanejamento, montarAutomaticos, parseAno, planejamentoVazio } from "@/lib/planejamento";
 import { can, requirePermission } from "@/lib/session";
-import { formatDateTime, cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { PlanejamentoEditor } from "@/components/planejamento/editor";
 
 export const metadata = { title: "Planejamento" };
 
-function anoAtual() {
-  return Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date()));
-}
+/** A pedido do Wellington (16/12/2026), a página mostra só o planejamento de 2027 (sem seletor de ano). */
+const ANO_PLANEJAMENTO = 2027;
 
 /** Totais por mês do ano (índice 0 = janeiro) para as linhas de KPI com fonte automática. */
 async function totaisDoAno(ano: number) {
@@ -36,39 +34,19 @@ async function totaisDoAno(ano: number) {
 
 export default async function PlanejamentoPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const me = await requirePermission("planejamento", "ver");
-  const hoje = anoAtual();
-  const ano = parseAno((await searchParams).ano, hoje);
-  const [registro, anosSalvos, totais] = await Promise.all([
-    db.planejamento.findUnique({ where: { ano } }),
-    db.planejamento.findMany({ select: { ano: true }, orderBy: { ano: "asc" } }),
-    totaisDoAno(ano),
-  ]);
-  const anos = [...new Set([...anosSalvos.map((a) => a.ano), hoje, hoje + 1, ano])].sort((a, b) => a - b);
+  // ?ano= continua aceito (usado nos testes), mas o menu e a página só levam a 2027.
+  const ano = parseAno((await searchParams).ano, ANO_PLANEJAMENTO);
+  const [registro, totais] = await Promise.all([db.planejamento.findUnique({ where: { ano } }), totaisDoAno(ano)]);
   const podeEditar = can(me, "planejamento", registro ? "editar" : "criar");
   const autor = registro?.updatedById ? await db.user.findUnique({ where: { id: registro.updatedById }, select: { name: true } }) : null;
 
   return (
     <>
       <PageHeader
-        eyebrow="Planejamento"
+        eyebrow="Administrativo"
         title={`Planejamento Estratégico ${ano}`}
         description={registro ? `Atualizado em ${formatDateTime(registro.updatedAt)}${autor ? ` por ${autor.name}` : ""}.` : "Este ano ainda não tem planejamento salvo."}
       />
-      <nav aria-label="Ano" className="mb-6 flex flex-wrap gap-2">
-        {anos.map((a) => (
-          <Link
-            key={a}
-            href={`/planejamento?ano=${a}`}
-            aria-current={a === ano ? "page" : undefined}
-            className={cn(
-              "rounded-full border px-3 py-1 font-mono text-xs",
-              a === ano ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
-            )}
-          >
-            {a}
-          </Link>
-        ))}
-      </nav>
       <PlanejamentoEditor
         key={ano}
         ano={ano}
