@@ -113,6 +113,17 @@ test("instagram de vários clientes: cada perfil com sua conta e seu calendário
   await expect(page.locator("#clientId")).toHaveValue("e2e_cli_sem");
   await expect(page.locator("#clientId option")).toHaveText(["Cliente Sem Instagram (sem perfil do Zernio)", "@rec.exemplo · Produtora", "@loja.exemplo · Loja Exemplo"]);
 
+
+  // perfil do Zernio ligado a um cliente excluído do CRM: o post salva normalmente
+  await sql(`UPDATE clients SET "deletedAt" = now() WHERE id = 'e2e_cli_ig'`);
+  await page.goto("/marketing/instagram/novo?cliente=e2e_cli_ig");
+  await expect(page.locator("#clientId")).toHaveValue("e2e_cli_ig");
+  await page.locator("#title").fill("Post e2e cliente excluído");
+  await page.getByRole("button", { name: "Salvar post" }).click();
+  await expect(page.getByText("Cliente não encontrado.")).toHaveCount(0);
+  await expect.poll(async () => (await sql(`SELECT "clientId" FROM social_posts WHERE title = 'Post e2e cliente excluído'`)).rows[0]?.clientId).toBe("e2e_cli_ig");
+  await sql(`DELETE FROM social_posts WHERE title = 'Post e2e cliente excluído'`);
+
   await sql(`DELETE FROM instagram_accounts`);
   await sql(`DELETE FROM social_posts WHERE id LIKE 'e2e_mc%'`);
   await sql(`DELETE FROM clients WHERE id IN ('e2e_cli_ig', 'e2e_cli_sem')`);
