@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { clienteDoMarketing } from "@/lib/marketing-options";
 import type { PerfilCliente } from "@/lib/roteiro";
 
 /**
@@ -19,16 +20,16 @@ export async function roteiroAlvos(): Promise<AlvoOpt[]> {
     db.instagramAccount.findMany({
       where: { fonte: "zernio" },
       orderBy: { createdAt: "asc" },
-      select: { id: true, username: true, clientId: true, client: { select: { name: true, tradeName: true, deletedAt: true, perfilConteudo: { select: { id: true } } } } },
+      select: { id: true, username: true, clientId: true, client: { select: { name: true, tradeName: true, perfilConteudo: { select: { id: true } } } } },
     }),
-    db.perfilConteudo.findMany({ where: { client: { deletedAt: null } }, include: { client: { select: { name: true, tradeName: true } } } }),
+    db.perfilConteudo.findMany({ where: { client: clienteDoMarketing }, include: { client: { select: { name: true, tradeName: true } } } }),
   ]);
   const out: AlvoOpt[] = [];
   const clientesComConta = new Set<string>();
   for (const a of contas) {
     if (a.clientId) clientesComConta.add(a.clientId);
     const perfilId = a.client?.perfilConteudo?.id ?? null;
-    out.push({ value: `ig:${a.id}`, label: `@${a.username} · ${a.client ? nome(a.client) : PRODUTORA}`, perfilId, semPerfil: !perfilId && !!a.clientId && !a.client?.deletedAt, clientId: a.clientId });
+    out.push({ value: `ig:${a.id}`, label: `@${a.username} · ${a.client ? nome(a.client) : PRODUTORA}`, perfilId, semPerfil: !perfilId && !!a.clientId, clientId: a.clientId });
   }
   const antigos = perfis
     .filter((p) => !clientesComConta.has(p.clientId))
@@ -47,7 +48,7 @@ export async function resolverAlvo(value: string): Promise<Alvo | null> {
   if (v.startsWith("ig:")) {
     const a = await db.instagramAccount.findFirst({
       where: { id: v.slice(3), fonte: "zernio" },
-      select: { id: true, username: true, client: { select: { name: true, tradeName: true, deletedAt: true, perfilConteudo: { include: perfilInclude } } } },
+      select: { id: true, username: true, client: { select: { name: true, tradeName: true, perfilConteudo: { include: perfilInclude } } } },
     });
     if (!a) return null;
     const p = a.client?.perfilConteudo;
@@ -56,6 +57,6 @@ export async function resolverAlvo(value: string): Promise<Alvo | null> {
     const perfil = a.client ? { id: "", nome: nome(a.client), instagram: `@${a.username}` } : null;
     return { perfil, perfilId: null, instagramAccountId: a.id, nome: `@${a.username}` };
   }
-  const p = await db.perfilConteudo.findFirst({ where: { id: v, client: { deletedAt: null } }, include: perfilInclude });
+  const p = await db.perfilConteudo.findFirst({ where: { id: v, client: clienteDoMarketing }, include: perfilInclude });
   return p ? { perfil: { ...p, nome: nome(p.client) }, perfilId: p.id, instagramAccountId: null, nome: nome(p.client) } : null;
 }

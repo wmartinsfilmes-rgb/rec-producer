@@ -6,6 +6,7 @@ import { z } from "zod";
 import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { clienteDoMarketing } from "@/lib/marketing-options";
 import { zodErrors, type FormState } from "@/lib/form";
 import { assertPermission } from "@/lib/session";
 import { optionalText } from "@/lib/validators";
@@ -38,7 +39,7 @@ export async function savePerfil(_: FormState, formData: FormData): Promise<Form
     const parsed = schema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { errors: zodErrors(parsed.error), message: "Confira os campos." };
     const d = parsed.data;
-    const client = await db.client.findFirst({ where: { id: d.clientId, deletedAt: null }, select: { id: true, name: true, tradeName: true } });
+    const client = await db.client.findFirst({ where: { id: d.clientId, ...clienteDoMarketing }, select: { id: true, name: true, tradeName: true } });
     if (!client) return { errors: { clientId: "Cliente não encontrado." } };
     // O @ vem do perfil do Instagram cadastrado (Zernio) ligado ao cliente, quando houver.
     const conta = await db.instagramAccount.findFirst({ where: { fonte: "zernio", clientId: d.clientId }, select: { username: true } });

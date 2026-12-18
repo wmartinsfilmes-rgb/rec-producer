@@ -15,8 +15,8 @@ export default async function PerfilPage({ params, searchParams }: { params: Pro
   const me = await requirePermission("marketing", "ver");
   const { id } = await params;
   const sp = await searchParams;
-  const p = await db.perfilConteudo.findUnique({ where: { id }, include: { client: { select: { name: true, tradeName: true, deletedAt: true } } } });
-  if (!p || p.client.deletedAt) notFound();
+  const p = await db.perfilConteudo.findUnique({ where: { id }, include: { client: { select: { name: true, tradeName: true, deletedAt: true, instagramAccount: { select: { fonte: true } } } } } });
+  if (!p || (p.client.deletedAt && p.client.instagramAccount?.fonte !== "zernio")) notFound();
   const nome = p.client.tradeName || p.client.name;
   const editar = can(me, "marketing", "editar");
   return (

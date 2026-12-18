@@ -12,17 +12,13 @@ const nomeCliente = (c: { name: string; tradeName: string | null }) => c.tradeNa
 export async function perfilIgOptions(currentClientId?: string): Promise<PerfilIgOption[]> {
   const contas = await db.instagramAccount.findMany({
     where: { fonte: "zernio" },
-    select: { username: true, clientId: true, client: { select: { name: true, tradeName: true, deletedAt: true, perfilConteudo: { select: { id: true } } } } },
+    select: { username: true, clientId: true, client: { select: { name: true, tradeName: true, perfilConteudo: { select: { id: true } } } } },
     orderBy: { username: "asc" },
   });
   const out: PerfilIgOption[] = [];
   for (const a of contas) {
     if (!a.clientId || !a.client) {
       out.push({ clientId: "", label: `@${a.username} · REC Producer (produtora)`, instagram: "@" + a.username, disabled: true, hint: "sem cliente ligado" });
-      continue;
-    }
-    if (a.client.deletedAt) {
-      out.push({ clientId: "", label: `@${a.username} · ${nomeCliente(a.client)}`, instagram: "@" + a.username, disabled: true, hint: "cliente excluído em Clientes" });
       continue;
     }
     if (a.client.perfilConteudo && a.clientId !== currentClientId) continue;
