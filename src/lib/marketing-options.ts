@@ -1,5 +1,13 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
+
+/**
+ * Cliente que vale no Marketing: ativo no CRM ou ligado a um perfil do Instagram (Zernio).
+ * Perfis do Instagram de quem não é cliente de verdade ficam fora da lista de Clientes (deletedAt),
+ * mas seguem funcionando em Marketing e no Método REC.
+ */
+export const clienteDoMarketing = { OR: [{ deletedAt: null }, { instagramAccount: { is: { fonte: "zernio" } } }] } satisfies Prisma.ClientWhereInput;
 
 export async function marketingClients(extraId?: string | null) {
   const rows = await db.client.findMany({

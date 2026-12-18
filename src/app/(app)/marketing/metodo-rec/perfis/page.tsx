@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { clienteDoMarketing } from "@/lib/marketing-options";
 import { can, requirePermission } from "@/lib/session";
 import { Card, PageHeader } from "@/components/ui";
 import { MetodoTabs } from "../tabs";
@@ -9,7 +10,7 @@ export const metadata = { title: "Perfis · Método REC" };
 export default async function PerfisPage() {
   const me = await requirePermission("marketing", "ver");
   const perfis = await db.perfilConteudo.findMany({
-    where: { client: { deletedAt: null } },
+    where: { client: clienteDoMarketing },
     include: { client: { select: { name: true, tradeName: true } }, _count: { select: { roteiros: { where: { deletedAt: null } } } } },
     orderBy: { client: { name: "asc" } },
   });

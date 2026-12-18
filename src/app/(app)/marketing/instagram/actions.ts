@@ -61,7 +61,8 @@ export async function addPerfilZernio(_: FormState | undefined, formData: FormDa
     if (chave.length < 10) errors.chave = "Cole a chave de API do Zernio desse cliente.";
     if (Object.keys(errors).length) return { errors };
     const produtora = /^rec( producer)?( \(produtora\))?$/i.test(nome);
-    // O nome digitado liga o perfil ao cliente do CRM com o mesmo nome (ou nome fantasia); se não houver, o cliente é criado.
+    // O nome digitado liga o perfil ao cliente do CRM com o mesmo nome (ou nome fantasia); se não houver, cria um registro
+    // só para o Marketing, fora da lista de Clientes (pedido do Wellington: perfil do Instagram não é cliente).
     const clienteCrm = produtora ? null : await db.client.findFirst({
       where: { deletedAt: null, OR: [{ tradeName: { equals: nome, mode: "insensitive" } }, { name: { equals: nome, mode: "insensitive" } }] },
       orderBy: { createdAt: "asc" },
@@ -82,8 +83,8 @@ export async function addPerfilZernio(_: FormState | undefined, formData: FormDa
     }
     let clientId: string | null = clienteCrm?.id ?? null;
     if (!produtora && !clientId) {
-      const novo = await db.client.create({ data: { name: nome, instagram: c.username ? `@${c.username}` : null, source: "Instagram (Zernio)" }, select: { id: true } });
-      await audit({ userId: me.id, action: "create", entity: "Client", entityId: novo.id, summary: `Criou o cliente ${nome} ao cadastrar o perfil do Instagram` });
+      const novo = await db.client.create({ data: { name: nome, instagram: c.username ? `@${c.username}` : null, source: "Instagram (Zernio)", deletedAt: new Date() }, select: { id: true } });
+      await audit({ userId: me.id, action: "create", entity: "Client", entityId: novo.id, summary: `Criou ${nome} (só no Marketing, fora da lista de Clientes) ao cadastrar o perfil do Instagram` });
       clientId = novo.id;
     }
     // Se esse Instagram já existia pela conexão antiga (app da Meta), reaproveita o registro e o histórico guardado.

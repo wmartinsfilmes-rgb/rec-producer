@@ -14,7 +14,7 @@ export function NovoPerfilZernio({ clients, temProdutora }: { clients: { id: str
     <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-4">
       <FormMessage state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Cliente" htmlFor="zp-client" error={e.cliente} hint="Escreva o nome. Se já existir em Clientes, o perfil fica ligado a ele; se não, o cliente é criado.">
+        <Field label="Cliente" htmlFor="zp-client" error={e.cliente} hint="Escreva o nome. Se já existir em Clientes, o perfil fica ligado a ele; se não, o nome fica só no Marketing, sem entrar na lista de Clientes.">
           <Input id="zp-client" name="cliente" required maxLength={200} autoComplete="off" list="zp-clientes" placeholder="Nome do cliente" />
           <datalist id="zp-clientes">
             {!temProdutora && <option value="REC Producer" />}
