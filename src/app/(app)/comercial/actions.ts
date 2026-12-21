@@ -11,7 +11,7 @@ import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
 import { shiftDate, splitInstallments } from "@/lib/finance";
 import { formatBRL, lineTotal, parseBRL, parseQuantity, quoteTotals } from "@/lib/money";
-import { assertPermission } from "@/lib/session";
+import { assertPermission, can } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
 
 const optionalId = z.preprocess((v) => (v === "" ? undefined : v), z.string().optional());
@@ -262,6 +262,7 @@ const saleSchema = z.object({
   paymentTerms: optionalText(500),
   notes: optionalText(4000),
   sellerId: optionalId,
+  paymentDate: z.preprocess(emptyToUndef, requiredDate("Data de pagamento inválida.").optional()),
 });
 
 export async function saveSale(_: FormState, formData: FormData): Promise<FormState> {
@@ -270,8 +271,11 @@ export async function saveSale(_: FormState, formData: FormData): Promise<FormSt
     const me = await assertPermission("comercial", id ? "editar" : "criar");
     const parsed = saleSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { errors: zodErrors(parsed.error) };
-    const p = parsed.data;
+    const { paymentDate, ...p } = parsed.data;
     if (p.total <= 0) return { errors: { total: "O valor precisa ser maior que zero." } };
+    // data de pagamento (só ao registrar): já lança a venda em Contas a receber, parcela única
+    const receivableDue = !id && paymentDate ? paymentDate : null;
+    if (receivableDue && !can(me, "financeiro", "criar")) return { errors: { paymentDate: "Você não tem permissão para lançar no Financeiro." } };
     const before = id ? await db.sale.findFirst({ where: { id, deletedAt: null } }) : null;
     if (id && !before) return { message: "Venda não encontrada." };
     if (before?.status === "CANCELADA") return { message: "Venda cancelada não pode ser editada." };
@@ -283,9 +287,19 @@ export async function saveSale(_: FormState, formData: FormData): Promise<FormSt
     const sale = await db.$transaction(async (tx) => {
       const s = id ? await tx.sale.update({ where: { id }, data }) : await tx.sale.create({ data });
       await audit({ userId: me.id, action: id ? "update" : "create", entity: "Venda", entityId: s.id, summary: `${id ? "Alterou" : "Registrou"} a venda ${saleCode(s.number)}`, before, after: data }, tx);
+      if (receivableDue) {
+        await tx.financialEntry.create({
+          data: {
+            type: "RECEITA", description: `${saleCode(s.number)} · ${s.description}`, clientId: s.clientId, saleId: s.id, amount: s.total,
+            competenceYear: receivableDue.getUTCFullYear(), competenceMonth: receivableDue.getUTCMonth() + 1, dueDate: receivableDue,
+          },
+        });
+        await audit({ userId: me.id, action: "create", entity: "Lancamento", entityId: s.id, summary: `Lançou a venda ${saleCode(s.number)} em Contas a receber (${formatBRL(s.total)})` }, tx);
+      }
       return s;
     });
     revalidatePath("/comercial/vendas");
+    if (receivableDue) revalidatePath("/financeiro", "layout");
     redirect(`/comercial/vendas/${sale.id}?${id ? "atualizado" : "salvo"}=1`);
   });
 }
