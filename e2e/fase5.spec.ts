@@ -106,3 +106,23 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await expect(page).toHaveURL(/\/editar$/);
   await expect(page.getByLabel("Descrição do item 2")).toHaveValue("Diária de drone");
 });
+
+test("venda direta com data de pagamento já entra em Contas a receber", async ({ page }) => {
+  await loginAdmin(page);
+  const cliente = `Cliente Venda Direta ${run}`;
+  await page.goto("/clientes/novo");
+  await page.getByLabel("Razão social").fill(cliente);
+  await page.getByRole("button", { name: "Salvar cliente" }).click();
+  await expect(page.getByText("Cliente cadastrado.")).toBeVisible();
+
+  await page.goto("/comercial/vendas/novo");
+  await page.getByLabel("Cliente").selectOption({ label: cliente });
+  await page.getByLabel("Descrição").fill(`Venda direta ${run}`);
+  await page.getByLabel("Valor total (R$)").fill("1.500,00");
+  await page.getByLabel("Data de pagamento").fill("2031-07-15");
+  await page.getByRole("button", { name: "Salvar venda" }).click();
+  await expect(page.getByText("Recebido R$ 0,00 de R$ 1.500,00.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Parcela única · 15\/07\/2031/ })).toBeVisible();
+  await page.goto(`/financeiro/a-receber?q=Venda direta ${run}`);
+  await expect(page.getByRole("row").filter({ hasText: `Venda direta ${run}` })).toContainText("R$ 1.500,00");
+});

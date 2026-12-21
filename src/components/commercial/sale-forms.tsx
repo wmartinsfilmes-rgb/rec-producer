@@ -11,7 +11,7 @@ type Opt = { id: string; name: string };
 
 export type SaleValues = { id?: string; clientId: string; description: string; saleDate: string; total: string; paymentMethod: string; paymentTerms: string; notes: string; sellerId: string; fromQuote: boolean };
 
-export function SaleForm({ values, clients, sellers, backHref, disabled }: { values: SaleValues; clients: Opt[]; sellers: Opt[]; backHref: string; disabled?: boolean }) {
+export function SaleForm({ values, clients, sellers, backHref, disabled, askPaymentDate }: { values: SaleValues; clients: Opt[]; sellers: Opt[]; backHref: string; disabled?: boolean; askPaymentDate?: boolean }) {
   const [state, action, pending] = useActionState(saveSale, undefined);
   const e = state?.errors ?? {};
   return (
@@ -30,6 +30,11 @@ export function SaleForm({ values, clients, sellers, backHref, disabled }: { val
         </div>
         <div className="sm:col-span-2"><Field label="Descrição" htmlFor="description" error={e.description}><Input id="description" name="description" defaultValue={values.description} required maxLength={200} /></Field></div>
         <Field label="Data da venda" htmlFor="saleDate" error={e.saleDate}><Input id="saleDate" name="saleDate" type="date" defaultValue={values.saleDate} required /></Field>
+        {askPaymentDate && (
+          <Field label="Data de pagamento" htmlFor="paymentDate" error={e.paymentDate} hint="Opcional. Já lança em Contas a receber nessa data.">
+            <Input id="paymentDate" name="paymentDate" type="date" />
+          </Field>
+        )}
         <Field label="Valor total (R$)" htmlFor="total" error={e.total} hint={values.fromQuote ? "Definido pelo orçamento" : undefined}>
           <Input id="total" name={values.fromQuote ? undefined : "total"} defaultValue={values.total} inputMode="decimal" placeholder="0,00" required readOnly={values.fromQuote} />
         </Field>
@@ -45,8 +50,8 @@ export function SaleForm({ values, clients, sellers, backHref, disabled }: { val
             {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <div className="sm:col-span-2"><Field label="Condições de pagamento" htmlFor="paymentTerms" error={e.paymentTerms}><Textarea id="paymentTerms" name="paymentTerms" defaultValue={values.paymentTerms} rows={2} maxLength={500} /></Field></div>
-        <div className="sm:col-span-2"><Field label="Observações" htmlFor="notes" error={e.notes}><Textarea id="notes" name="notes" defaultValue={values.notes} rows={2} maxLength={4000} /></Field></div>
+        <div className={askPaymentDate ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}><Field label="Condições de pagamento" htmlFor="paymentTerms" error={e.paymentTerms}><Textarea id="paymentTerms" name="paymentTerms" defaultValue={values.paymentTerms} rows={2} maxLength={500} /></Field></div>
+        <div className={askPaymentDate ? "sm:col-span-2 lg:col-span-4" : "sm:col-span-2"}><Field label="Observações" htmlFor="notes" error={e.notes}><Textarea id="notes" name="notes" defaultValue={values.notes} rows={2} maxLength={4000} /></Field></div>
       </fieldset>
       {!disabled && (
         <div className="flex gap-2">
