@@ -3,6 +3,9 @@
 export const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"] as const;
 export const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
 
+/** Descrição do lançamento sem o código interno da venda ("VEN-0001 · "), que os lançamentos antigos ainda têm gravado. */
+export const entryText = (description: string) => description.replace(/^VEN-\d+\s*·\s*/, "");
+
 export type EntryStatus = "PAGO" | "ABERTO" | "VENCIDO";
 
 /** Hoje em Brasília, como data UTC à meia-noite (mesmo formato das colunas @db.Date). */

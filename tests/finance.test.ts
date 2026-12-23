@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, entryStatus, parseInstallment, shiftDate, splitInstallments, summarize, todayBR } from "../src/lib/finance";
+import { addMonths, entryStatus, entryText, parseInstallment, shiftDate, splitInstallments, summarize, todayBR } from "../src/lib/finance";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -7,6 +7,10 @@ describe("financeiro", () => {
   it("hoje em Brasília", () => {
     expect(todayBR(new Date("2026-12-10T02:00:00Z"))).toEqual(d("2026-12-09"));
     expect(todayBR(new Date("2026-12-10T04:00:00Z"))).toEqual(d("2026-12-10"));
+  });
+  it("descrição sem o código da venda", () => {
+    expect(entryText("VEN-0004 · 2/2 4 SESSÃO")).toBe("2/2 4 SESSÃO");
+    expect(entryText("DAROM 9/12")).toBe("DAROM 9/12");
   });
   it("status", () => {
     const today = d("2026-12-09");

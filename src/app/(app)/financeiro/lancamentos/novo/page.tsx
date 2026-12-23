@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { MONTHS, todayBR } from "@/lib/finance";
+import { MONTHS, entryText, todayBR } from "@/lib/finance";
 import { entryFormOptions } from "@/lib/finance-options";
 import { requirePermission } from "@/lib/session";
 import { toDateInput } from "@/lib/validators";
@@ -26,7 +26,7 @@ export default async function NewEntryPage({ searchParams }: { searchParams: Pro
             type: parent || sp.tipo === "DESPESA" ? "DESPESA" : "RECEITA", description: "", clientId: parent?.clientId ?? (sp.cliente ?? ""), counterparty: "", amount: "",
             competence: comp, dueDate: "", paidAt: "", accountId: "", categoryId: "", invoiceIssued: "", parentId: parent?.id ?? "", notes: "",
           }}
-          parentLabel={parent?.description}
+          parentLabel={parent ? entryText(parent.description) : undefined}
           backHref={parent ? `/financeiro/lancamentos/${parent.id}` : `/financeiro/${y}/${m}`}
           canSave
           today={toDateInput(today)}

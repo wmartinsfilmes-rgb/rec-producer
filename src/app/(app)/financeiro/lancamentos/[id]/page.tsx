@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { MONTHS, todayBR } from "@/lib/finance";
+import { MONTHS, entryText, todayBR } from "@/lib/finance";
 import { entryFormOptions } from "@/lib/finance-options";
 import { centsToInput } from "@/lib/money";
 import { can, requirePermission } from "@/lib/session";
@@ -61,7 +61,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
     <>
       <div className="mb-2 text-sm"><Link href={monthHref} className="text-zinc-500 hover:underline">← {MONTHS[e.competenceMonth - 1]} {e.competenceYear}</Link></div>
       <PageHeader
-        title={e.description}
+        title={entryText(e.description)}
         description={`${isRevenue ? "Receita" : "Despesa"} de ${MONTHS[e.competenceMonth - 1].toLowerCase()} de ${e.competenceYear}`}
         actions={<StatusBadge entry={e} today={today} />}
       />
@@ -73,12 +73,12 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
           <Card className="p-5">
             <EntryForm
               values={{
-                id: e.id, type: e.type, description: e.description, clientId: e.clientId ?? "", counterparty: e.counterparty ?? "", amount: centsToInput(e.amount),
+                id: e.id, type: e.type, description: entryText(e.description), clientId: e.clientId ?? "", counterparty: e.counterparty ?? "", amount: centsToInput(e.amount),
                 competence: `${e.competenceYear}-${String(e.competenceMonth).padStart(2, "0")}`, dueDate: toDateInput(e.dueDate), paidAt: toDateInput(e.paidAt),
                 accountId: e.accountId ?? "", categoryId: e.categoryId ?? "", invoiceIssued: e.invoiceIssued == null ? "" : e.invoiceIssued ? "sim" : "nao",
                 parentId: e.parentId ?? "", notes: e.notes ?? "",
               }}
-              parentLabel={e.parent && !e.parent.deletedAt ? e.parent.description : undefined}
+              parentLabel={e.parent && !e.parent.deletedAt ? entryText(e.parent.description) : undefined}
               backHref={monthHref}
               canSave={canEdit}
               today={toDateInput(today)}
@@ -172,7 +172,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
               <h2 className="font-semibold">Excluir</h2>
               <div className="flex flex-wrap gap-2">
                 <ActionButton action={deleteEntry} fields={{ id: e.id, scope: "one" }} label={siblings.length > 1 ? "Excluir esta parcela" : "Excluir lançamento"} variant="danger"
-                  confirmMessage={`Excluir "${e.description}"?${e.costs.length ? " Os custos ligados continuam, sem vínculo." : ""}`} />
+                  confirmMessage={`Excluir "${entryText(e.description)}"?${e.costs.length ? " Os custos ligados continuam, sem vínculo." : ""}`} />
                 {siblings.length > 1 && e.installmentNumber! < e.installmentTotal! && (
                   <ActionButton action={deleteEntry} fields={{ id: e.id, scope: "next" }} label="Excluir esta e as próximas" variant="danger"
                     confirmMessage={`Excluir a parcela ${e.installmentNumber} e todas as seguintes?`} />

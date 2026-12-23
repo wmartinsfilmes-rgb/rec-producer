@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { MONTHS, addMonths, entryStatus, summarize, todayBR } from "@/lib/finance";
+import { MONTHS, addMonths, entryStatus, entryText, summarize, todayBR } from "@/lib/finance";
 import { entryInclude, parseYear } from "@/lib/finance-query";
 import { can, requirePermission } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
@@ -149,11 +149,11 @@ export default async function MonthPage({ params, searchParams }: { params: Prom
                     <td className={`${tdClass} whitespace-nowrap text-zinc-600`}>{formatDate(main.paidAt ?? main.dueDate) || "—"}</td>
                     <td className={tdClass}>
                       {r ? (
-                        <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{r.client?.name ?? r.description}</Link>
+                        <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{r.client?.name ?? entryText(r.description)}</Link>
                       ) : c?.parent ? (
-                        <span className="text-zinc-400">↳ {c.parent.description}</span>
+                        <span className="text-zinc-400">↳ {entryText(c.parent.description)}</span>
                       ) : <span className="text-zinc-400">—</span>}
-                      {r?.client && r.client.name !== r.description && <p className="text-xs text-zinc-500">{r.description}</p>}
+                      {r?.client && r.client.name !== entryText(r.description) && <p className="text-xs text-zinc-500">{entryText(r.description)}</p>}
                     </td>
                     <td className={`${tdClass} text-right`}>{r && <Money cents={r.amount} />}</td>
                     <td className={tdClass}>{c && <Link href={`/financeiro/lancamentos/${c.id}`} className="hover:underline">{c.description}</Link>}</td>
