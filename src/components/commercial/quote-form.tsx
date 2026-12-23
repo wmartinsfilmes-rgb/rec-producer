@@ -116,9 +116,8 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
             <span>Att</span><span>-</span>
             <div className="grid min-w-[60mm] max-w-full">
               <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre uppercase">{clientName + " "}</span>
-              <input name="clientName" aria-label="Cliente" list="orcamento-clientes" autoComplete="off" maxLength={160} size={1} value={clientName} onChange={(ev) => setClientName(ev.target.value)}
-                placeholder="Escreva o nome do cliente" className={cn(editable, "col-start-1 row-start-1 w-full p-0 uppercase [font:inherit] [letter-spacing:inherit] placeholder:normal-case [&::-webkit-calendar-picker-indicator]:hidden!")} />
-              <datalist id="orcamento-clientes">{clients.map((c) => <option key={c.id} value={c.tradeName ?? c.name} />)}</datalist>
+              <input name="clientName" aria-label="Cliente" autoComplete="off" maxLength={160} size={1} value={clientName} onChange={(ev) => setClientName(ev.target.value)}
+                placeholder="Escreva o nome do cliente" className={cn(editable, "col-start-1 row-start-1 w-full p-0 uppercase [font:inherit] [letter-spacing:inherit] placeholder:normal-case")} />
             </div>
           </div>
           <Erro>{e.clientName}</Erro>

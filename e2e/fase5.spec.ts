@@ -29,6 +29,7 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   // orçamento escrito direto na folha A4
   await page.goto("/comercial/orcamentos");
   await page.getByRole("link", { name: "Novo orçamento" }).click();
+  await expect(page.locator("datalist")).toHaveCount(0);
   await page.getByLabel("Cliente", { exact: true }).fill(CLIENTE.toUpperCase());
   await expect(page.getByText("Cliente novo:")).toHaveCount(0);
   await page.getByLabel("Título").fill(`Campanha ${run}`);
