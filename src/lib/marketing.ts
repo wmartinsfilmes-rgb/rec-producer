@@ -33,6 +33,11 @@ export function toLocalDateTimeInput(d: Date | null | undefined) {
 }
 /** Dia (AAAA-MM-DD) em Brasília de um instante. */
 export const dayBR = (d: Date) => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
+/** Mesmo horário (de Brasília) em outro dia AAAA-MM-DD; dia que não existe: null. */
+export function moverParaDia(d: Date, dia: string) {
+  const novo = parseLocalDateTime(`${dia}T${toLocalDateTimeInput(d).slice(11)}`);
+  return novo && dayBR(novo) === dia ? novo : null;
+}
 
 // ---------------- Mídia dos posts ----------------
 

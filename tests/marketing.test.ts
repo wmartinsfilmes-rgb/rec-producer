@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBR, fillTemplate, parseLocalDateTime, toLocalDateTimeInput, waLink } from "../src/lib/marketing";
+import { dayBR, fillTemplate, moverParaDia, parseLocalDateTime, toLocalDateTimeInput, waLink } from "../src/lib/marketing";
 
 describe("marketing", () => {
   it("preenche o modelo", () => {
@@ -16,5 +16,17 @@ describe("marketing", () => {
     expect(toLocalDateTimeInput(d)).toBe("2026-12-10T22:30");
     expect(dayBR(d)).toBe("2026-12-10");
     expect(parseLocalDateTime("10/12/2026")).toBeNull();
+  });
+});
+
+describe("moverParaDia", () => {
+  it("troca o dia e mantém o horário de Brasília", () => {
+    const d = parseLocalDateTime("2026-12-10T22:30")!;
+    expect(toLocalDateTimeInput(moverParaDia(d, "2027-01-05"))).toBe("2027-01-05T22:30");
+  });
+  it("recusa dia que não existe ou texto inválido", () => {
+    const d = parseLocalDateTime("2026-12-10T22:30")!;
+    expect(moverParaDia(d, "2027-02-31")).toBeNull();
+    expect(moverParaDia(d, "amanhã")).toBeNull();
   });
 });
