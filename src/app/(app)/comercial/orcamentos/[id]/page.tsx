@@ -1,5 +1,4 @@
 import { todayBR } from "@/lib/finance";
-import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Printer } from "lucide-react";
@@ -8,9 +7,10 @@ import { QUOTE_STATUS_LABELS, QUOTE_STATUS_TONE, quoteCode, saleCode } from "@/l
 import { can, requirePermission } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
 import { formatDateTime } from "@/lib/utils";
-import { Alert, Badge, Button, Card, PageHeader, tdClass, thClass } from "@/components/ui";
+import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-buttons";
 import { ApproveForm } from "@/components/commercial/approve-form";
+import { QuoteSheet } from "@/components/commercial/quote-sheet";
 import { changeQuoteStatus, deleteQuote, duplicateQuote } from "../../actions";
 
 export const metadata = { title: "Orçamento" };
@@ -43,34 +43,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       {(sp.salvo || sp.atualizado) && <div className="mb-4"><Alert tone="success">{sp.salvo ? "Orçamento criado." : "Orçamento atualizado."}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px]">
-                <thead className="border-b border-zinc-200 dark:border-zinc-800"><tr><th className={thClass}>Item</th><th className={`${thClass} text-right`}>Qtd.</th><th className={`${thClass} text-right`}>Unitário</th><th className={`${thClass} text-right`}>Total</th></tr></thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {q.items.map((i) => (
-                    <tr key={i.id}>
-                      <td className={tdClass}>{i.description}</td>
-                      <td className={`${tdClass} whitespace-nowrap text-right`}>{String(i.quantity).replace(".", ",")} {i.unit}</td>
-                      <td className={`${tdClass} text-right tabular-nums`}><Brl cents={i.unitPrice} /></td>
-                      <td className={`${tdClass} text-right tabular-nums`}><Brl cents={i.total} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t border-zinc-200 text-sm dark:border-zinc-700">
-                  <tr><td className={tdClass} colSpan={3}>Subtotal</td><td className={`${tdClass} text-right tabular-nums`}><Brl cents={q.subtotal} /></td></tr>
-                  {q.discount > 0 && <tr><td className={tdClass} colSpan={3}>Desconto</td><td className={`${tdClass} text-right tabular-nums`}>− <Brl cents={q.discount} /></td></tr>}
-                  <tr className="font-semibold"><td className={tdClass} colSpan={3}>Total</td><td className={`${tdClass} text-right text-base tabular-nums`}><Brl cents={q.total} /></td></tr>
-                </tfoot>
-              </table>
-            </div>
-          </Card>
-          {(q.paymentTerms || q.notes) && (
-            <Card className="space-y-3 p-5 text-sm">
-              {q.paymentTerms && <div><h2 className="font-semibold">Condições de pagamento</h2><p className="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{q.paymentTerms}</p></div>}
-              {q.notes && <div><h2 className="font-semibold">Observações</h2><p className="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{q.notes}</p></div>}
-            </Card>
-          )}
+          <QuoteSheet quote={q} />
         </div>
         <div className="space-y-6">
           <Card className="space-y-1 p-5 text-sm">

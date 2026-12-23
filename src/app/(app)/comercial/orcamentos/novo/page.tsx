@@ -1,8 +1,9 @@
 import { todayBR } from "@/lib/finance";
 import { db } from "@/lib/db";
 import { quoteFormOptions } from "@/lib/commercial-options";
+import { QUOTE_DEFAULTS } from "@/lib/quote-text";
 import { requirePermission } from "@/lib/session";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { QuoteForm } from "@/components/commercial/quote-form";
 
 export const metadata = { title: "Novo orçamento" };
@@ -13,17 +14,17 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   const opts = await quoteFormOptions();
   const client = sp.cliente ? await db.client.findFirst({ where: { id: sp.cliente, deletedAt: null }, select: { id: true } }) : null;
   const today = todayBR();
-  const valid = new Date(today.getTime() + 15 * 86400_000);
   return (
     <>
-      <PageHeader title="Novo orçamento" description="Escolha itens do catálogo ou escreva itens livres. O total é calculado na hora." />
-      <Card className="p-5">
-        <QuoteForm
-          values={{ clientId: client?.id ?? "", title: "", issueDate: today.toISOString().slice(0, 10), validUntil: valid.toISOString().slice(0, 10), discount: "", paymentTerms: "", notes: "", sellerId: "", items: [] }}
-          backHref="/comercial/orcamentos"
-          {...opts}
-        />
-      </Card>
+      <PageHeader title="Novo orçamento" description="Clique em qualquer texto da folha para escrever. O PDF sai igual ao que você vê aqui." />
+      <QuoteForm
+        values={{
+          clientId: client?.id ?? "", title: "", issueDate: today.toISOString().slice(0, 10), validDays: String(QUOTE_DEFAULTS.validDays), investment: "",
+          paymentTerms: QUOTE_DEFAULTS.paymentTerms, notes: QUOTE_DEFAULTS.notes, sellerId: "", items: QUOTE_DEFAULTS.items.map((description) => ({ description, catalogItemId: "" })),
+        }}
+        backHref="/comercial/orcamentos"
+        {...opts}
+      />
     </>
   );
 }

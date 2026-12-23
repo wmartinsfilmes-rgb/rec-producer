@@ -1,16 +1,13 @@
-/** Distribui blocos (alturas em mm) em páginas. Itens da tabela repetem o cabeçalho ao virar a página. */
-export type BlockSize = { height: number; item?: boolean };
-
-export function paginate(blocks: BlockSize[], pageHeight: number, itemHeaderHeight = 0): number[][] {
+/** Distribui blocos (alturas em mm) em páginas, sem cortar um bloco no meio. */
+export function paginate(heights: number[], pageHeight: number): number[][] {
   const pages: number[][] = [[]];
   let used = 0;
-  blocks.forEach((b, i) => {
-    const header = () => (b.item && !blocks[pages.at(-1)!.at(-1) ?? -1]?.item ? itemHeaderHeight : 0);
-    if (pages.at(-1)!.length && used + header() + b.height > pageHeight) {
+  heights.forEach((h, i) => {
+    if (pages.at(-1)!.length && used + h > pageHeight) {
       pages.push([]);
       used = 0;
     }
-    used += header() + b.height;
+    used += h;
     pages.at(-1)!.push(i);
   });
   return pages;

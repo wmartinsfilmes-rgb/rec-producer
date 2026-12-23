@@ -1,140 +1,180 @@
 "use client";
 
 import Link from "next/link";
-import { Brl } from "@/components/finance/money-cell";
-import { useActionState, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useActionState, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Plus, X } from "lucide-react";
 import { saveQuote } from "@/app/(app)/comercial/actions";
-import { centsToInput, lineTotal, parseBRL, parseQuantity } from "@/lib/money";
-import { Button, Field, Input, Select, Textarea } from "../ui";
+import { centsToInput, parseBRL, valorPorExtenso } from "@/lib/money";
+import { addDays } from "@/lib/quote-text";
+import { cn } from "@/lib/utils";
+import { Alert, Card, Field, Select } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
+import { A4Fit, A4Sheet } from "./a4-document";
+import { S } from "./a4-style";
+import { Dot } from "./quote-sheet";
 
 type Opt = { id: string; name: string };
-type Catalog = Opt & { unit: string; unitPrice: number; description: string | null };
-type Row = { key: number; catalogItemId: string; description: string; unit: string; quantity: string; unitPrice: string };
+type ClientOpt = Opt & { tradeName: string | null };
+type Catalog = Opt & { unitPrice: number };
+type Row = { key: number; catalogItemId: string; description: string };
 export type QuoteValues = {
-  id?: string; clientId: string; title: string; issueDate: string; validUntil: string; discount: string; paymentTerms: string; notes: string; sellerId: string;
+  id?: string; clientId: string; title: string; issueDate: string; validDays: string; investment: string; paymentTerms: string; notes: string; sellerId: string;
   items: Omit<Row, "key">[];
 };
 
 let seq = 0;
-const blank = (): Row => ({ key: ++seq, catalogItemId: "", description: "", unit: "un", quantity: "1", unitPrice: "" });
+const row = (description = "", catalogItemId = ""): Row => ({ key: ++seq, description, catalogItemId });
 
-export function QuoteForm({ values, clients, sellers, catalog, backHref }: { values: QuoteValues; clients: Opt[]; sellers: Opt[]; catalog: Catalog[]; backHref: string }) {
+// Campo com cara de texto da folha: só aparece o fundo ao passar o mouse ou digitar.
+const editable = "rounded-[1mm] bg-[#2f5aa8]/[0.06] outline-none transition-colors placeholder:text-black/35 hover:bg-[#2f5aa8]/[0.12] focus:bg-[#2f5aa8]/[0.12] focus:ring-1 focus:ring-[#2f5aa8]/50";
+
+/** Área de texto que cresce junto com o conteúdo e quebra linha como no PDF. */
+function GrowText({ label, value, onChange, className, ...rest }: {
+  label: string; value: string; onChange: (v: string) => void; className?: string; name?: string; id?: string; placeholder?: string; maxLength?: number; onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
+}) {
+  const shared = "col-start-1 row-start-1 w-full whitespace-pre-wrap break-words";
+  return (
+    <div className={cn("grid", className)}>
+      <span aria-hidden className={cn(shared, "invisible")}>{value + " "}</span>
+      <textarea {...rest} aria-label={label} rows={1} value={value} onChange={(e) => onChange(e.target.value)} className={cn(shared, editable, "resize-none overflow-hidden p-0 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] placeholder:normal-case")} />
+    </div>
+  );
+}
+
+const Erro = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="text-[9pt] font-normal normal-case leading-[5mm] text-red-700">{children}</p> : null);
+
+/** Editor do orçamento: a própria folha A4, com cada texto editável no lugar. */
+export function QuoteForm({ values, clients, sellers, catalog, backHref }: { values: QuoteValues; clients: ClientOpt[]; sellers: Opt[]; catalog: Catalog[]; backHref: string }) {
   const [state, action, pending] = useActionState(saveQuote, undefined);
-  const [rows, setRows] = useState<Row[]>(() => (values.items.length ? values.items.map((i) => ({ ...i, key: ++seq })) : [blank()]));
-  const [discount, setDiscount] = useState(values.discount);
+  const [clientId, setClientId] = useState(values.clientId);
+  const [title, setTitle] = useState(values.title);
+  const [rows, setRows] = useState<Row[]>(() => (values.items.length ? values.items : [{ description: "", catalogItemId: "" }]).map((i) => row(i.description, i.catalogItemId)));
+  const [investment, setInvestment] = useState(values.investment);
+  const [notes, setNotes] = useState(values.notes);
+  const [terms, setTerms] = useState(values.paymentTerms);
+  const [issueDate, setIssueDate] = useState(values.issueDate);
+  const [days, setDays] = useState(values.validDays);
+  const list = useRef<HTMLDivElement>(null);
   const e = state?.errors ?? {};
+  const cents = parseBRL(investment);
+  const client = clients.find((c) => c.id === clientId);
 
-  const set = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const pick = (key: number, id: string) => {
-    const c = catalog.find((x) => x.id === id);
-    set(key, c ? { catalogItemId: c.id, description: c.name, unit: c.unit, unitPrice: centsToInput(c.unitPrice) } : { catalogItemId: "" });
+  const focusItem = (index: number) => setTimeout(() => list.current?.querySelectorAll("textarea")[Math.max(0, index)]?.focus());
+  const insert = (index: number, r = row()) => { setRows((rs) => rs.toSpliced(index, 0, r)); focusItem(index); };
+  const remove = (key: number) => setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : [row()]));
+  const itemKeys = (ev: KeyboardEvent<HTMLTextAreaElement>, i: number, r: Row) => {
+    if (ev.key === "Enter") { ev.preventDefault(); insert(i + 1); }
+    if (ev.key === "Backspace" && !r.description && rows.length > 1) { ev.preventDefault(); remove(r.key); focusItem(i - 1); }
   };
-  const totals = useMemo(() => {
-    const sub = rows.reduce((s, r) => s + lineTotal(parseQuantity(r.quantity) ?? 0, parseBRL(r.unitPrice) ?? 0), 0);
-    const d = parseBRL(discount) ?? 0;
-    return { sub, d, total: Math.max(0, sub - d) };
-  }, [rows, discount]);
-  const itemsJson = JSON.stringify(rows.map((r) => ({ description: r.description, unit: r.unit, quantity: r.quantity, unitPrice: r.unitPrice, catalogItemId: r.catalogItemId || null })));
+  const addFromCatalog = (id: string) => {
+    const c = catalog.find((x) => x.id === id);
+    if (!c) return;
+    // Aproveita a linha vazia, se houver, e soma o preço do catálogo ao investimento.
+    setRows((rs) => [...rs.filter((r) => r.description.trim()), row(c.name, c.id)]);
+    if (c.unitPrice) setInvestment(centsToInput((cents ?? 0) + c.unitPrice));
+  };
+  const itemsJson = JSON.stringify(rows.filter((r) => r.description.trim()).map((r) => ({ description: r.description, catalogItemId: r.catalogItemId || null })));
 
   return (
-    <ActionForm action={action} pending={pending} className="space-y-6">
-      <FormMessage state={state} />
+    <ActionForm action={action} pending={pending} className="space-y-4">
       {values.id && <input type="hidden" name="id" value={values.id} />}
       <input type="hidden" name="items" value={itemsJson} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2">
-          <Field label="Cliente" htmlFor="clientId" error={e.clientId}>
-            <Select id="clientId" name="clientId" defaultValue={values.clientId} required>
-              <option value="">Escolha…</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Título" htmlFor="title" error={e.title} hint="Ex.: Vídeo institucional 2027">
-            <Input id="title" name="title" defaultValue={values.title} required maxLength={160} />
-          </Field>
-        </div>
-        <Field label="Data" htmlFor="issueDate" error={e.issueDate}><Input id="issueDate" name="issueDate" type="date" defaultValue={values.issueDate} required /></Field>
-        <Field label="Válido até" htmlFor="validUntil" error={e.validUntil}><Input id="validUntil" name="validUntil" type="date" defaultValue={values.validUntil} /></Field>
-        <div className="sm:col-span-2">
-          <Field label="Vendedor" htmlFor="sellerId" error={e.sellerId}>
+      <input type="hidden" name="validUntil" value={addDays(issueDate, days)} />
+      <Card className="z-10 mx-auto sm:sticky sm:top-[4.5rem] flex max-w-[210mm] flex-wrap items-end gap-3 p-3">
+        <div className="min-w-40 flex-1">
+          <Field label="Vendedor (não sai na folha)" htmlFor="sellerId" error={e.sellerId}>
             <Select id="sellerId" name="sellerId" defaultValue={values.sellerId}>
               <option value="">Nenhum</option>
               {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           </Field>
         </div>
+        {catalog.length > 0 && (
+          <div className="min-w-40 flex-1">
+            <Field label="Adicionar do catálogo (soma o preço)" htmlFor="catalogo">
+              <Select id="catalogo" value="" onChange={(ev) => addFromCatalog(ev.target.value)}>
+                <option value="">Escolha…</option>
+                {catalog.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <Link href={backHref} className="px-2 text-sm text-zinc-600 hover:underline">Voltar</Link>
+          <SubmitButton>Salvar orçamento</SubmitButton>
+        </div>
+      </Card>
+      <div className="mx-auto max-w-[210mm] space-y-2">
+        <FormMessage state={state} />
+        {Object.keys(e).length > 0 && <Alert tone="error">Confira os campos marcados em vermelho na folha.</Alert>}
       </div>
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 font-semibold">Itens</legend>
-        {e.items && <p className="text-sm text-red-600" role="alert">{e.items}</p>}
-        <div className="space-y-3">
-          {rows.map((r, idx) => {
-            const lt = lineTotal(parseQuantity(r.quantity) ?? 0, parseBRL(r.unitPrice) ?? 0);
-            return (
-              <div key={r.key} className="grid gap-2 rounded-lg border border-zinc-200 p-3 sm:grid-cols-12 dark:border-zinc-800">
-                <div className="sm:col-span-4">
-                  <label className="mb-1 block text-xs text-zinc-500" htmlFor={`cat-${r.key}`}>Do catálogo</label>
-                  <Select id={`cat-${r.key}`} value={r.catalogItemId} onChange={(ev) => pick(r.key, ev.target.value)}>
-                    <option value="">Item livre</option>
-                    {catalog.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </Select>
-                </div>
-                <div className="sm:col-span-8">
-                  <label className="mb-1 block text-xs text-zinc-500" htmlFor={`desc-${r.key}`}>Descrição do item {idx + 1}</label>
-                  <Input id={`desc-${r.key}`} value={r.description} onChange={(ev) => set(r.key, { description: ev.target.value })} maxLength={300} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs text-zinc-500" htmlFor={`qty-${r.key}`}>Qtd.</label>
-                  <Input id={`qty-${r.key}`} value={r.quantity} inputMode="decimal" onChange={(ev) => set(r.key, { quantity: ev.target.value })} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs text-zinc-500" htmlFor={`unit-${r.key}`}>Unidade</label>
-                  <Input id={`unit-${r.key}`} value={r.unit} maxLength={20} onChange={(ev) => set(r.key, { unit: ev.target.value })} />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="mb-1 block text-xs text-zinc-500" htmlFor={`price-${r.key}`}>Valor unitário (R$)</label>
-                  <Input id={`price-${r.key}`} value={r.unitPrice} inputMode="decimal" placeholder="0,00" onChange={(ev) => set(r.key, { unitPrice: ev.target.value })} />
-                </div>
-                <div className="flex items-end justify-between gap-2 sm:col-span-5">
-                  <p className="pb-2 text-sm">Total do item: <strong className="tabular-nums"><Brl cents={lt} /></strong></p>
-                  {rows.length > 1 && (
-                    <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800" aria-label={`Remover item ${idx + 1}`}>
-                      <Trash2 className="size-4" />
-                    </button>
-                  )}
-                </div>
+      <A4Fit>
+        <A4Sheet>
+          <div className={S.att}>
+            <span>Att</span><span>-</span>
+            <div className="relative min-w-0 max-w-full">
+              {/* O nome aparece como texto e a lista fica por cima, para a largura acompanhar o cliente. */}
+              <span aria-hidden className={cn("block uppercase break-words", !client && "normal-case text-black/35")}>{client ? client.tradeName ?? client.name : "Escolha o cliente"}</span>
+              <select name="clientId" aria-label="Cliente" value={clientId} onChange={(ev) => setClientId(ev.target.value)} className={cn(editable, "absolute inset-0 size-full cursor-pointer appearance-none text-transparent [&>option]:text-black")}>
+                <option value="">Escolha…</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <Erro>{e.clientId}</Erro>
+          {clients.length === 0 && <p className="text-[9pt]"><Link href="/clientes/novo" className="underline">Cadastre um cliente</Link> para começar.</p>}
+
+          <div className={S.title}>
+            <GrowText label="Título" name="title" value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} maxLength={160} placeholder="O que será feito. Ex.: 2 vídeos de até 1 minuto." onKeyDown={(ev) => { if (ev.key === "Enter") ev.preventDefault(); }} />
+            <Erro>{e.title}</Erro>
+          </div>
+
+          <div ref={list} className={S.itemFirst}>
+            {rows.map((r, i) => (
+              <div key={r.key} className={cn(S.item, "group")}>
+                <Dot />
+                <GrowText label={`Item ${i + 1}`} value={r.description} maxLength={300} placeholder="Escreva o item" onKeyDown={(ev) => itemKeys(ev, i, r)}
+                  onChange={(v) => setRows((rs) => rs.map((x) => (x.key === r.key ? { ...x, description: v.replace(/\n/g, " ") } : x)))} />
+                <button type="button" onClick={() => remove(r.key)} aria-label={`Remover item ${i + 1}`} title="Remover" className="absolute -right-[8mm] top-0 flex size-[6mm] items-center justify-center rounded text-black/40 hover:bg-red-50 hover:text-red-700"><X className="size-4" /></button>
               </div>
-            );
-          })}
-        </div>
-        <Button type="button" variant="secondary" onClick={() => setRows((rs) => [...rs, blank()])}><Plus className="size-4" />Adicionar item</Button>
-      </fieldset>
+            ))}
+          </div>
+          {/* Fica no espaço em branco antes do Investimento, sem empurrar o texto da folha. */}
+          <div className="relative h-0">
+            <button type="button" onClick={() => insert(rows.length)} className="absolute left-0 top-0 inline-flex items-center gap-1 rounded px-1 text-[10pt] text-[#2f5aa8] hover:bg-[#2f5aa8]/10"><Plus className="size-4" />Adicionar item</button>
+          </div>
+          <Erro>{e.items}</Erro>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-4">
-          <Field label="Condições de pagamento" htmlFor="paymentTerms" error={e.paymentTerms} hint="Ex.: 50% na aprovação e 50% na entrega">
-            <Textarea id="paymentTerms" name="paymentTerms" defaultValue={values.paymentTerms} rows={2} maxLength={500} />
-          </Field>
-          <Field label="Observações" htmlFor="notes" error={e.notes}><Textarea id="notes" name="notes" defaultValue={values.notes} rows={3} maxLength={4000} /></Field>
-        </div>
-        <div className="space-y-2 rounded-lg bg-zinc-50 p-4 text-sm dark:bg-zinc-800/50">
-          <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums"><Brl cents={totals.sub} /></span></div>
-          <Field label="Desconto (R$)" htmlFor="discount" error={e.discount}>
-            <Input id="discount" name="discount" value={discount} onChange={(ev) => setDiscount(ev.target.value)} inputMode="decimal" placeholder="0,00" />
-          </Field>
-          <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-semibold dark:border-zinc-700"><span>Total</span><span className="tabular-nums" data-testid="quote-total"><Brl cents={totals.total} /></span></div>
-        </div>
-      </div>
+          <p className={S.investTitle}>Investimento:</p>
+          <div className={cn(S.invest, "flex flex-wrap items-baseline gap-x-[1.4mm]")}>
+            <span>R$</span>
+            <span className="grid min-w-[12mm]">
+              <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre">{investment || "0,00"}</span>
+              <input name="investment" aria-label="Investimento" value={investment} size={1} inputMode="decimal" placeholder="0,00" onChange={(ev) => setInvestment(ev.target.value)}
+                onBlur={() => { if (cents != null) setInvestment(centsToInput(cents)); }} className={cn(editable, "col-start-1 row-start-1 w-full p-0 [font:inherit]")} />
+            </span>
+            {cents != null && cents >= 0 && <span data-testid="por-extenso">({valorPorExtenso(cents)}).</span>}
+          </div>
+          <Erro>{e.investment}</Erro>
 
-      <div className="flex gap-2">
-        <SubmitButton>Salvar orçamento</SubmitButton>
-        <Link href={backHref} className="inline-flex h-9 items-center px-3 text-sm text-zinc-600 hover:underline">Voltar</Link>
-      </div>
+          <p className={S.notesTitle}>Observações:</p>
+          <GrowText label="Observações" name="notes" value={notes} onChange={setNotes} maxLength={4000} placeholder="Observações para o cliente" className={S.notes} />
+          <Erro>{e.notes}</Erro>
+          <div className={S.termsFirst}>
+            <GrowText label="Pagamento e prazo" name="paymentTerms" value={terms} onChange={setTerms} maxLength={500} placeholder="Forma de Pagamento e prazo de entrega" className={S.terms} />
+            <Erro>{e.paymentTerms}</Erro>
+          </div>
+
+          <div className={cn(S.date, "flex flex-wrap items-baseline gap-x-[1.2mm]")}>
+            <input type="date" name="issueDate" aria-label="Data" value={issueDate} onChange={(ev) => setIssueDate(ev.target.value)} className={cn(editable, "p-0 [font:inherit]")} />
+            <span>- Orçamento válido para</span>
+            <input aria-label="Dias de validade" value={days} inputMode="numeric" maxLength={3} onChange={(ev) => setDays(ev.target.value.replace(/\D/g, ""))} className={cn(editable, "w-[7mm] p-0 text-center [font:inherit]")} />
+            <span>{days === "1" ? "dia" : "dias"}.</span>
+          </div>
+          <Erro>{e.issueDate ?? e.validUntil}</Erro>
+        </A4Sheet>
+      </A4Fit>
     </ActionForm>
   );
 }

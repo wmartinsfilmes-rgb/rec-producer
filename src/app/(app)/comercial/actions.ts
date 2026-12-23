@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
 import { shiftDate, splitInstallments } from "@/lib/finance";
-import { formatBRL, lineTotal, parseBRL, parseQuantity, quoteTotals } from "@/lib/money";
+import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission, can } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
 
@@ -79,44 +79,28 @@ export async function deleteCatalogItem(_: FormState, formData: FormData): Promi
 
 // ---------------- Orçamentos ----------------
 
-const itemSchema = z.object({
-  catalogItemId: z.string().optional().nullable(),
-  description: z.string().trim().min(1, "Descreva o item.").max(300),
-  unit: z.string().trim().min(1).max(20).default("un"),
-  quantity: z.string(),
-  unitPrice: z.string(),
-});
+const itemsSchema = z.array(z.object({
+  catalogItemId: z.string().nullish(),
+  description: z.string().trim().min(1, "Descreva o item.").max(300, "Máximo de 300 caracteres por item."),
+})).min(1, "Adicione pelo menos um item.").max(100, "Máximo de 100 itens.");
 
 const quoteSchema = z.object({
   clientId: z.string().min(1, "Escolha o cliente."),
   title: z.string().trim().min(3, "Informe o título do orçamento.").max(160),
   issueDate: requiredDate("Informe a data."),
   validUntil: optionalDate,
-  discount: optionalMoney,
+  investment: requiredMoney("o valor do investimento"),
   paymentTerms: optionalText(500),
   notes: optionalText(4000),
   sellerId: optionalId,
   items: z.string(),
 });
 
-type ParsedItem = { catalogItemId: string | null; description: string; unit: string; quantity: number; unitPrice: number };
-
-function parseItems(raw: string): { items?: ParsedItem[]; error?: string } {
+function parseItems(raw: string) {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return { error: "Itens inválidos." }; }
-  if (!Array.isArray(data) || data.length === 0) return { error: "Adicione pelo menos um item." };
-  if (data.length > 100) return { error: "Máximo de 100 itens." };
-  const items: ParsedItem[] = [];
-  for (const [i, row] of data.entries()) {
-    const r = itemSchema.safeParse(row);
-    if (!r.success) return { error: `Item ${i + 1}: ${r.error.issues[0].message}` };
-    const quantity = parseQuantity(r.data.quantity);
-    if (quantity == null) return { error: `Item ${i + 1}: quantidade inválida.` };
-    const unitPrice = parseBRL(r.data.unitPrice);
-    if (unitPrice == null || unitPrice < 0) return { error: `Item ${i + 1}: valor unitário inválido.` };
-    items.push({ catalogItemId: r.data.catalogItemId || null, description: r.data.description, unit: r.data.unit, quantity, unitPrice });
-  }
-  return { items };
+  const r = itemsSchema.safeParse(data);
+  return r.success ? { items: r.data } : { error: r.error.issues[0].message };
 }
 
 export async function saveQuote(_: FormState, formData: FormData): Promise<FormState> {
@@ -129,8 +113,6 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
     const { items, error } = parseItems(p.items);
     if (!items) return { errors: { items: error! } };
     if (p.validUntil && p.validUntil < p.issueDate) return { errors: { validUntil: "A validade não pode ser antes da data do orçamento." } };
-    const totals = quoteTotals(items, p.discount ?? 0);
-    if ((p.discount ?? 0) > totals.subtotal) return { errors: { discount: "O desconto é maior que o subtotal." } };
     if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
     const catalogIds = items.map((i) => i.catalogItemId).filter(Boolean) as string[];
     if (catalogIds.length && (await db.catalogItem.count({ where: { id: { in: catalogIds } } })) !== new Set(catalogIds).size) return { errors: { items: "Item de catálogo não encontrado." } };
@@ -141,9 +123,11 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
 
     const data = {
       clientId: p.clientId, title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
-      notes: p.notes ?? null, sellerId: p.sellerId ?? null, ...totals,
+      notes: p.notes ?? null, sellerId: p.sellerId ?? null,
+      // O orçamento tem um valor único (Investimento); os itens dizem o que está incluído.
+      subtotal: p.investment, discount: 0, total: p.investment,
     };
-    const itemRows = items.map((i, idx) => ({ ...i, total: lineTotal(i.quantity, i.unitPrice), position: idx }));
+    const itemRows = items.map((i, idx) => ({ catalogItemId: i.catalogItemId || null, description: i.description, quantity: 1, unitPrice: 0, total: 0, position: idx }));
     const quote = await db.$transaction(async (tx) => {
       const q = id
         ? await tx.quote.update({ where: { id }, data: { ...data, items: { deleteMany: {}, create: itemRows } } })
@@ -224,7 +208,7 @@ export async function duplicateQuote(_: FormState, formData: FormData): Promise<
     const copy = await db.$transaction(async (tx) => {
       const c = await tx.quote.create({
         data: {
-          clientId: q.clientId, title: q.title, issueDate: todayUTC(), validUntil: null, subtotal: q.subtotal, discount: q.discount, total: q.total,
+          clientId: q.clientId, title: q.title, issueDate: todayUTC(), validUntil: q.validUntil && new Date(todayUTC().getTime() + q.validUntil.getTime() - q.issueDate.getTime()), subtotal: q.subtotal, discount: q.discount, total: q.total,
           paymentTerms: q.paymentTerms, notes: q.notes, sellerId: q.sellerId,
           items: { create: q.items.map(({ catalogItemId, description, unit, quantity, unitPrice, total, position }) => ({ catalogItemId, description, unit, quantity, unitPrice, total, position })) },
         },
