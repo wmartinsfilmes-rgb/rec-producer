@@ -7,7 +7,7 @@ import { guard } from "@/lib/action-guard";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
-import { MEDIA_LIMIT, POST_FORMAT_LABELS, parseLocalDateTime } from "@/lib/marketing";
+import { MEDIA_LIMIT, POST_FORMAT_LABELS, RECORDING_TEXT_MAX, parseLocalDateTime } from "@/lib/marketing";
 import { removeFile } from "@/lib/media-storage";
 import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission } from "@/lib/session";
@@ -31,6 +31,7 @@ const postSchema = z.object({
   status: z.enum(["IDEIA", "PRODUCAO", "AGENDADO", "PUBLICADO"]),
   scheduledAt: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
   caption: optionalText(2200),
+  recordingText: optionalText(RECORDING_TEXT_MAX),
   clientId: optionalId,
   link: optionalUrl,
   likes: optionalInt,
@@ -61,7 +62,7 @@ export async function savePost(_: FormState, formData: FormData): Promise<FormSt
       });
       if (!ok) return { errors: { clientId: "Cliente não encontrado." } };
     }
-    const data = { ...p, scheduledAt, caption: p.caption ?? null, clientId: p.clientId ?? null, link: p.link ?? null, likes: p.likes ?? null, comments: p.comments ?? null, reach: p.reach ?? null, notes: p.notes ?? null };
+    const data = { ...p, scheduledAt, caption: p.caption ?? null, recordingText: p.recordingText ?? null, clientId: p.clientId ?? null, link: p.link ?? null, likes: p.likes ?? null, comments: p.comments ?? null, reach: p.reach ?? null, notes: p.notes ?? null };
     const before = id ? await db.socialPost.findFirst({ where: { id, deletedAt: null } }) : null;
     if (id && !before) return { message: "Post não encontrado." };
     if (id && before && before.format !== p.format) {

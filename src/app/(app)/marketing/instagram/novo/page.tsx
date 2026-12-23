@@ -20,7 +20,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
         <PostForm
           back={back}
           clients={clients}
-          values={{ title: "", format: "REELS", status: day ? "AGENDADO" : "IDEIA", scheduledAt: day ? `${day}T18:00` : "", caption: "", clientId, link: "", likes: "", comments: "", reach: "", notes: "" }}
+          values={{ title: "", format: "REELS", status: day ? "AGENDADO" : "IDEIA", scheduledAt: day ? `${day}T18:00` : "", caption: "", recordingText: "", clientId, link: "", likes: "", comments: "", reach: "", notes: "" }}
         />
       </Card>
     </>

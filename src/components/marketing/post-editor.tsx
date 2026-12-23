@@ -6,20 +6,21 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { Bookmark, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, Play, Send, Trash2, X } from "lucide-react";
 import { deleteMedia, moveMedia, savePost } from "@/app/(app)/marketing/actions";
 import type { FormState } from "@/lib/form";
-import { MEDIA_LIMIT, MEDIA_TYPES, POST_FORMAT_LABELS, POST_STATUS_LABELS, hashtags, mediaError } from "@/lib/marketing";
+import { MEDIA_LIMIT, MEDIA_TYPES, POST_FORMAT_LABELS, POST_STATUS_LABELS, RECORDING_TEXT_MAX, hashtags, mediaError } from "@/lib/marketing";
 import { cn } from "@/lib/utils";
 import { Alert, Field, Input, Select, Textarea } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
 type Opt = { id: string; name: string; handle?: string };
 export type PostValues = {
-  id?: string; title: string; format: string; status: string; scheduledAt: string; caption: string; clientId: string;
+  id?: string; title: string; format: string; status: string; scheduledAt: string; caption: string; recordingText: string; clientId: string;
   link: string; likes: string; comments: string; reach: string; notes: string;
 };
 export type SavedMedia = { id: string; kind: string; fileName: string; url: string };
 type Pending = { key: string; file: File; url: string; kind: "IMAGEM" | "VIDEO" };
 type Item = { key: string; kind: string; url: string; name: string; saved?: SavedMedia; pending?: Pending };
 type Format = keyof typeof MEDIA_LIMIT;
+const TEXT_TABS = [{ key: "legenda", label: "Legenda" }, { key: "gravacao", label: "Texto da gravação" }] as const;
 
 /** Envia um arquivo cru para /api/marketing/midia, com progresso. */
 function upload(postId: string, file: File, onProgress: (p: number) => void) {
@@ -45,6 +46,8 @@ export function PostEditor({ values, clients, back, disabled, media = [], profil
   const router = useRouter();
   const [format, setFormat] = useState<Format>(values.format as Format);
   const [caption, setCaption] = useState(values.caption);
+  const [recordingText, setRecordingText] = useState(values.recordingText);
+  const [textTab, setTextTab] = useState<(typeof TEXT_TABS)[number]["key"]>("legenda");
   const [clientId, setClientId] = useState(values.clientId);
   const [pending, setPending] = useState<Pending[]>([]);
   const [pickError, setPickError] = useState("");
@@ -246,17 +249,42 @@ export function PostEditor({ values, clients, back, disabled, media = [], profil
           </section>
 
           <section>
-            <Field label="Legenda" htmlFor="caption" error={e.caption}>
-              <Textarea id="caption" name="caption" value={caption} onChange={(ev) => setCaption(ev.target.value)} rows={7} maxLength={2200} placeholder={"Escreva a legenda como vai no Instagram.\n\n#hashtags no final"} />
-            </Field>
-            <p className="mt-1 flex justify-between text-xs text-zinc-500">
-              <span className={tags.length > 30 ? "text-red-600" : undefined}>{tags.length} de 30 hashtags</span>
-              <span>{caption.length.toLocaleString("pt-BR")} de 2.200 caracteres</span>
-            </p>
+            <div role="tablist" aria-label="Textos do post" className="mb-3 flex gap-5 border-b border-zinc-200 text-sm dark:border-zinc-800">
+              {TEXT_TABS.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  id={`aba-${t.key}`}
+                  aria-selected={textTab === t.key}
+                  aria-controls={`painel-${t.key}`}
+                  onClick={() => setTextTab(t.key)}
+                  className={cn("-mb-px border-b-2 pb-2 font-medium", textTab === t.key ? "border-brand-600 text-brand-700 dark:text-brand-100" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100")}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {/* As duas abas ficam no formulário: a que está escondida também é salva. */}
+            <div role="tabpanel" id="painel-legenda" hidden={textTab !== "legenda"}>
+              <Textarea id="caption" name="caption" aria-label="Legenda" value={caption} onChange={(ev) => setCaption(ev.target.value)} rows={7} maxLength={2200} placeholder={"Escreva a legenda como vai no Instagram.\n\n#hashtags no final"} />
+              <p className="mt-1 flex justify-between text-xs text-zinc-500">
+                <span className={tags.length > 30 ? "text-red-600" : undefined}>{tags.length} de 30 hashtags</span>
+                <span>{caption.length.toLocaleString("pt-BR")} de 2.200 caracteres</span>
+              </p>
+            </div>
+            <div role="tabpanel" id="painel-gravacao" hidden={textTab !== "gravacao"}>
+              <Textarea id="recordingText" name="recordingText" aria-label="Texto da gravação" value={recordingText} onChange={(ev) => setRecordingText(ev.target.value)} rows={14} maxLength={RECORDING_TEXT_MAX} placeholder="Escreva ou cole aqui o que vai ser falado no vídeo." />
+              <p className="mt-1 flex justify-between gap-3 text-xs text-zinc-500">
+                <span>Uso interno, não vai para o Instagram</span>
+                <span>{recordingText.length.toLocaleString("pt-BR")} de {RECORDING_TEXT_MAX.toLocaleString("pt-BR")} caracteres</span>
+              </p>
+            </div>
+            {(e.caption ?? e.recordingText) && <p className="mt-1 text-xs text-red-600">{e.caption ?? e.recordingText}</p>}
           </section>
 
           <section className="grid gap-4 sm:grid-cols-2">
-            <Field label="Observações internas" htmlFor="notes" error={e.notes} hint="Roteiro, referências, música, quem grava…"><Textarea id="notes" name="notes" defaultValue={values.notes} rows={3} maxLength={2000} /></Field>
+            <Field label="Observações internas" htmlFor="notes" error={e.notes} hint="Referências, música, quem grava…"><Textarea id="notes" name="notes" defaultValue={values.notes} rows={3} maxLength={2000} /></Field>
             <div className="space-y-4">
               <Field label="Link do post publicado" htmlFor="link" error={e.link}><Input id="link" name="link" type="url" defaultValue={values.link} placeholder="https://www.instagram.com/p/…" /></Field>
               <div className="grid grid-cols-3 gap-2">

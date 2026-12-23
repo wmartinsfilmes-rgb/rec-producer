@@ -550,6 +550,8 @@ model SocialPost {
   status              PostStatus  @default(IDEIA)
   scheduledAt         DateTime? // data e hora previstas (UTC)
   caption             String?
+  /// Texto falado na gravação. Uso interno: não vai para o Instagram nem para o link do cliente
+  recordingText       String?
   clientId            String? // vazio = perfil da própria produtora
   client              Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
   link                String? // link do post publicado

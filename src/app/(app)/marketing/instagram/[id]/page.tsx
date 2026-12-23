@@ -96,7 +96,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           clients={await perfisDoPost(p.clientId)}
           disabled={!can(me, "marketing", "editar")}
           values={{
-            id: p.id, title: p.title, format: p.format, status: p.status, scheduledAt: toLocalDateTimeInput(p.scheduledAt), caption: p.caption ?? "", clientId: p.clientId ?? "",
+            id: p.id, title: p.title, format: p.format, status: p.status, scheduledAt: toLocalDateTimeInput(p.scheduledAt), caption: p.caption ?? "", recordingText: p.recordingText ?? "", clientId: p.clientId ?? "",
             link: p.link ?? "", likes: p.likes?.toString() ?? "", comments: p.comments?.toString() ?? "", reach: p.reach?.toString() ?? "", notes: p.notes ?? "",
           }}
         />

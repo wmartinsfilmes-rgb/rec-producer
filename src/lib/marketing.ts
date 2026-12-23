@@ -60,4 +60,6 @@ export function mediaError(mime: string, size: number) {
 }
 
 /** Hashtags da legenda (o Instagram aceita até 30). */
+/** Tamanho máximo do texto da gravação de um post. */
+export const RECORDING_TEXT_MAX = 10_000;
 export const hashtags = (caption: string) => caption.match(/#[\p{L}\p{N}_]+/gu) ?? [];

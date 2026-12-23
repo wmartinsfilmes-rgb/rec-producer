@@ -62,3 +62,23 @@ test("upload sem login é recusado", async ({ request }) => {
   const r = await request.post("/api/marketing/midia?post=x&nome=a.png", { headers: { "content-type": "image/png" }, data: PNG });
   expect(r.status()).toBe(403);
 });
+
+test("post: aba Texto da gravação salva separada da legenda", async ({ page }) => {
+  await loginAdmin(page);
+  await page.goto(`/marketing/instagram/novo?data=${day()}&voltar=/marketing/calendario`);
+  await page.getByLabel("Título do post").fill(`Gravação ${run}`);
+  await page.getByLabel("Legenda").fill("Legenda fictícia do vídeo #teste");
+  await page.getByRole("tab", { name: "Texto da gravação" }).click();
+  await expect(page.getByLabel("Legenda")).toBeHidden();
+  await page.getByLabel("Texto da gravação").fill("Primeira frase falada.\nSegunda frase falada.");
+  // o texto da gravação não aparece na prévia do Instagram
+  await expect(page.getByTestId("previa-instagram")).toContainText("Legenda fictícia do vídeo");
+  await expect(page.getByTestId("previa-instagram")).not.toContainText("frase falada");
+  await page.getByRole("button", { name: "Salvar post" }).click();
+  await expect(page).toHaveURL(/\/marketing\/calendario/);
+
+  await page.locator(`[data-day="${day()}"]`).getByRole("link", { name: new RegExp(`Gravação ${run}`) }).click();
+  await expect(page.getByLabel("Legenda")).toHaveValue("Legenda fictícia do vídeo #teste");
+  await page.getByRole("tab", { name: "Texto da gravação" }).click();
+  await expect(page.getByLabel("Texto da gravação")).toHaveValue(/Primeira frase falada\.\r?\nSegunda frase falada\./);
+});
