@@ -21,7 +21,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const num = Number(sp.q?.replace(/\D/g, ""));
   const where: Prisma.QuoteWhereInput = {
     deletedAt: null,
-    ...(sp.q && { OR: [{ title: { contains: sp.q, mode: "insensitive" } }, { client: { name: { contains: sp.q, mode: "insensitive" } } }, { client: { tradeName: { contains: sp.q, mode: "insensitive" } } }, ...(num ? [{ number: num }] : [])] }),
+    ...(sp.q && { OR: [{ title: { contains: sp.q, mode: "insensitive" } }, { client: { name: { contains: sp.q, mode: "insensitive" } } }, { client: { tradeName: { contains: sp.q, mode: "insensitive" } } }, ...(num && num < 2 ** 31 ? [{ number: num }] : [])] }),
     ...(STATUSES.includes(sp.status as never) && { status: sp.status as never }),
     ...(sp.cliente && { clientId: sp.cliente }),
   };

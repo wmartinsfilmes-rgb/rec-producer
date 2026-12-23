@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
 import { shiftDate, splitInstallments } from "@/lib/finance";
-import { findClientByName } from "@/lib/client-name";
+import { findClientByName, QUOTE_ONLY_SOURCE } from "@/lib/client-name";
 import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission, can } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
@@ -29,6 +29,9 @@ const requiredMoney = (label: string) => z.preprocess(emptyToUndef, z.string({ e
 const optionalMoney = z.preprocess(emptyToUndef, z.string().transform(toCents).optional());
 const requiredDate = (msg: string) => z.string({ error: msg }).regex(/^\d{4}-\d{2}-\d{2}$/, msg).transform((s) => new Date(`${s}T00:00:00Z`));
 const todayUTC = () => new Date(`${new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`);
+
+/** Cliente cadastrado ou nome guardado por um orçamento (que pode virar venda e contrato). */
+const clientExists = (id: string) => db.client.findFirst({ where: { id, OR: [{ deletedAt: null }, { source: QUOTE_ONLY_SOURCE }] }, select: { id: true } });
 
 // ---------------- Catálogo ----------------
 
@@ -121,10 +124,9 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
     if (id && !before) return { message: "Orçamento não encontrado." };
     if (before && !["RASCUNHO", "ENVIADO"].includes(before.status)) return { message: "Só é possível editar orçamentos em rascunho ou enviados." };
 
-    // Nome livre: usa o cliente já cadastrado com esse nome ou cadastra um novo junto com o orçamento.
+    // Nome livre: liga ao cliente cadastrado com o mesmo nome; se não houver, guarda só o nome, sem entrar em Clientes.
     const known = (before && findClientByName([before.client], p.clientName))
       ?? findClientByName(await db.client.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, tradeName: true } }), p.clientName);
-    if (!known && !can(me, "clientes", "criar")) return { errors: { clientName: "Este cliente não está cadastrado e você não tem permissão para cadastrar." } };
 
     const data = {
       title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
@@ -134,12 +136,7 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
     };
     const itemRows = items.map((i, idx) => ({ catalogItemId: i.catalogItemId || null, description: i.description, quantity: 1, unitPrice: 0, total: 0, position: idx }));
     const quote = await db.$transaction(async (tx) => {
-      let clientId = known?.id;
-      if (!clientId) {
-        const c = await tx.client.create({ data: { name: p.clientName } });
-        await audit({ userId: me.id, action: "create", entity: "Cliente", entityId: c.id, summary: `Cadastrou o cliente ${c.name} pelo orçamento`, after: { name: c.name } }, tx);
-        clientId = c.id;
-      }
+      const clientId = known?.id ?? (await tx.client.create({ data: { name: p.clientName, source: QUOTE_ONLY_SOURCE, deletedAt: new Date() } })).id;
       const q = id
         ? await tx.quote.update({ where: { id }, data: { ...data, clientId, items: { deleteMany: {}, create: itemRows } } })
         : await tx.quote.create({ data: { ...data, clientId, items: { create: itemRows } } });
@@ -147,7 +144,6 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
       return q;
     });
     revalidatePath("/comercial/orcamentos");
-    if (!known) revalidatePath("/clientes");
     redirect(`/comercial/orcamentos/${quote.id}?${id ? "atualizado" : "salvo"}=1`);
   });
 }
@@ -278,7 +274,7 @@ export async function saveSale(_: FormState, formData: FormData): Promise<FormSt
     // venda vinda de orçamento mantém cliente e valor do orçamento
     if (before?.quoteId && (p.clientId !== before.clientId || p.total !== before.total))
       return { message: "Cliente e valor de uma venda gerada por orçamento não podem ser alterados. Edite ou duplique o orçamento." };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    if (!(await clientExists(p.clientId))) return { errors: { clientId: "Cliente não encontrado." } };
     const data = { ...p, paymentMethod: p.paymentMethod ?? null, paymentTerms: p.paymentTerms ?? null, notes: p.notes ?? null, sellerId: p.sellerId ?? null };
     const sale = await db.$transaction(async (tx) => {
       const s = id ? await tx.sale.update({ where: { id }, data }) : await tx.sale.create({ data });
@@ -340,7 +336,7 @@ export async function saveContract(_: FormState, formData: FormData): Promise<Fo
     if (!parsed.success) return { errors: zodErrors(parsed.error) };
     const p = parsed.data;
     if (p.startDate && p.endDate && p.endDate < p.startDate) return { errors: { endDate: "O fim não pode ser antes do início." } };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    if (!(await clientExists(p.clientId))) return { errors: { clientId: "Cliente não encontrado." } };
     if (p.saleId) {
       const sale = await db.sale.findFirst({ where: { id: p.saleId, deletedAt: null } });
       if (!sale) return { errors: { saleId: "Venda não encontrada." } };

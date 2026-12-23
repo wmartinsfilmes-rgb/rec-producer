@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useActionState, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { saveQuote } from "@/app/(app)/comercial/actions";
-import { findClientByName } from "@/lib/client-name";
 import { centsToInput, parseBRL, valorPorExtenso } from "@/lib/money";
 import { addDays } from "@/lib/quote-text";
 import { cn } from "@/lib/utils";
@@ -15,7 +14,6 @@ import { S } from "./a4-style";
 import { Dot } from "./quote-sheet";
 
 type Opt = { id: string; name: string };
-type ClientOpt = Opt & { tradeName: string | null };
 type Catalog = Opt & { unitPrice: number };
 type Row = { key: number; catalogItemId: string; description: string };
 export type QuoteValues = {
@@ -45,7 +43,7 @@ function GrowText({ label, value, onChange, className, ...rest }: {
 const Erro = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="text-[9pt] font-normal normal-case leading-[5mm] text-red-700">{children}</p> : null);
 
 /** Editor do orçamento: a própria folha A4, com cada texto editável no lugar. */
-export function QuoteForm({ values, clients, sellers, catalog, backHref }: { values: QuoteValues; clients: ClientOpt[]; sellers: Opt[]; catalog: Catalog[]; backHref: string }) {
+export function QuoteForm({ values, sellers, catalog, backHref }: { values: QuoteValues; sellers: Opt[]; catalog: Catalog[]; backHref: string }) {
   const [state, action, pending] = useActionState(saveQuote, undefined);
   const [clientName, setClientName] = useState(values.clientName);
   const [title, setTitle] = useState(values.title);
@@ -58,7 +56,6 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
   const list = useRef<HTMLDivElement>(null);
   const e = state?.errors ?? {};
   const cents = parseBRL(investment);
-  const isNew = clientName.trim().length > 1 && !findClientByName(clients, clientName);
 
   const focusItem = (index: number) => setTimeout(() => list.current?.querySelectorAll("textarea")[Math.max(0, index)]?.focus());
   const insert = (index: number, r = row()) => { setRows((rs) => rs.toSpliced(index, 0, r)); focusItem(index); };
@@ -121,8 +118,6 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
             </div>
           </div>
           <Erro>{e.clientName}</Erro>
-          {/* Aviso só do editor; a margem negativa serve para não empurrar o texto da folha. */}
-          {!e.clientName && isNew && <p className="-mb-[5mm] text-[8.5pt] leading-[5mm] text-[#2f5aa8]">Cliente novo: será cadastrado em Clientes ao salvar.</p>}
 
           <div className={S.title}>
             <GrowText label="Título" name="title" value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} maxLength={160} placeholder="O que será feito. Ex.: 2 vídeos de até 1 minuto." onKeyDown={(ev) => { if (ev.key === "Enter") ev.preventDefault(); }} />

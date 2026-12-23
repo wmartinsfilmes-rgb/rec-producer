@@ -31,7 +31,6 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await page.getByRole("link", { name: "Novo orçamento" }).click();
   await expect(page.locator("datalist")).toHaveCount(0);
   await page.getByLabel("Cliente", { exact: true }).fill(CLIENTE.toUpperCase());
-  await expect(page.getByText("Cliente novo:")).toHaveCount(0);
   await page.getByLabel("Título").fill(`Campanha ${run}`);
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
   await expect(page.getByText("Informe o valor do investimento.")).toBeVisible();
@@ -122,19 +121,30 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await expect(page).toHaveURL(/\/editar$/);
   await expect(page.getByLabel("Item 4", { exact: true })).toHaveValue("Diária de drone");
 
-  // nome livre: cliente que ainda não existe é cadastrado junto
+  // nome livre: fica só no orçamento, não entra em Clientes
   const NOVO = `Cliente Digitado ${run}`;
   await page.getByLabel("Cliente", { exact: true }).fill(NOVO);
-  await expect(page.getByText("Cliente novo:")).toBeVisible();
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
   await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
   await expect(page.getByTestId("folha-a4")).toContainText(NOVO);
   await page.getByRole("link", { name: "Editar" }).click();
-  await expect(page.getByText("Cliente novo:")).toHaveCount(0);
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
   await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
   await page.goto(`/clientes?q=${encodeURIComponent(NOVO)}`);
-  await expect(page.getByRole("link", { name: NOVO })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: NOVO })).toHaveCount(0);
+
+  // e mesmo assim vira venda editável, com contrato
+  await page.goto("/comercial/orcamentos?q=" + encodeURIComponent(NOVO));
+  await page.getByRole("link", { name: NOVO }).click();
+  await page.getByRole("button", { name: "Aprovar e gerar venda" }).click();
+  await expect(page.getByText("Orçamento aprovado.")).toBeVisible();
+  const vendaUrl = page.url().split("?")[0];
+  await page.getByRole("link", { name: "Novo contrato" }).click();
+  await page.getByRole("button", { name: "Salvar contrato" }).click();
+  await expect(page.getByText("Contrato cadastrado.")).toBeVisible();
+  await page.goto(vendaUrl);
+  await page.getByRole("button", { name: "Salvar venda" }).click();
+  await expect(page.getByText("Venda atualizada.")).toBeVisible();
 });
 
 test("venda direta com data de pagamento já entra em Contas a receber", async ({ page }) => {

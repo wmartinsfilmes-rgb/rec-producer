@@ -21,7 +21,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const q = await db.quote.findFirst({
     where: { id, deletedAt: null },
-    include: { client: { select: { id: true, name: true, tradeName: true } }, seller: { select: { name: true } }, items: { orderBy: { position: "asc" } }, sale: { select: { id: true, number: true, deletedAt: true } } },
+    include: { client: { select: { id: true, name: true, tradeName: true, deletedAt: true } }, seller: { select: { name: true } }, items: { orderBy: { position: "asc" } }, sale: { select: { id: true, number: true, deletedAt: true } } },
   });
   if (!q) notFound();
   const canEdit = can(me, "comercial", "editar");
@@ -47,7 +47,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
         <div className="space-y-6">
           <Card className="space-y-1 p-5 text-sm">
-            <p><span className="text-zinc-500">Cliente:</span> <Link href={`/clientes/${q.client.id}`} className="font-medium hover:underline">{q.client.tradeName ?? q.client.name}</Link></p>
+            <p><span className="text-zinc-500">Cliente:</span> {q.client.deletedAt ? <span className="font-medium">{q.client.name}</span> : <Link href={`/clientes/${q.client.id}`} className="font-medium hover:underline">{q.client.tradeName ?? q.client.name}</Link>}</p>
             <p><span className="text-zinc-500">Validade:</span> {formatDate(q.validUntil) || "não definida"}</p>
             <p><span className="text-zinc-500">Vendedor:</span> {q.seller?.name ?? "—"}</p>
             {q.sentAt && <p><span className="text-zinc-500">Enviado em:</span> {formatDateTime(q.sentAt)}</p>}
