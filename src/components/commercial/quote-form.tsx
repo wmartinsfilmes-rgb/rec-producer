@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { saveQuote } from "@/app/(app)/comercial/actions";
+import { findClientByName } from "@/lib/client-name";
 import { centsToInput, parseBRL, valorPorExtenso } from "@/lib/money";
 import { addDays } from "@/lib/quote-text";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ type ClientOpt = Opt & { tradeName: string | null };
 type Catalog = Opt & { unitPrice: number };
 type Row = { key: number; catalogItemId: string; description: string };
 export type QuoteValues = {
-  id?: string; clientId: string; title: string; issueDate: string; validDays: string; investment: string; paymentTerms: string; notes: string; sellerId: string;
+  id?: string; clientName: string; title: string; issueDate: string; validDays: string; investment: string; paymentTerms: string; notes: string; sellerId: string;
   items: Omit<Row, "key">[];
 };
 
@@ -46,7 +47,7 @@ const Erro = ({ children }: { children: ReactNode }) => (children ? <p role="ale
 /** Editor do orçamento: a própria folha A4, com cada texto editável no lugar. */
 export function QuoteForm({ values, clients, sellers, catalog, backHref }: { values: QuoteValues; clients: ClientOpt[]; sellers: Opt[]; catalog: Catalog[]; backHref: string }) {
   const [state, action, pending] = useActionState(saveQuote, undefined);
-  const [clientId, setClientId] = useState(values.clientId);
+  const [clientName, setClientName] = useState(values.clientName);
   const [title, setTitle] = useState(values.title);
   const [rows, setRows] = useState<Row[]>(() => (values.items.length ? values.items : [{ description: "", catalogItemId: "" }]).map((i) => row(i.description, i.catalogItemId)));
   const [investment, setInvestment] = useState(values.investment);
@@ -57,7 +58,7 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
   const list = useRef<HTMLDivElement>(null);
   const e = state?.errors ?? {};
   const cents = parseBRL(investment);
-  const client = clients.find((c) => c.id === clientId);
+  const isNew = clientName.trim().length > 1 && !findClientByName(clients, clientName);
 
   const focusItem = (index: number) => setTimeout(() => list.current?.querySelectorAll("textarea")[Math.max(0, index)]?.focus());
   const insert = (index: number, r = row()) => { setRows((rs) => rs.toSpliced(index, 0, r)); focusItem(index); };
@@ -113,17 +114,16 @@ export function QuoteForm({ values, clients, sellers, catalog, backHref }: { val
         <A4Sheet>
           <div className={S.att}>
             <span>Att</span><span>-</span>
-            <div className="relative min-w-0 max-w-full">
-              {/* O nome aparece como texto e a lista fica por cima, para a largura acompanhar o cliente. */}
-              <span aria-hidden className={cn("block uppercase break-words", !client && "normal-case text-black/35")}>{client ? client.tradeName ?? client.name : "Escolha o cliente"}</span>
-              <select name="clientId" aria-label="Cliente" value={clientId} onChange={(ev) => setClientId(ev.target.value)} className={cn(editable, "absolute inset-0 size-full cursor-pointer appearance-none text-transparent [&>option]:text-black")}>
-                <option value="">Escolha…</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+            <div className="grid min-w-[60mm] max-w-full">
+              <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre uppercase">{clientName + " "}</span>
+              <input name="clientName" aria-label="Cliente" list="orcamento-clientes" autoComplete="off" maxLength={160} size={1} value={clientName} onChange={(ev) => setClientName(ev.target.value)}
+                placeholder="Escreva o nome do cliente" className={cn(editable, "col-start-1 row-start-1 w-full p-0 uppercase [font:inherit] [letter-spacing:inherit] placeholder:normal-case [&::-webkit-calendar-picker-indicator]:hidden!")} />
+              <datalist id="orcamento-clientes">{clients.map((c) => <option key={c.id} value={c.tradeName ?? c.name} />)}</datalist>
             </div>
           </div>
-          <Erro>{e.clientId}</Erro>
-          {clients.length === 0 && <p className="text-[9pt]"><Link href="/clientes/novo" className="underline">Cadastre um cliente</Link> para começar.</p>}
+          <Erro>{e.clientName}</Erro>
+          {/* Aviso só do editor; a margem negativa serve para não empurrar o texto da folha. */}
+          {!e.clientName && isNew && <p className="-mb-[5mm] text-[8.5pt] leading-[5mm] text-[#2f5aa8]">Cliente novo: será cadastrado em Clientes ao salvar.</p>}
 
           <div className={S.title}>
             <GrowText label="Título" name="title" value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} maxLength={160} placeholder="O que será feito. Ex.: 2 vídeos de até 1 minuto." onKeyDown={(ev) => { if (ev.key === "Enter") ev.preventDefault(); }} />

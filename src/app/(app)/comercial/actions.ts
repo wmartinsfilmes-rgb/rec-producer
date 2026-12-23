@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
 import { shiftDate, splitInstallments } from "@/lib/finance";
+import { findClientByName } from "@/lib/client-name";
 import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission, can } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
@@ -85,7 +86,7 @@ const itemsSchema = z.array(z.object({
 })).min(1, "Adicione pelo menos um item.").max(100, "Máximo de 100 itens.");
 
 const quoteSchema = z.object({
-  clientId: z.string().min(1, "Escolha o cliente."),
+  clientName: z.string().trim().min(2, "Escreva o nome do cliente.").max(160),
   title: z.string().trim().min(3, "Informe o título do orçamento.").max(160),
   issueDate: requiredDate("Informe a data."),
   validUntil: optionalDate,
@@ -113,29 +114,40 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
     const { items, error } = parseItems(p.items);
     if (!items) return { errors: { items: error! } };
     if (p.validUntil && p.validUntil < p.issueDate) return { errors: { validUntil: "A validade não pode ser antes da data do orçamento." } };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
     const catalogIds = items.map((i) => i.catalogItemId).filter(Boolean) as string[];
     if (catalogIds.length && (await db.catalogItem.count({ where: { id: { in: catalogIds } } })) !== new Set(catalogIds).size) return { errors: { items: "Item de catálogo não encontrado." } };
 
-    const before = id ? await db.quote.findFirst({ where: { id, deletedAt: null }, include: { items: true } }) : null;
+    const before = id ? await db.quote.findFirst({ where: { id, deletedAt: null }, include: { items: true, client: { select: { id: true, name: true, tradeName: true } } } }) : null;
     if (id && !before) return { message: "Orçamento não encontrado." };
     if (before && !["RASCUNHO", "ENVIADO"].includes(before.status)) return { message: "Só é possível editar orçamentos em rascunho ou enviados." };
 
+    // Nome livre: usa o cliente já cadastrado com esse nome ou cadastra um novo junto com o orçamento.
+    const known = (before && findClientByName([before.client], p.clientName))
+      ?? findClientByName(await db.client.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, tradeName: true } }), p.clientName);
+    if (!known && !can(me, "clientes", "criar")) return { errors: { clientName: "Este cliente não está cadastrado e você não tem permissão para cadastrar." } };
+
     const data = {
-      clientId: p.clientId, title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
+      title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
       notes: p.notes ?? null, sellerId: p.sellerId ?? null,
       // O orçamento tem um valor único (Investimento); os itens dizem o que está incluído.
       subtotal: p.investment, discount: 0, total: p.investment,
     };
     const itemRows = items.map((i, idx) => ({ catalogItemId: i.catalogItemId || null, description: i.description, quantity: 1, unitPrice: 0, total: 0, position: idx }));
     const quote = await db.$transaction(async (tx) => {
+      let clientId = known?.id;
+      if (!clientId) {
+        const c = await tx.client.create({ data: { name: p.clientName } });
+        await audit({ userId: me.id, action: "create", entity: "Cliente", entityId: c.id, summary: `Cadastrou o cliente ${c.name} pelo orçamento`, after: { name: c.name } }, tx);
+        clientId = c.id;
+      }
       const q = id
-        ? await tx.quote.update({ where: { id }, data: { ...data, items: { deleteMany: {}, create: itemRows } } })
-        : await tx.quote.create({ data: { ...data, items: { create: itemRows } } });
-      await audit({ userId: me.id, action: id ? "update" : "create", entity: "Orcamento", entityId: q.id, summary: `${id ? "Alterou" : "Criou"} o orçamento ${quoteCode(q.number)} (${q.title})`, before, after: { ...data, items: itemRows } }, tx);
+        ? await tx.quote.update({ where: { id }, data: { ...data, clientId, items: { deleteMany: {}, create: itemRows } } })
+        : await tx.quote.create({ data: { ...data, clientId, items: { create: itemRows } } });
+      await audit({ userId: me.id, action: id ? "update" : "create", entity: "Orcamento", entityId: q.id, summary: `${id ? "Alterou" : "Criou"} o orçamento ${quoteCode(q.number)} (${q.title})`, before, after: { ...data, clientId, items: itemRows } }, tx);
       return q;
     });
     revalidatePath("/comercial/orcamentos");
+    if (!known) revalidatePath("/clientes");
     redirect(`/comercial/orcamentos/${quote.id}?${id ? "atualizado" : "salvo"}=1`);
   });
 }

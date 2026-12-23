@@ -29,7 +29,8 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   // orçamento escrito direto na folha A4
   await page.goto("/comercial/orcamentos");
   await page.getByRole("link", { name: "Novo orçamento" }).click();
-  await page.getByLabel("Cliente", { exact: true }).selectOption({ label: CLIENTE });
+  await page.getByLabel("Cliente", { exact: true }).fill(CLIENTE.toUpperCase());
+  await expect(page.getByText("Cliente novo:")).toHaveCount(0);
   await page.getByLabel("Título").fill(`Campanha ${run}`);
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
   await expect(page.getByText("Informe o valor do investimento.")).toBeVisible();
@@ -119,6 +120,20 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await page.getByRole("button", { name: "Duplicar" }).click();
   await expect(page).toHaveURL(/\/editar$/);
   await expect(page.getByLabel("Item 4", { exact: true })).toHaveValue("Diária de drone");
+
+  // nome livre: cliente que ainda não existe é cadastrado junto
+  const NOVO = `Cliente Digitado ${run}`;
+  await page.getByLabel("Cliente", { exact: true }).fill(NOVO);
+  await expect(page.getByText("Cliente novo:")).toBeVisible();
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
+  await expect(page.getByTestId("folha-a4")).toContainText(NOVO);
+  await page.getByRole("link", { name: "Editar" }).click();
+  await expect(page.getByText("Cliente novo:")).toHaveCount(0);
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
+  await page.goto(`/clientes?q=${encodeURIComponent(NOVO)}`);
+  await expect(page.getByRole("link", { name: NOVO })).toHaveCount(1);
 });
 
 test("venda direta com data de pagamento já entra em Contas a receber", async ({ page }) => {
