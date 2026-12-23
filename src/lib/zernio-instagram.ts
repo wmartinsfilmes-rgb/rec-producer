@@ -157,10 +157,10 @@ async function gravar(postId: string, z: PostZ) {
   return { status, falhou, erro: ig?.errorMessage ?? null };
 }
 
-/** Envia o post ao Instagram pelo Zernio: na hora ou agendado para a data do post. */
-export async function publicarPost(postId: string, modo: "agora" | "agendar") {
-  const post = await db.socialPost.findFirstOrThrow({ where: { id: postId, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } });
-  if (post.zernioPostId && post.zernioStatus && !["failed", "cancelled"].includes(post.zernioStatus)) throw new ZernioError("Este post já foi enviado ao Instagram.");
+const lerPost = (id: string) => db.socialPost.findFirstOrThrow({ where: { id, deletedAt: null }, include: { media: { orderBy: { position: "asc" } } } });
+
+/** Confere o post e monta o que vai para o Zernio (sem data = publicar agora). */
+async function montarEnvio(post: Awaited<ReturnType<typeof lerPost>>, quando: Date | null) {
   const acc = await perfilDoPost(post.clientId);
   if (!acc?.zernioAccountId) throw new ZernioError("Este cliente ainda não tem perfil do Instagram cadastrado (Marketing > Instagram > Perfis do Instagram).");
   if (!post.media.length) throw new ZernioError("O Instagram exige pelo menos uma foto ou vídeo. Anexe a mídia no post.");
@@ -169,12 +169,6 @@ export async function publicarPost(postId: string, modo: "agora" | "agendar") {
   if ((post.format === "REELS" || post.format === "FOTO" || post.format === "STORY") && post.media.length > 1) throw new ZernioError("Esse formato aceita só um arquivo. Para várias fotos, use Carrossel.");
   if (post.format === "CARROSSEL" && post.media.length < 2) throw new ZernioError("Carrossel precisa de pelo menos 2 fotos ou vídeos.");
   if (post.format !== "STORY" && !post.caption?.trim()) throw new ZernioError("Escreva a legenda antes de publicar.");
-  let quando: Date | null = null;
-  if (modo === "agendar") {
-    if (!post.scheduledAt) throw new ZernioError("Defina a data e a hora do post para agendar.");
-    if (post.scheduledAt.getTime() < Date.now() + 5 * 60_000) throw new ZernioError("A data do post precisa estar pelo menos 5 minutos no futuro. Para enviar já, use Publicar agora.");
-    quando = post.scheduledAt;
-  }
   // O Zernio baixa os arquivos por um link temporário, que vale até alguns dias depois da data marcada.
   const validade = ((quando?.getTime() ?? Date.now()) - Date.now()) / 1000 + 7 * 86400;
   const mediaItems = [];
@@ -182,7 +176,6 @@ export async function publicarPost(postId: string, modo: "agora" | "agendar") {
     const url = (await signedUrl(m.storageKey, validade)) ?? `${appUrl()}/api/marketing/midia/${m.id}`;
     mediaItems.push({ type: m.kind === "VIDEO" ? "video" : "image", url });
   }
-  const key = decryptToken(acc.tokenEnc);
   const body = {
     content: post.caption?.trim() ?? "",
     mediaItems,
@@ -191,8 +184,36 @@ export async function publicarPost(postId: string, modo: "agora" | "agendar") {
     scheduledFor: (quando ?? new Date()).toISOString(),
     timezone: "America/Sao_Paulo",
   };
+  return { key: decryptToken(acc.tokenEnc), body };
+}
+
+/** Envia o post ao Instagram pelo Zernio: na hora ou agendado para a data do post. */
+export async function publicarPost(postId: string, modo: "agora" | "agendar") {
+  const post = await lerPost(postId);
+  if (post.zernioPostId && post.zernioStatus && !["failed", "cancelled"].includes(post.zernioStatus)) throw new ZernioError("Este post já foi enviado ao Instagram.");
+  let quando: Date | null = null;
+  if (modo === "agendar") {
+    if (!post.scheduledAt) throw new ZernioError("Defina a data e a hora do post para agendar.");
+    if (!daParaAgendar(post.scheduledAt)) throw new ZernioError("A data do post precisa estar pelo menos 5 minutos no futuro. Para enviar já, use Publicar agora.");
+    quando = post.scheduledAt;
+  }
+  const { key, body } = await montarEnvio(post, quando);
   const res = await call(key, "/posts", { method: "POST", body, headers: { "Idempotency-Key": `${post.id}-${quando?.getTime() ?? "agora"}-${post.updatedAt.getTime()}` } });
   return gravar(post.id, (res.post ?? {}) as PostZ);
+}
+
+/**
+ * Muda no Zernio a data de um post já agendado. Vai o post inteiro, como está no sistema, porque os links dos
+ * arquivos vencem poucos dias depois da data antiga. Só muda o Zernio: quem chama grava a data no banco depois.
+ */
+export async function reagendarPost(postId: string, quando: Date) {
+  const post = await lerPost(postId);
+  if (!post.zernioPostId || post.zernioStatus !== "scheduled" || horaPassou(post.scheduledAt)) throw new ZernioError("Este post não está mais agendado no Instagram. Abra o post e use Conferir agora.");
+  if (!daParaAgendar(quando)) throw new ZernioError("Este post está agendado no Instagram: escolha um dia e hora que ainda não passaram.");
+  const { key, body } = await montarEnvio(post, quando);
+  const res = await call(key, `/posts/${encodeURIComponent(post.zernioPostId)}`, { method: "PUT", body });
+  const nova = (res.post as { scheduledFor?: string } | undefined)?.scheduledFor;
+  if (nova && Date.parse(nova) !== quando.getTime()) throw new ZernioError("O Zernio não confirmou a data nova. Abra o post e confira o agendamento.");
 }
 
 /** Lê no Zernio a situação de um post enviado (agendado → publicado, com link). */

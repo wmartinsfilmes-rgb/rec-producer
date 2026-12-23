@@ -6,9 +6,11 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form";
 import { encryptToken, syncInstagram } from "@/lib/instagram";
-import { atualizarPostZernio, cancelarAgendamento, contasInstagram, publicarPost, syncZernio, ZernioError } from "@/lib/zernio-instagram";
+import { atualizarPostZernio, cancelarAgendamento, contasInstagram, publicarPost, reagendarPost, syncZernio, ZernioError } from "@/lib/zernio-instagram";
 import { assertPermission } from "@/lib/session";
-import { novoToken } from "@/lib/calendario-compartilhado";
+import { clientePodeMudar, novoToken } from "@/lib/calendario-compartilhado";
+import { dayBR, moverParaDia } from "@/lib/marketing";
+import { formatDateTime } from "@/lib/utils";
 
 const accountOf = (formData: FormData) => db.instagramAccount.findUnique({ where: { id: String(formData.get("accountId") ?? "") } });
 
@@ -190,6 +192,36 @@ export async function cancelarNoInstagram(_: FormState | undefined, formData: Fo
     } catch (e) {
       return { message: e instanceof ZernioError ? e.message : "Não foi possível cancelar agora. Tente de novo." };
     }
+  });
+}
+
+/** Calendário: arrastar o post para outro dia. Muda só o dia; o horário continua. Agendado no Instagram muda lá primeiro. */
+export async function moverPostDeDia(id: string, dia: string): Promise<FormState> {
+  return guard(async () => {
+    const me = await assertPermission("marketing", "editar");
+    const post = await db.socialPost.findFirst({ where: { id: String(id), deletedAt: null, scheduledAt: { not: null } }, select: { id: true, title: true, status: true, scheduledAt: true, zernioStatus: true } });
+    if (!post) return { message: "Post não encontrado." };
+    const noInstagram = post.status !== "PUBLICADO" && post.zernioStatus === "scheduled";
+    if (!noInstagram && !clientePodeMudar(post)) return { message: "Este post já foi publicado ou está sendo publicado, então a data não muda." };
+    const de = post.scheduledAt!;
+    const para = moverParaDia(de, String(dia));
+    if (!para) return { message: "Dia inválido." };
+    if (dayBR(de) === dia) return { ok: true };
+    if (noInstagram) {
+      try {
+        await reagendarPost(post.id, para);
+      } catch (e) {
+        return { message: e instanceof ZernioError ? e.message : "Não foi possível mudar a data no Instagram agora. Tente de novo." };
+      }
+    }
+    await db.socialPost.update({ where: { id: post.id }, data: { scheduledAt: para } });
+    await audit({
+      userId: me.id, action: "update", entity: "Post", entityId: post.id,
+      summary: `Mudou no calendário a data do post "${post.title}" de ${formatDateTime(de)} para ${formatDateTime(para)}${noInstagram ? " (também no Instagram)" : ""}`,
+      before: { scheduledAt: de }, after: { scheduledAt: para },
+    });
+    revalidarPost(post.id);
+    return { ok: true };
   });
 }
 

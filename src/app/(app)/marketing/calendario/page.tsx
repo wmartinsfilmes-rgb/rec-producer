@@ -9,7 +9,8 @@ import { Button, Card, PageHeader } from "@/components/ui";
 import { contaSelecionada, perfisInstagram } from "@/lib/instagram-perfis";
 import { PerfilPicker } from "@/components/marketing/perfil-picker";
 import { LinkCliente } from "@/components/marketing/link-cliente";
-import { shareUrl } from "@/lib/calendario-compartilhado";
+import { ArrastarPosts } from "@/components/marketing/arrastar-posts";
+import { clientePodeMudar, shareUrl } from "@/lib/calendario-compartilhado";
 
 export const metadata = { title: "Calendário de postagens" };
 
@@ -58,6 +59,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const next = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
   const todayKey = today.toISOString().slice(0, 10);
   const canCreate = can(me, "marketing", "criar");
+  const canEdit = can(me, "marketing", "editar");
   const pq = conta ? `&perfil=${conta.id}` : "";
   const here = `/marketing/calendario?mes=${year}-${pad(month)}${pq}`;
   const novo = (extra: string) => `/marketing/instagram/novo?${extra}${perfil?.clientId ? `cliente=${perfil.clientId}&` : ""}voltar=${encodeURIComponent(here)}`;
@@ -67,7 +69,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Marketing"
         title={perfil ? `Calendário de postagens · ${perfil.name}` : "Calendário de postagens"}
-        description={canCreate ? `Clique num dia para criar o post daquela data. ${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.` : `${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.`}
+        description={canCreate ? `Clique num dia para criar o post daquela data.${canEdit ? " Arraste um post para outro dia para mudar a data." : ""} ${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.` : `${posts.length} ${posts.length === 1 ? "post" : "posts"} em ${MONTHS[month - 1].toLowerCase()} de ${year}.`}
         actions={canCreate && <Link href={novo("")}><Button><Plus className="size-4" />Novo post</Button></Link>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -84,38 +86,42 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <div className="grid grid-cols-7 border-b border-zinc-200 dark:border-zinc-800">
             {WEEK.map((d) => <p key={d} className="eyebrow px-2 py-2 text-center">{d}</p>)}
           </div>
-          <div className="grid grid-cols-7">
+          <ArrastarPosts className="grid grid-cols-7">
             {cells.map((d, i) => {
               const key = d ? `${year}-${pad(month)}-${pad(d)}` : "";
               const list = d ? byDay.get(key) ?? [] : [];
               return (
-                <div key={i} data-day={key || undefined} className={cn("group relative min-h-28 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800", !d && "bg-zinc-50/60 dark:bg-zinc-900/40", (i + 1) % 7 === 0 && "border-r-0", d && canCreate && "hover:bg-brand-50/50 dark:hover:bg-brand-700/10")}>
+                <div key={i} data-day={key || undefined} className={cn("group relative min-h-28 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800", !d && "bg-zinc-50/60 dark:bg-zinc-900/40", (i + 1) % 7 === 0 && "border-r-0", d && canCreate && "hover:bg-brand-50/50 dark:hover:bg-brand-700/10", "data-alvo:bg-brand-50 data-alvo:ring-2 data-alvo:ring-inset data-alvo:ring-brand-500 dark:data-alvo:bg-brand-700/20")}>
                   {d && (
                     <>
                       {canCreate && (
-                        <Link href={novo(`data=${key}&`)} aria-label={`Novo post em ${d}/${month}`} className="absolute inset-0" />
+                        <Link href={novo(`data=${key}&`)} draggable={false} aria-label={`Novo post em ${d}/${month}`} className="absolute inset-0" />
                       )}
                       <div className="pointer-events-none relative mb-1 flex items-center justify-between">
                         <span className={cn("grid size-6 place-items-center rounded-full text-xs", key === todayKey ? "bg-accent-500 font-medium text-white" : "text-zinc-500")}>{d}</span>
                         {canCreate && <Plus className="size-3.5 text-zinc-400 opacity-0 group-hover:opacity-100" />}
                       </div>
                       <ul className="relative space-y-1">
-                        {list.map((p) => (
+                        {list.map((p) => {
+                          const noInstagram = p.status !== "PUBLICADO" && p.zernioStatus === "scheduled";
+                          const arrasta = canEdit && (noInstagram || clientePodeMudar(p));
+                          return (
                           <li key={p.id}>
-                            <Link href={`/marketing/instagram/${p.id}?voltar=${encodeURIComponent(here)}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}${p.sugeridoPeloCliente ? " · sugestão do cliente" : ""}`} className={cn("flex items-center gap-1 truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80", CHIP[p.status], p.sugeridoPeloCliente && "outline-dashed outline-1 outline-accent-400")}>
+                            <Link draggable={arrasta} data-post={arrasta ? p.id : undefined} data-titulo={p.title} data-no-instagram={noInstagram || undefined} href={`/marketing/instagram/${p.id}?voltar=${encodeURIComponent(here)}`} title={`${p.title} · ${POST_STATUS_LABELS[p.status]}${p.sugeridoPeloCliente ? " · sugestão do cliente" : ""}`} className={cn("flex items-center gap-1 truncate rounded-md px-1.5 py-1 text-[11px] leading-tight hover:opacity-80 data-movendo:opacity-40", arrasta && "cursor-grab active:cursor-grabbing", CHIP[p.status], p.sugeridoPeloCliente && "outline-dashed outline-1 outline-accent-400")}>
                               {p.sugeridoPeloCliente && <Lightbulb className="size-3 shrink-0 text-accent-600" aria-label="sugestão do cliente" />}
                               {p._count.media > 0 && <Paperclip className="size-3 shrink-0" aria-label="com mídia" />}
                               <span className="truncate"><span className="font-mono">{time.format(p.scheduledAt!)}</span> {POST_FORMAT_LABELS[p.format]} · {p.title}</span>
                             </Link>
                           </li>
-                        ))}
+                          );
+                        })}
                       </ul>
                     </>
                   )}
                 </div>
               );
             })}
-          </div>
+          </ArrastarPosts>
         </Card>
         <div className="space-y-4">
           {conta && canShare && (
