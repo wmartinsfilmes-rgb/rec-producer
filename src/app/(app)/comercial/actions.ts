@@ -290,7 +290,7 @@ export async function saveSale(_: FormState, formData: FormData): Promise<FormSt
       if (receivableDue) {
         await tx.financialEntry.create({
           data: {
-            type: "RECEITA", description: `${saleCode(s.number)} · ${s.description}`, clientId: s.clientId, saleId: s.id, amount: s.total,
+            type: "RECEITA", description: s.description, clientId: s.clientId, saleId: s.id, amount: s.total,
             competenceYear: receivableDue.getUTCFullYear(), competenceMonth: receivableDue.getUTCMonth() + 1, dueDate: receivableDue,
           },
         });
@@ -423,7 +423,7 @@ export async function createSaleReceivables(_: FormState, formData: FormData): P
         const due = shiftDate(p.firstDue, i);
         await tx.financialEntry.create({
           data: {
-            type: "RECEITA", description: `${saleCode(s.number)} · ${s.description}${p.installments > 1 ? ` ${i + 1}/${p.installments}` : ""}`,
+            type: "RECEITA", description: `${s.description}${p.installments > 1 ? ` ${i + 1}/${p.installments}` : ""}`,
             clientId: s.clientId, saleId: s.id, amount, competenceYear: due.getUTCFullYear(), competenceMonth: due.getUTCMonth() + 1, dueDate: due,
             accountId: p.accountId ?? null, installmentNumber: groupId ? i + 1 : null, installmentTotal: groupId ? p.installments : null, installmentGroupId: groupId,
           },

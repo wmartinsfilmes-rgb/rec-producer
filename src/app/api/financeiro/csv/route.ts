@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { toCsv } from "@/lib/csv";
-import { MONTHS, entryStatus, todayBR } from "@/lib/finance";
+import { MONTHS, entryStatus, entryText, todayBR } from "@/lib/finance";
 import { entryInclude, parseYear } from "@/lib/finance-query";
 import { can, getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/validators";
@@ -24,9 +24,9 @@ export async function GET(request: Request) {
   const csv = toCsv(
     ["Ano", "Mês", "Tipo", "Descrição", "Cliente", "Fornecedor/pagador", "Valor (R$)", "Vencimento", "Pago/recebido em", "Status", "Conta", "Categoria", "NF", "Parcela", "Custo do trabalho", "Observações"],
     rows.map((e) => [
-      e.competenceYear, MONTHS[e.competenceMonth - 1], e.type === "RECEITA" ? "Receita" : "Despesa", e.description, e.client?.name, e.counterparty, money(e.amount),
+      e.competenceYear, MONTHS[e.competenceMonth - 1], e.type === "RECEITA" ? "Receita" : "Despesa", entryText(e.description), e.client?.name, e.counterparty, money(e.amount),
       formatDate(e.dueDate), formatDate(e.paidAt), STATUS[entryStatus(e, today)], e.account?.name, e.category?.name,
-      e.invoiceIssued == null ? "" : e.invoiceIssued ? "Sim" : "Não", e.installmentNumber ? `${e.installmentNumber}/${e.installmentTotal}` : "", e.parent?.description, e.notes,
+      e.invoiceIssued == null ? "" : e.invoiceIssued ? "Sim" : "Não", e.installmentNumber ? `${e.installmentNumber}/${e.installmentTotal}` : "", e.parent && entryText(e.parent.description), e.notes,
     ]),
   );
   const name = month ? `financeiro-${year}-${String(month).padStart(2, "0")}.csv` : `financeiro-${year}.csv`;

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { entryText } from "./finance";
 
 // Cobranças pelo Asaas (API v3): boleto com Pix. A chave fica só no ambiente do servidor (ASAAS_API_KEY), nunca no banco.
 // O ambiente sai do começo da chave ($aact_prod_ = produção, $aact_hmlg_ = teste); ASAAS_AMBIENTE só vale se a chave não disser.
@@ -87,7 +88,7 @@ export async function pixPayload(paymentId: string) {
  * e sem o "1/3" do fim, que vira "(parcela 1/3)".
  */
 export function chargeDescription(e: { description: string; installmentNumber: number | null; installmentTotal: number | null }) {
-  let text = e.description.replace(/^VEN-\d+\s*·\s*/, "");
+  let text = entryText(e.description);
   if (e.installmentNumber) text = text.replace(/\s+\d+\/\d+$/, "");
   const parcel = e.installmentNumber ? ` (parcela ${e.installmentNumber}/${e.installmentTotal})` : "";
   return `${text.trim()}${parcel}`.slice(0, 500);

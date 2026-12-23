@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Brl } from "@/components/finance/money-cell";
 import { db } from "@/lib/db";
-import { MONTHS_SHORT, entryStatus, todayBR } from "@/lib/finance";
+import { MONTHS_SHORT, entryStatus, entryText, todayBR } from "@/lib/finance";
 import { entryInclude } from "@/lib/finance-query";
 import { can, type CurrentUser } from "@/lib/session";
 import { formatDate, toDateInput } from "@/lib/validators";
@@ -85,10 +85,10 @@ export async function OpenEntries({ me, type, sp, basePath }: { me: CurrentUser;
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {rows.length === 0 && <tr><td colSpan={isIn ? 7 : 6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nada com esses filtros." : `Nada ${isIn ? "a receber" : "a pagar"} em aberto.`}</td></tr>}
               {rows.map((r) => (
-                <tr key={r.id} data-entry={r.description} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
+                <tr key={r.id} data-entry={entryText(r.description)} className={entryStatus(r, today) === "VENCIDO" ? "bg-red-50/50 dark:bg-red-950/20" : undefined}>
                   <td className={`${tdClass} whitespace-nowrap`}>{formatDate(r.dueDate) || <span className="text-zinc-400">Sem data</span>}</td>
                   <td className={tdClass}>
-                    <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{r.description}</Link>
+                    <Link href={`/financeiro/lancamentos/${r.id}`} className="font-medium hover:underline">{entryText(r.description)}</Link>
                     {(r.client?.name || r.counterparty) && <p className="text-xs text-zinc-500">{r.client?.name ?? r.counterparty}</p>}
                   </td>
                   <td className={tdClass}><Link href={`/financeiro/${r.competenceYear}/${r.competenceMonth}`} className="text-zinc-600 hover:underline">{MONTHS_SHORT[r.competenceMonth - 1]}/{r.competenceYear}</Link></td>

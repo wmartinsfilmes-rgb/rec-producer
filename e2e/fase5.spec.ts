@@ -72,6 +72,7 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await page.goto(`/financeiro/a-receber?q=Campanha ${run}`);
   await expect(page.getByRole("row").filter({ hasText: "1/3" })).toContainText("R$ 733,34");
   await expect(page.getByRole("row").filter({ hasText: "2/3" })).toContainText("R$ 733,33");
+  await expect(page.getByText(/VEN-\d+/)).toHaveCount(0);
 
   // contrato a partir da venda
   await page.goto(saleUrl);
@@ -125,4 +126,5 @@ test("venda direta com data de pagamento já entra em Contas a receber", async (
   await expect(page.getByRole("link", { name: /Parcela única · 15\/07\/2031/ })).toBeVisible();
   await page.goto(`/financeiro/a-receber?q=Venda direta ${run}`);
   await expect(page.getByRole("row").filter({ hasText: `Venda direta ${run}` })).toContainText("R$ 1.500,00");
+  await expect(page.getByRole("link", { name: `Venda direta ${run}`, exact: true })).toBeVisible();
 });
