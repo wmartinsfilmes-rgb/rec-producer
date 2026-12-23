@@ -37,7 +37,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       <PageHeader title={`${code} · ${q.title}`} description={`${q.client.tradeName ?? q.client.name} · emitido em ${formatDate(q.issueDate)}`}
         actions={<>
           <Badge tone={QUOTE_STATUS_TONE[q.status]}>{QUOTE_STATUS_LABELS[q.status]}</Badge>
-          <Link href={`/imprimir/orcamento/${q.id}`} target="_blank"><Button variant="secondary"><Printer className="size-4" />Imprimir / PDF</Button></Link>
+          <Link href={`/imprimir/orcamento/${q.id}`} target="_blank"><Button variant="secondary"><Printer className="size-4" />Página A4 / PDF</Button></Link>
           {canEdit && open && <Link href={`/comercial/orcamentos/${q.id}/editar`}><Button variant="secondary"><Pencil className="size-4" />Editar</Button></Link>}
         </>} />
       {(sp.salvo || sp.atualizado) && <div className="mb-4"><Alert tone="success">{sp.salvo ? "Orçamento criado." : "Orçamento atualizado."}</Alert></div>}

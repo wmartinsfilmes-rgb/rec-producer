@@ -52,6 +52,11 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   const print = await page.request.get(quoteUrl.replace("/comercial/orcamentos/", "/imprimir/orcamento/"));
   expect(print.status()).toBe(200);
   expect(await print.text()).toContain("50% na aprovação");
+  const folha = await page.context().newPage();
+  await folha.goto(quoteUrl.replace("/comercial/orcamentos/", "/imprimir/orcamento/"));
+  await expect(folha.getByTestId("folha-a4")).toHaveCount(1);
+  await expect(folha.getByTestId("folha-a4")).toContainText("Diária de drone");
+  await folha.close();
 
   // enviar e aprovar → venda
   await page.getByRole("button", { name: "Marcar como enviado" }).click();
