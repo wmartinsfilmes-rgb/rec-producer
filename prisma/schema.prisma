@@ -873,6 +873,24 @@ model BioInstagram {
   @@map("bios_instagram")
 }
 
+/// Marketing > Anotações: o que foi aprendido em cursos e vale aplicar
+model Anotacao {
+  id          String    @id @default(cuid())
+  titulo      String
+  /// Curso, aula ou autor (texto livre)
+  curso       String?
+  texto       String
+  /// Quando foi marcada como aplicada (vazio = ainda a aplicar)
+  aplicadaEm  DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([deletedAt, createdAt])
+  @@map("anotacoes_marketing")
+}
+
 // ---------------- Planejamento ----------------
 
 /// Planejamento estratégico de um ano (SWOT, pilar, objetivos SMART, KPIs e ações).
