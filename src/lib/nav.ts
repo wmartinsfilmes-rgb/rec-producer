@@ -28,6 +28,7 @@ export const NAV: NavGroup[] = [
     variant: "destaque",
     items: [
       { href: "/marketing", label: "Visão geral", icon: "sparkles", module: "marketing", action: "ver" },
+      { href: "/marketing/anotacoes", label: "Anotações", icon: "notebook", module: "marketing", action: "ver" },
       { href: "/marketing/calendario", label: "Calendário de postagens", icon: "calendar-days", module: "marketing", action: "ver" },
       { href: "/marketing/instagram", label: "Instagram", icon: "instagram", module: "marketing", action: "ver" },
       { href: "/marketing/whatsapp", label: "WhatsApp", icon: "message-circle", module: "marketing", action: "ver" },
