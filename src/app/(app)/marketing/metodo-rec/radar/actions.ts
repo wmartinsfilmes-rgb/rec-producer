@@ -13,7 +13,10 @@ import { assertPermission } from "@/lib/session";
 import { acharPost, buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
 import { optionalText } from "@/lib/validators";
 
-const rv = () => revalidatePath("/marketing/metodo-rec/radar");
+const rv = () => {
+  revalidatePath("/marketing/metodo-rec/radar");
+  revalidatePath("/marketing/anotacoes/perfis", "layout"); // mesma lista de perfis, na tela Anotações
+};
 
 export async function addSource(_: FormState, formData: FormData): Promise<FormState> {
   return guard(async () => {
@@ -29,7 +32,7 @@ export async function addSource(_: FormState, formData: FormData): Promise<FormS
     const existing = await db.radarSource.findMany({ where: { kind, value: { in: valid }, deletedAt: null }, select: { value: true } });
     const already = new Set(existing.map((e) => e.value));
     const fresh = valid.filter((v) => !already.has(v));
-    if (!fresh.length) return { errors: { value: valid.length === 1 ? "Já está no radar." : perfil ? "Esses perfis já estão no radar." : "Esses temas já estão no radar." } };
+    if (!fresh.length) return { errors: { value: valid.length === 1 ? (perfil ? "Este perfil já está na lista." : "Já está no radar.") : perfil ? "Esses perfis já estão na lista." : "Esses temas já estão no radar." } };
     const notes = String(formData.get("notes") ?? "").trim().slice(0, 300) || null;
     const created = await db.$transaction(async (tx) => {
       const ids: string[] = [];
@@ -44,22 +47,23 @@ export async function addSource(_: FormState, formData: FormData): Promise<FormS
     const busca = await buscarTemas(created).catch(() => null);
     rv();
     const list = fresh.map((v) => `${sinal}${v}`).join(", ");
-    const skipped = already.size ? ` (${[...already].map((v) => `${sinal}${v}`).join(", ")} já estava${already.size > 1 ? "m" : ""} no radar)` : "";
+    const skipped = already.size ? ` (${[...already].map((v) => `${sinal}${v}`).join(", ")} já estava${already.size > 1 ? "m" : ""} ${perfil ? "na lista" : "no radar"})` : "";
     const aviso = perfil && busca?.erro ? ` Atenção: ${busca.erro}` : "";
-    return { ok: !aviso, message: `${list} ${fresh.length > 1 ? "adicionados" : "adicionado"} ao radar.${skipped}${aviso}`, nonce: Date.now() };
+    return { ok: !aviso, message: `${list} ${fresh.length > 1 ? "adicionados" : "adicionado"} ${perfil ? "aos perfis para modelar" : "ao radar"}.${skipped}${aviso}`, nonce: Date.now() };
   });
 }
 
-/** Botão "Atualizar agora": consulta todos os temas no Instagram. */
-export async function refreshRadar(): Promise<FormState> {
+/** Botão "Atualizar agora": consulta no Instagram todos os temas e perfis, ou só o do campo "fonte". */
+export async function refreshRadar(_?: FormState, formData?: FormData): Promise<FormState> {
   return guard(async () => {
     await assertPermission("marketing", "ver");
-    const ids = await temasParaBuscar(true);
+    const fonte = formData?.get("fonte");
+    const ids = fonte ? [String(fonte)] : await temasParaBuscar(true);
     if (!ids.length) return { message: "Adicione um tema ou perfil primeiro." };
     const r = await buscarTemas(ids);
     rv();
     if (r.erro && !r.novas) return { message: r.erro };
-    return { ok: true, message: r.novas ? `${r.novas} ${r.novas > 1 ? "publicações novas" : "publicação nova"} no radar.` : "Radar atualizado. Nada novo por enquanto.", nonce: Date.now() };
+    return { ok: true, message: r.novas ? `${r.novas} ${r.novas > 1 ? "publicações novas" : "publicação nova"}.` : "Atualizado. Nada novo por enquanto.", nonce: Date.now() };
   });
 }
 

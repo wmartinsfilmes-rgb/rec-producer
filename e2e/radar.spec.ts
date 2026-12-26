@@ -36,7 +36,7 @@ test("radar REC: tema no radar, referência salva e virar ideia de post", async 
   await expect(page.getByText("não é um @ do Instagram")).toBeVisible();
   await page.getByLabel("Perfil do Instagram").fill(`@${MODELO}`);
   await page.getByRole("button", { name: "Adicionar perfil" }).click();
-  await expect(page.getByText(`@${MODELO} adicionado ao radar.`)).toBeVisible();
+  await expect(page.getByText(`@${MODELO} adicionado aos perfis para modelar.`)).toBeVisible();
   await expect(page.getByTestId("perfis")).toContainText(MODELO);
 
   await page.getByLabel("Link da publicação").fill("https://www.instagram.com/exemplo/");
