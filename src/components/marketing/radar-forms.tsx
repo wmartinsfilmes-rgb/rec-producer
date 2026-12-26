@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { addSource, saveReference } from "@/app/(app)/marketing/metodo-rec/radar/actions";
+import { adicionarVideo } from "@/app/(app)/marketing/anotacoes/perfis/actions";
 import { Field, Input } from "../ui";
 import { ActionForm, FormMessage, SubmitButton } from "../form-bits";
 
@@ -31,6 +32,19 @@ export function ProfileForm() {
       <p className="-mt-1 text-xs text-zinc-500">Pode pôr vários de uma vez, separados por espaço. Só perfis públicos comerciais ou de criador.</p>
       <Field label="Observação (opcional)" htmlFor="prf-notes"><Input id="prf-notes" name="notes" maxLength={300} placeholder="Ex.: concorrente, referência de casamento" /></Field>
       <SubmitButton>Adicionar perfil</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function VideoForm({ perfilId }: { perfilId: string }) {
+  const [state, action, pending] = useActionState(adicionarVideo, undefined);
+  return (
+    <ActionForm key={state?.nonce} action={action} pending={pending} className="space-y-3">
+      <FormMessage state={state} />
+      <input type="hidden" name="id" value={perfilId} />
+      <Field label="Adicionar um vídeo pelo link" htmlFor="vid-url" error={state?.errors?.url}><Input id="vid-url" name="url" required maxLength={500} placeholder="https://www.instagram.com/reel/…" /></Field>
+      <p className="-mt-1 text-xs text-zinc-500">O Instagram só entrega ao sistema as publicações mais recentes. Se o vídeo que viralizou é mais antigo, cole o link dele aqui.</p>
+      <SubmitButton>Adicionar vídeo</SubmitButton>
     </ActionForm>
   );
 }

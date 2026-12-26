@@ -3,6 +3,9 @@ import { headlineTemplatesPrompt } from "./headline-templates";
 
 // Regras do Radar REC (sem banco, testáveis).
 
+/** Vídeos de um perfil: os Reels achados na consulta e os que a equipe salvou pelo link. Junte com o author. */
+export const VIDEOS_DO_PERFIL = { deletedAt: null, OR: [{ mediaType: "REELS" }, { origin: "MANUAL" }] };
+
 /** "@Perfil", "perfil" ou "instagram.com/perfil/" → "perfil"; null se não for um usuário válido. */
 export function normalizeProfile(input: string) {
   let s = input.trim();
