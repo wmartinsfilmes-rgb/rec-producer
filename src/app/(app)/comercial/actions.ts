@@ -10,7 +10,8 @@ import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { quoteCode, saleCode, contractCode } from "@/lib/labels";
 import { shiftDate, splitInstallments } from "@/lib/finance";
-import { formatBRL, lineTotal, parseBRL, parseQuantity, quoteTotals } from "@/lib/money";
+import { findClientByName, QUOTE_ONLY_SOURCE } from "@/lib/client-name";
+import { formatBRL, parseBRL } from "@/lib/money";
 import { assertPermission, can } from "@/lib/session";
 import { optionalDate, optionalText } from "@/lib/validators";
 
@@ -28,6 +29,9 @@ const requiredMoney = (label: string) => z.preprocess(emptyToUndef, z.string({ e
 const optionalMoney = z.preprocess(emptyToUndef, z.string().transform(toCents).optional());
 const requiredDate = (msg: string) => z.string({ error: msg }).regex(/^\d{4}-\d{2}-\d{2}$/, msg).transform((s) => new Date(`${s}T00:00:00Z`));
 const todayUTC = () => new Date(`${new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`);
+
+/** Cliente cadastrado ou nome guardado por um orçamento (que pode virar venda e contrato). */
+const clientExists = (id: string) => db.client.findFirst({ where: { id, OR: [{ deletedAt: null }, { source: QUOTE_ONLY_SOURCE }] }, select: { id: true } });
 
 // ---------------- Catálogo ----------------
 
@@ -79,44 +83,28 @@ export async function deleteCatalogItem(_: FormState, formData: FormData): Promi
 
 // ---------------- Orçamentos ----------------
 
-const itemSchema = z.object({
-  catalogItemId: z.string().optional().nullable(),
-  description: z.string().trim().min(1, "Descreva o item.").max(300),
-  unit: z.string().trim().min(1).max(20).default("un"),
-  quantity: z.string(),
-  unitPrice: z.string(),
-});
+const itemsSchema = z.array(z.object({
+  catalogItemId: z.string().nullish(),
+  description: z.string().trim().min(1, "Descreva o item.").max(300, "Máximo de 300 caracteres por item."),
+})).min(1, "Adicione pelo menos um item.").max(100, "Máximo de 100 itens.");
 
 const quoteSchema = z.object({
-  clientId: z.string().min(1, "Escolha o cliente."),
+  clientName: z.string().trim().min(2, "Escreva o nome do cliente.").max(160),
   title: z.string().trim().min(3, "Informe o título do orçamento.").max(160),
   issueDate: requiredDate("Informe a data."),
   validUntil: optionalDate,
-  discount: optionalMoney,
+  investment: requiredMoney("o valor do investimento"),
   paymentTerms: optionalText(500),
   notes: optionalText(4000),
   sellerId: optionalId,
   items: z.string(),
 });
 
-type ParsedItem = { catalogItemId: string | null; description: string; unit: string; quantity: number; unitPrice: number };
-
-function parseItems(raw: string): { items?: ParsedItem[]; error?: string } {
+function parseItems(raw: string) {
   let data: unknown;
   try { data = JSON.parse(raw); } catch { return { error: "Itens inválidos." }; }
-  if (!Array.isArray(data) || data.length === 0) return { error: "Adicione pelo menos um item." };
-  if (data.length > 100) return { error: "Máximo de 100 itens." };
-  const items: ParsedItem[] = [];
-  for (const [i, row] of data.entries()) {
-    const r = itemSchema.safeParse(row);
-    if (!r.success) return { error: `Item ${i + 1}: ${r.error.issues[0].message}` };
-    const quantity = parseQuantity(r.data.quantity);
-    if (quantity == null) return { error: `Item ${i + 1}: quantidade inválida.` };
-    const unitPrice = parseBRL(r.data.unitPrice);
-    if (unitPrice == null || unitPrice < 0) return { error: `Item ${i + 1}: valor unitário inválido.` };
-    items.push({ catalogItemId: r.data.catalogItemId || null, description: r.data.description, unit: r.data.unit, quantity, unitPrice });
-  }
-  return { items };
+  const r = itemsSchema.safeParse(data);
+  return r.success ? { items: r.data } : { error: r.error.issues[0].message };
 }
 
 export async function saveQuote(_: FormState, formData: FormData): Promise<FormState> {
@@ -129,26 +117,30 @@ export async function saveQuote(_: FormState, formData: FormData): Promise<FormS
     const { items, error } = parseItems(p.items);
     if (!items) return { errors: { items: error! } };
     if (p.validUntil && p.validUntil < p.issueDate) return { errors: { validUntil: "A validade não pode ser antes da data do orçamento." } };
-    const totals = quoteTotals(items, p.discount ?? 0);
-    if ((p.discount ?? 0) > totals.subtotal) return { errors: { discount: "O desconto é maior que o subtotal." } };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
     const catalogIds = items.map((i) => i.catalogItemId).filter(Boolean) as string[];
     if (catalogIds.length && (await db.catalogItem.count({ where: { id: { in: catalogIds } } })) !== new Set(catalogIds).size) return { errors: { items: "Item de catálogo não encontrado." } };
 
-    const before = id ? await db.quote.findFirst({ where: { id, deletedAt: null }, include: { items: true } }) : null;
+    const before = id ? await db.quote.findFirst({ where: { id, deletedAt: null }, include: { items: true, client: { select: { id: true, name: true, tradeName: true } } } }) : null;
     if (id && !before) return { message: "Orçamento não encontrado." };
     if (before && !["RASCUNHO", "ENVIADO"].includes(before.status)) return { message: "Só é possível editar orçamentos em rascunho ou enviados." };
 
+    // Nome livre: liga ao cliente cadastrado com o mesmo nome; se não houver, guarda só o nome, sem entrar em Clientes.
+    const known = (before && findClientByName([before.client], p.clientName))
+      ?? findClientByName(await db.client.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, tradeName: true } }), p.clientName);
+
     const data = {
-      clientId: p.clientId, title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
-      notes: p.notes ?? null, sellerId: p.sellerId ?? null, ...totals,
+      title: p.title, issueDate: p.issueDate, validUntil: p.validUntil ?? null, paymentTerms: p.paymentTerms ?? null,
+      notes: p.notes ?? null, sellerId: p.sellerId ?? null,
+      // O orçamento tem um valor único (Investimento); os itens dizem o que está incluído.
+      subtotal: p.investment, discount: 0, total: p.investment,
     };
-    const itemRows = items.map((i, idx) => ({ ...i, total: lineTotal(i.quantity, i.unitPrice), position: idx }));
+    const itemRows = items.map((i, idx) => ({ catalogItemId: i.catalogItemId || null, description: i.description, quantity: 1, unitPrice: 0, total: 0, position: idx }));
     const quote = await db.$transaction(async (tx) => {
+      const clientId = known?.id ?? (await tx.client.create({ data: { name: p.clientName, source: QUOTE_ONLY_SOURCE, deletedAt: new Date() } })).id;
       const q = id
-        ? await tx.quote.update({ where: { id }, data: { ...data, items: { deleteMany: {}, create: itemRows } } })
-        : await tx.quote.create({ data: { ...data, items: { create: itemRows } } });
-      await audit({ userId: me.id, action: id ? "update" : "create", entity: "Orcamento", entityId: q.id, summary: `${id ? "Alterou" : "Criou"} o orçamento ${quoteCode(q.number)} (${q.title})`, before, after: { ...data, items: itemRows } }, tx);
+        ? await tx.quote.update({ where: { id }, data: { ...data, clientId, items: { deleteMany: {}, create: itemRows } } })
+        : await tx.quote.create({ data: { ...data, clientId, items: { create: itemRows } } });
+      await audit({ userId: me.id, action: id ? "update" : "create", entity: "Orcamento", entityId: q.id, summary: `${id ? "Alterou" : "Criou"} o orçamento ${quoteCode(q.number)} (${q.title})`, before, after: { ...data, clientId, items: itemRows } }, tx);
       return q;
     });
     revalidatePath("/comercial/orcamentos");
@@ -224,7 +216,7 @@ export async function duplicateQuote(_: FormState, formData: FormData): Promise<
     const copy = await db.$transaction(async (tx) => {
       const c = await tx.quote.create({
         data: {
-          clientId: q.clientId, title: q.title, issueDate: todayUTC(), validUntil: null, subtotal: q.subtotal, discount: q.discount, total: q.total,
+          clientId: q.clientId, title: q.title, issueDate: todayUTC(), validUntil: q.validUntil && new Date(todayUTC().getTime() + q.validUntil.getTime() - q.issueDate.getTime()), subtotal: q.subtotal, discount: q.discount, total: q.total,
           paymentTerms: q.paymentTerms, notes: q.notes, sellerId: q.sellerId,
           items: { create: q.items.map(({ catalogItemId, description, unit, quantity, unitPrice, total, position }) => ({ catalogItemId, description, unit, quantity, unitPrice, total, position })) },
         },
@@ -282,7 +274,7 @@ export async function saveSale(_: FormState, formData: FormData): Promise<FormSt
     // venda vinda de orçamento mantém cliente e valor do orçamento
     if (before?.quoteId && (p.clientId !== before.clientId || p.total !== before.total))
       return { message: "Cliente e valor de uma venda gerada por orçamento não podem ser alterados. Edite ou duplique o orçamento." };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    if (!(await clientExists(p.clientId))) return { errors: { clientId: "Cliente não encontrado." } };
     const data = { ...p, paymentMethod: p.paymentMethod ?? null, paymentTerms: p.paymentTerms ?? null, notes: p.notes ?? null, sellerId: p.sellerId ?? null };
     const sale = await db.$transaction(async (tx) => {
       const s = id ? await tx.sale.update({ where: { id }, data }) : await tx.sale.create({ data });
@@ -344,7 +336,7 @@ export async function saveContract(_: FormState, formData: FormData): Promise<Fo
     if (!parsed.success) return { errors: zodErrors(parsed.error) };
     const p = parsed.data;
     if (p.startDate && p.endDate && p.endDate < p.startDate) return { errors: { endDate: "O fim não pode ser antes do início." } };
-    if (!(await db.client.findFirst({ where: { id: p.clientId, deletedAt: null } }))) return { errors: { clientId: "Cliente não encontrado." } };
+    if (!(await clientExists(p.clientId))) return { errors: { clientId: "Cliente não encontrado." } };
     if (p.saleId) {
       const sale = await db.sale.findFirst({ where: { id: p.saleId, deletedAt: null } });
       if (!sale) return { errors: { saleId: "Venda não encontrada." } };

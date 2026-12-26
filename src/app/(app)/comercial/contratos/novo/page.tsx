@@ -11,7 +11,7 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
   await requirePermission("comercial", "criar");
   const sp = await searchParams;
   const sale = sp.venda ? await db.sale.findFirst({ where: { id: sp.venda, deletedAt: null } }) : null;
-  const opts = await contractFormOptions();
+  const opts = await contractFormOptions(sale?.clientId);
   return (
     <>
       <PageHeader title="Novo contrato" />

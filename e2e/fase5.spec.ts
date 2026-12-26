@@ -26,32 +26,46 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(/salvo|cadastrado/i).first()).toBeVisible();
 
-  // orçamento: item do catálogo (2 × 1.000) + item livre (1 × 250,50) − desconto 50,50 = 2.200,00
+  // orçamento escrito direto na folha A4
   await page.goto("/comercial/orcamentos");
   await page.getByRole("link", { name: "Novo orçamento" }).click();
-  await page.getByLabel("Cliente").selectOption({ label: CLIENTE });
+  await expect(page.locator("datalist")).toHaveCount(0);
+  await page.getByLabel("Cliente", { exact: true }).fill(CLIENTE.toUpperCase());
   await page.getByLabel("Título").fill(`Campanha ${run}`);
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
-  await expect(page.getByText("Item 1: Descreva o item.")).toBeVisible();
+  await expect(page.getByText("Informe o valor do investimento.")).toBeVisible();
   await expect(page.getByLabel("Título")).toHaveValue(`Campanha ${run}`);
-  await page.getByLabel("Do catálogo").first().selectOption({ label: SERVICO });
-  await expect(page.getByLabel("Descrição do item 1")).toHaveValue(SERVICO);
-  await page.getByLabel("Qtd.").first().fill("2");
-  await page.getByRole("button", { name: "Adicionar item" }).click();
-  await page.getByLabel("Descrição do item 2").fill("Diária de drone");
-  await page.getByLabel("Valor unitário (R$)").nth(1).fill("250,50");
-  await page.getByLabel("Desconto (R$)").fill("50,50");
-  await expect(page.getByTestId("quote-total")).toHaveText("R$ 2.200,00");
-  await page.getByLabel("Condições de pagamento").fill("50% na aprovação e 50% na entrega");
+  await page.getByLabel("Adicionar do catálogo").selectOption({ label: SERVICO });
+  await expect(page.getByLabel("Item 4", { exact: true })).toHaveValue(SERVICO);
+  await expect(page.getByLabel("Investimento")).toHaveValue("1.000,00");
+  await page.getByLabel("Item 4", { exact: true }).press("Enter");
+  await expect(page.getByLabel("Item 5", { exact: true })).toBeFocused();
+  await page.getByLabel("Item 5", { exact: true }).fill("Diária de drone");
+  await page.getByRole("button", { name: "Remover item 1" }).click();
+  await page.getByLabel("Investimento").fill("2200");
+  await expect(page.getByTestId("por-extenso")).toHaveText("(dois mil e duzentos reais).");
+  await page.getByLabel("Pagamento e prazo").fill("Forma de Pagamento: 50% na aprovação e 50% na entrega\nPrazo de entrega: 20 dias");
+  await page.getByLabel("Dias de validade").fill("12");
   await page.getByRole("button", { name: "Salvar orçamento" }).click();
   await expect(page.getByText("Orçamento criado.")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "Diária de drone" })).toContainText("R$ 250,50");
+  await expect(page.getByTestId("folha-a4")).toContainText("Diária de drone");
+  await expect(page.getByTestId("folha-a4")).not.toContainText("Captação em sistema digital");
   const quoteUrl = page.url();
 
+  // editar mantém o que foi salvo
+  await page.getByRole("link", { name: "Editar" }).click();
+  await expect(page.getByLabel("Dias de validade")).toHaveValue("12");
+  await expect(page.getByLabel("Item 4", { exact: true })).toHaveValue("Diária de drone");
+  await page.getByLabel("Observações").fill("Observação alterada na folha");
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
+
   // impressão
-  const print = await page.request.get(quoteUrl.replace("/comercial/orcamentos/", "/imprimir/orcamento/"));
-  expect(print.status()).toBe(200);
-  expect(await print.text()).toContain("50% na aprovação");
+  await page.goto(quoteUrl.replace("/comercial/orcamentos/", "/imprimir/orcamento/"));
+  const folha = page.getByTestId("folha-a4");
+  await expect(folha).toHaveCount(1);
+  for (const texto of ["50% na aprovação", "Observação alterada na folha", "(dois mil e duzentos reais).", "Orçamento válido para 12 dias."]) await expect(folha).toContainText(texto);
+  await page.goto(quoteUrl);
 
   // enviar e aprovar → venda
   await page.getByRole("button", { name: "Marcar como enviado" }).click();
@@ -105,7 +119,32 @@ test("comercial: catálogo, orçamento com itens, aprovação, venda, parcelas a
   await page.goto(quoteUrl);
   await page.getByRole("button", { name: "Duplicar" }).click();
   await expect(page).toHaveURL(/\/editar$/);
-  await expect(page.getByLabel("Descrição do item 2")).toHaveValue("Diária de drone");
+  await expect(page.getByLabel("Item 4", { exact: true })).toHaveValue("Diária de drone");
+
+  // nome livre: fica só no orçamento, não entra em Clientes
+  const NOVO = `Cliente Digitado ${run}`;
+  await page.getByLabel("Cliente", { exact: true }).fill(NOVO);
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
+  await expect(page.getByTestId("folha-a4")).toContainText(NOVO);
+  await page.getByRole("link", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(page.getByText("Orçamento atualizado.")).toBeVisible();
+  await page.goto(`/clientes?q=${encodeURIComponent(NOVO)}`);
+  await expect(page.getByRole("link", { name: NOVO })).toHaveCount(0);
+
+  // e mesmo assim vira venda editável, com contrato
+  await page.goto("/comercial/orcamentos?q=" + encodeURIComponent(NOVO));
+  await page.getByRole("link", { name: NOVO }).click();
+  await page.getByRole("button", { name: "Aprovar e gerar venda" }).click();
+  await expect(page.getByText("Orçamento aprovado.")).toBeVisible();
+  const vendaUrl = page.url().split("?")[0];
+  await page.getByRole("link", { name: "Novo contrato" }).click();
+  await page.getByRole("button", { name: "Salvar contrato" }).click();
+  await expect(page.getByText("Contrato cadastrado.")).toBeVisible();
+  await page.goto(vendaUrl);
+  await page.getByRole("button", { name: "Salvar venda" }).click();
+  await expect(page.getByText("Venda atualizada.")).toBeVisible();
 });
 
 test("venda direta com data de pagamento já entra em Contas a receber", async ({ page }) => {
