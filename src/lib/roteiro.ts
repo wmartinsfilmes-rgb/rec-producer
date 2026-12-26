@@ -157,9 +157,9 @@ export const FUNIS = [
     key: "TOPO",
     label: "Topo de funil",
     description: "Atrair quem ainda não conhece a REC.",
-    instrucoes: "Vídeo de TOPO de funil: o público ainda não conhece a REC. Tema amplo e curioso, que eduque ou entretenha, sem vender. Chamada final leve: seguir o perfil, salvar ou compartilhar.",
-    parte: "atraia quem ainda não conhece a REC com um tema amplo e curioso",
-    chamada: "seguir o perfil, salvar ou compartilhar",
+    instrucoes: "Vídeo de TOPO de funil: o público ainda não conhece o perfil. Tema amplo e curioso, que eduque ou entretenha, sem vender. Chamada final: seguir o perfil.",
+    parte: "atraia quem ainda não conhece o perfil com um tema amplo e curioso",
+    chamada: "seguir o perfil",
   },
   {
     key: "MEIO",
@@ -189,6 +189,27 @@ export function funilPrompt(keys: string[]) {
   if (sel.length === 1) return `Etapa do funil: ${sel[0].instrucoes}`;
   const passos = sel.map((f, i) => `${i + 1}) ${f.parte}`).join("; ");
   return `Etapas do funil: o vídeo passa por ${sel.map((f) => f.label.toLowerCase()).join(", ")}, nesta ordem: ${passos}. Chamada final: ${sel[sel.length - 1].chamada}.`;
+}
+
+/**
+ * Topo de funil: a chamada final (CTA) é sempre seguir o perfil (pedido do Wellington em 26/12/2026). Vai no fim do
+ * pedido e vale mais que a "Chamada preferida" do cliente e, na modelagem, que a chamada do vídeo de referência.
+ */
+export function ctaTopoPrompt(funis: string[], opts: { instagram?: string | null; modelando?: boolean } = {}) {
+  if (!funis.includes("TOPO")) return "";
+  const user = opts.instagram?.trim().replace(/^@/, "");
+  const perfil = user ? `o perfil @${user}` : "o perfil";
+  const outra = !opts.modelando && FUNIS.filter((f) => f.key !== "TOPO" && funis.includes(f.key)).at(-1);
+  return [
+    "CHAMADA FINAL (CTA) OBRIGATÓRIA, TOPO DE FUNIL:",
+    outra
+      ? `- Faça primeiro, em uma frase, a chamada de ${outra.label.toLowerCase()} (${outra.chamada}) e termine o roteiro convidando a pessoa a seguir ${perfil}.`
+      : `- Termine o roteiro convidando a pessoa a seguir ${perfil}. É a única chamada para ação do vídeo: não peça para comentar, salvar, compartilhar, chamar no WhatsApp, clicar no link nem comprar.`,
+    "- O convite faz parte da narração, é a última frase falada, curta e natural, e dá um motivo ligado ao tema do vídeo para seguir.",
+    opts.modelando
+      ? "- Esta é a única exceção à modelagem: troque só a chamada final da referência por este convite (se ela não tiver chamada, acrescente). O resto continua igual ao pedido acima."
+      : "- Vale mais que a chamada preferida do perfil do cliente.",
+  ].join("\n");
 }
 
 export type Detalhe = { kind: "INSTAGRAM"; url: string; note?: string } | { kind: "NOTA"; text: string } | { kind: "PDF"; name: string };
@@ -298,8 +319,10 @@ export function buildPrompt(input: RoteiroInput) {
     for (const d of notas) lines.push(`- Nota: ${d.text}`);
     for (const d of pdfs) lines.push(`- PDF anexado: ${d.name} (use o conteúdo dele)`);
   }
+  const cta = ctaTopoPrompt(input.funis, { instagram: input.perfil?.instagram, modelando });
   if (modelando) {
     lines.push("", MODELAGEM);
+    if (cta) lines.push("", cta);
     return lines.join("\n");
   }
   if (estruturas.length) {
@@ -311,6 +334,7 @@ export function buildPrompt(input: RoteiroInput) {
   // Templates de headline do caderno: memória fixa da IA, valem para todo roteiro (não aparecem na tela).
   lines.push("", `Gatilhos de gancho viral do Método REC (memória fixa, use como inspiração${gat ? "; siga só os gatilhos escolhidos acima" : ""}):\n${GANCHOS_VIRAIS}`);
   lines.push("", headlineTemplatesPrompt());
+  if (cta) lines.push("", cta);
   return lines.join("\n");
 }
 

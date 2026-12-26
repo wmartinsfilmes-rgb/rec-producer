@@ -108,3 +108,31 @@ describe("gatilhos escolhidos", () => {
     expect(combo).toContain("payoff");
   });
 });
+
+describe("topo de funil: CTA é seguir o perfil", () => {
+  const base = { topic: "T", title: "T", seconds: 30, estruturas: [], detalhes: [] };
+  const perfil = { nome: "Cliente Fictício", instagram: "@cliente.ficticio", cta: "chamar no WhatsApp" };
+  it("só topo: seguir é a única chamada, acima da preferida do cliente, no fim do pedido", () => {
+    const p = buildPrompt({ ...base, funis: ["TOPO"], perfil });
+    const cta = p.slice(p.indexOf("CHAMADA FINAL (CTA) OBRIGATÓRIA"));
+    expect(cta).toContain("seguir o perfil @cliente.ficticio");
+    expect(cta).toContain("única chamada para ação");
+    expect(cta).toContain("Vale mais que a chamada preferida");
+    expect(p.endsWith(cta)).toBe(true);
+    expect(p).not.toContain("salvar ou compartilhar");
+  });
+  it("topo com outra etapa: faz a chamada da etapa e termina com seguir", () => {
+    const p = buildPrompt({ ...base, funis: ["TOPO", "FUNDO"] });
+    expect(p).toContain("a chamada de fundo de funil");
+    expect(p).toContain("termine o roteiro convidando a pessoa a seguir o perfil.");
+  });
+  it("na modelagem, troca só a chamada final", () => {
+    const detalhes = [{ kind: "INSTAGRAM" as const, url: "", note: "Fala fictícia." }];
+    const p = buildPrompt({ ...base, detalhes, funis: ["TOPO"] });
+    expect(p.indexOf("única exceção à modelagem")).toBeGreaterThan(p.indexOf("MODELAGEM DA REFERÊNCIA"));
+    expect(buildPrompt({ ...base, detalhes, funis: ["MEIO"] })).not.toContain("única exceção à modelagem");
+  });
+  it("sem topo, nada muda", () => {
+    expect(buildPrompt({ ...base, funis: ["MEIO", "FUNDO"], perfil })).not.toContain("CTA) OBRIGATÓRIA");
+  });
+});
