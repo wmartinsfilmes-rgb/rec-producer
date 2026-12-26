@@ -1,51 +1,76 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { excluirAnotacao, marcarAplicada, salvarAnotacao } from "@/app/(app)/marketing/anotacoes/actions";
+import { excluirAnotacao, marcarAplicada } from "@/app/(app)/marketing/anotacoes/actions";
+import { apagarRascunho, guardarRascunho, lerRascunho, ouvirRascunhos, type Campos } from "@/lib/anotacao-rascunho";
 import { CURSO_MAX, filtrarAnotacoes, TEXTO_MAX, TITULO_MAX, type Anotacao, type Situacao } from "@/lib/anotacoes";
+import { isStaleVersionError, reloadOnceForNewVersion } from "@/lib/stale-version";
 import { cn } from "@/lib/utils";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 
 const SEM_CONEXAO = "Não deu para falar com o sistema. Confira a internet e tente de novo.";
 const longa = (t: string) => t.length > 600 || t.split("\n").length > 8;
 
+type Resposta = { ok?: boolean; message?: string; errors?: Record<string, string> };
+
+/** Envia para o sistema. Falha de conexão ou do servidor é tentada mais uma vez antes de avisar. */
+async function enviar(corpo: { id: string; nova: boolean; dados: Campos }, tentativa = 1): Promise<Resposta> {
+  let status = 0;
+  try {
+    const r = await fetch("/api/marketing/anotacoes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    // Sem sessão, o sistema manda para a tela de entrar.
+    if (r.redirected) return { message: "Sua sessão terminou. Entre no sistema em outra aba e salve de novo aqui." };
+    status = r.status;
+    if (r.headers.get("content-type")?.includes("application/json")) return (await r.json()) as Resposta;
+  } catch {}
+  if (tentativa < 2 && (status === 0 || status >= 500)) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return enviar(corpo, tentativa + 1);
+  }
+  return { message: status ? `O sistema não conseguiu salvar (erro ${status}). Tente de novo.` : SEM_CONEXAO };
+}
+
 function Formulario({ inicial, cursos, onFechar }: { inicial?: Anotacao; cursos: string[]; onFechar: (salvou: boolean) => void }) {
+  const chave = inicial?.id ?? "nova";
   const base = { titulo: inicial?.titulo ?? "", curso: inicial?.curso ?? "", texto: inicial?.texto ?? "" };
-  const [d, setD] = useState(base);
+  const [rascunho] = useState(() => lerRascunho(chave));
+  const [id] = useState(() => inicial?.id ?? rascunho?.novoId ?? crypto.randomUUID());
+  const [d, setCampos] = useState<Campos>(rascunho ? { titulo: rascunho.titulo, curso: rascunho.curso, texto: rascunho.texto } : base);
+  const [guardado, setGuardado] = useState(!!rascunho);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string>();
   const [salvando, iniciar] = useTransition();
   const mudou = d.titulo !== base.titulo || d.curso !== base.curso || d.texto !== base.texto;
 
-  // Fechar ou recarregar a página com texto ainda não salvo pede confirmação.
-  useEffect(() => {
-    if (!mudou) return;
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", avisar);
-    return () => window.removeEventListener("beforeunload", avisar);
-  }, [mudou]);
+  function setD(novo: Campos) {
+    setCampos(novo);
+    setGuardado(guardarRascunho(chave, { ...novo, novoId: inicial ? undefined : id }));
+  }
+
+  function fechar(salvou: boolean) {
+    apagarRascunho(chave);
+    onFechar(salvou);
+  }
 
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     setErro(undefined);
     setErros({});
     iniciar(async () => {
-      try {
-        const r = await salvarAnotacao(inicial?.id ?? null, d);
-        if (r.ok) return onFechar(true);
-        setErros(r.errors ?? {});
-        setErro(r.message);
-      } catch {
-        setErro(SEM_CONEXAO);
-      }
+      const r = await enviar({ id, nova: !inicial, dados: d });
+      if (r.ok) return fechar(true);
+      setErros(r.errors ?? {});
+      setErro(r.message);
     });
   }
 
   return (
     <Card className="p-5">
       <form onSubmit={salvar} className="space-y-4" aria-label={inicial ? "Editar anotação" : "Nova anotação"}>
-        {erro && <Alert>{erro}</Alert>}
+        {erro && <Alert>{erro}{guardado && " Seu texto está guardado neste navegador."}</Alert>}
+        {rascunho && !erro && <Alert tone="info">Este texto ainda não foi salvo no sistema. Continue de onde parou.</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Título" htmlFor="an-titulo" error={erros.titulo}>
             <Input id="an-titulo" autoFocus value={d.titulo} maxLength={TITULO_MAX} onChange={(e) => setD({ ...d, titulo: e.target.value })} />
@@ -59,7 +84,7 @@ function Formulario({ inicial, cursos, onFechar }: { inicial?: Anotacao; cursos:
           <Textarea id="an-texto" value={d.texto} maxLength={TEXTO_MAX} onChange={(e) => setD({ ...d, texto: e.target.value })} className="min-h-56" />
         </Field>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" disabled={salvando} onClick={() => (!mudou || confirm("Descartar o que você escreveu e ainda não salvou?")) && onFechar(false)}>Cancelar</Button>
+          <Button type="button" variant="secondary" disabled={salvando} onClick={() => (!mudou || confirm("Descartar o que você escreveu e ainda não salvou?")) && fechar(false)}>Cancelar</Button>
           <Button type="submit" disabled={salvando}>{salvando ? "Salvando…" : "Salvar anotação"}</Button>
         </div>
       </form>
@@ -76,6 +101,8 @@ export function Anotacoes({ lista, pode }: { lista: Anotacao[]; pode: { criar: b
   const [inteiras, setInteiras] = useState<string[]>([]);
   const [erro, setErro] = useState<string>();
   const [ocupado, iniciar] = useTransition();
+  const router = useRouter();
+  const temRascunho = useSyncExternalStore(ouvirRascunhos, () => lerRascunho("nova") !== null, () => false);
 
   const cursos = [...new Set(lista.flatMap((a) => (a.curso ? [a.curso] : [])))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   // Se o curso escolhido deixou de existir (editado ou excluído), o filtro volta para todos.
@@ -90,13 +117,16 @@ export function Anotacoes({ lista, pode }: { lista: Anotacao[]; pode: { criar: b
       try {
         const r = await fn();
         if (r.message) setErro(r.message);
-      } catch {
+      } catch (e) {
+        // Aba aberta antes de uma publicação: recarrega para pegar a versão nova (rascunhos ficam guardados).
+        if (isStaleVersionError(e) && reloadOnceForNewVersion()) return;
         setErro(SEM_CONEXAO);
       }
     });
   }
 
   function fechar(salvou: boolean) {
+    if (salvou) iniciar(() => router.refresh());
     // Nota nova sempre aparece depois de salva, mesmo com filtro ligado.
     if (salvou && aberto === "nova") { setBusca(""); setCurso(""); setSituacao("todas"); }
     setAberto(null);
@@ -122,7 +152,7 @@ export function Anotacoes({ lista, pode }: { lista: Anotacao[]; pode: { criar: b
               </Select>
             </>
           )}
-          {pode.criar && <Button className="sm:ml-auto" disabled={aberto !== null} onClick={() => setAberto("nova")}><Plus className="size-4" />Nova anotação</Button>}
+          {pode.criar && <Button className="sm:ml-auto" disabled={aberto !== null} onClick={() => setAberto("nova")}><Plus className="size-4" />{temRascunho && aberto !== "nova" ? "Continuar anotação" : "Nova anotação"}</Button>}
         </div>
       )}
       {erro && <Alert>{erro}</Alert>}
