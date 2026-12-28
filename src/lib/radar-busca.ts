@@ -327,5 +327,9 @@ export async function perfilPublicoPelasContas(username: string) {
       if (!e.tentarOutra) break;
     }
   }
+  // Se todas recusaram por estarem ligadas pelo login do Instagram, diz isso de todas (não só da última tentada).
+  if (todas.length > 1 && erro.includes("login do Instagram"))
+    erro = `Nenhum dos Instagrams cadastrados (${todas.map((c) => `@${c.username}`).join(", ")}) está conectado no Zernio pelo login do Facebook, e a Meta só libera consultar outros perfis por uma conta ligada assim. Reconecte um deles no Zernio escolhendo "Connect with Facebook".`;
+  else erro = erro.replace(/Para o radar funcionar, /, "Para consultar perfis, ");
   throw new PerfilIndisponivel(erro);
 }
