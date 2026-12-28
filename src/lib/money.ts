@@ -32,3 +32,37 @@ export function quoteTotals(items: { quantity: number; unitPrice: number }[], di
   const subtotal = items.reduce((acc, i) => acc + lineTotal(i.quantity, i.unitPrice), 0);
   return { subtotal, discount, total: Math.max(0, subtotal - discount) };
 }
+
+const UNIDADES = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+const DEZENAS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+const CENTENAS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+
+function ate999(n: number): string {
+  if (n === 100) return "cem";
+  const resto = n % 100;
+  const dezena = resto < 20 ? UNIDADES[resto] : [DEZENAS[Math.floor(resto / 10)], UNIDADES[resto % 10]].filter(Boolean).join(" e ");
+  return [CENTENAS[Math.floor(n / 100)], dezena].filter(Boolean).join(" e ");
+}
+
+function inteiroPorExtenso(n: number): string {
+  const milhoes = Math.floor(n / 1_000_000);
+  const milhares = Math.floor(n / 1000) % 1000;
+  const resto = n % 1000;
+  const grupos = [
+    milhoes && { valor: milhoes, texto: `${inteiroPorExtenso(milhoes)} ${milhoes === 1 ? "milhão" : "milhões"}` },
+    milhares && { valor: milhares, texto: milhares === 1 ? "mil" : `${ate999(milhares)} mil` },
+    resto && { valor: resto, texto: ate999(resto) },
+  ].filter((g) => !!g);
+  // "mil e cem", "mil e cinquenta", mas "mil oitocentos e cinquenta".
+  return grupos.map((g, i) => (i === 0 ? "" : i === grupos.length - 1 && (g.valor < 100 || g.valor % 100 === 0) ? " e " : " ") + g.texto).join("");
+}
+
+/** 185000 → "mil oitocentos e cinquenta reais". */
+export function valorPorExtenso(cents: number): string {
+  const reais = Math.floor(cents / 100);
+  const centavos = cents % 100;
+  const partes: string[] = [];
+  if (reais) partes.push(`${inteiroPorExtenso(reais)}${reais >= 1_000_000 && reais % 1_000_000 === 0 ? " de" : ""} ${reais === 1 ? "real" : "reais"}`);
+  if (centavos) partes.push(`${ate999(centavos)} ${centavos === 1 ? "centavo" : "centavos"}`);
+  return partes.join(" e ") || "zero reais";
+}

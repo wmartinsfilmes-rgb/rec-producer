@@ -1,7 +1,7 @@
 import { todayBR } from "@/lib/finance";
 import { Brl } from "@/components/finance/money-cell";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_TONE, quoteCode } from "@/lib/labels";
@@ -21,7 +21,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const num = Number(sp.q?.replace(/\D/g, ""));
   const where: Prisma.QuoteWhereInput = {
     deletedAt: null,
-    ...(sp.q && { OR: [{ title: { contains: sp.q, mode: "insensitive" } }, { client: { name: { contains: sp.q, mode: "insensitive" } } }, { client: { tradeName: { contains: sp.q, mode: "insensitive" } } }, ...(num ? [{ number: num }] : [])] }),
+    ...(sp.q && { OR: [{ title: { contains: sp.q, mode: "insensitive" } }, { client: { name: { contains: sp.q, mode: "insensitive" } } }, { client: { tradeName: { contains: sp.q, mode: "insensitive" } } }, ...(num && num < 2 ** 31 ? [{ number: num }] : [])] }),
     ...(STATUSES.includes(sp.status as never) && { status: sp.status as never }),
     ...(sp.cliente && { clientId: sp.cliente }),
   };
@@ -62,10 +62,10 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px]">
             <thead className="border-b border-zinc-200 dark:border-zinc-800">
-              <tr><th className={thClass}>Número</th><th className={thClass}>Cliente / título</th><th className={thClass}>Data</th><th className={thClass}>Validade</th><th className={`${thClass} text-right`}>Total</th><th className={thClass}>Status</th></tr>
+              <tr><th className={thClass}>Número</th><th className={thClass}>Cliente / título</th><th className={thClass}>Data</th><th className={thClass}>Validade</th><th className={`${thClass} text-right`}>Total</th><th className={thClass}>Status</th><th className={thClass}><span className="sr-only">Página A4</span></th></tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nenhum orçamento com esses filtros." : "Nenhum orçamento ainda."}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-zinc-500">{filtered ? "Nenhum orçamento com esses filtros." : "Nenhum orçamento ainda."}</td></tr>}
               {rows.map((q) => {
                 const expired = ["RASCUNHO", "ENVIADO"].includes(q.status) && q.validUntil && q.validUntil.toISOString().slice(0, 10) < today;
                 return (
@@ -76,6 +76,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                     <td className={`${tdClass} ${expired ? "text-red-700" : "text-zinc-600"}`}>{formatDate(q.validUntil) || "—"}{expired && " (vencido)"}</td>
                     <td className={`${tdClass} text-right tabular-nums`}><Brl cents={q.total} /></td>
                     <td className={tdClass}><Badge tone={QUOTE_STATUS_TONE[q.status]}>{QUOTE_STATUS_LABELS[q.status]}</Badge></td>
+                    <td className={`${tdClass} text-right`}><Link href={`/imprimir/orcamento/${q.id}`} target="_blank" aria-label={`Página A4 do ${quoteCode(q.number)}`} className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-brand-700 hover:underline"><FileText className="size-4" />A4 / PDF</Link></td>
                   </tr>
                 );
               })}
