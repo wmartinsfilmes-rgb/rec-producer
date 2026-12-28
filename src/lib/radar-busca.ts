@@ -317,10 +317,11 @@ export async function perfilPublicoPelasContas(username: string) {
   for (const conta of todas) {
     try {
       const r = (await pedir(conta, `/instagram/business-discovery?username=${encodeURIComponent(username)}&limit=12`, `@${username}`)) as {
-        profile?: { username?: string; name?: string | null; biography?: string | null; website?: string | null };
+        profile?: { username?: string; name?: string | null; biography?: string | null; website?: string | null; followersCount?: number | null; mediaCount?: number | null };
+        media?: PerfilMidia[];
       };
       if (!r.profile) throw new FalhaConta(`A Meta não mostrou @${username}.`, false);
-      return { username: r.profile.username ?? username, name: r.profile.name ?? "", biography: r.profile.biography ?? "", website: r.profile.website ?? "" };
+      return { username: r.profile.username ?? username, name: r.profile.name ?? "", biography: r.profile.biography ?? "", website: r.profile.website ?? "", followers: r.profile.followersCount ?? null, posts: r.profile.mediaCount ?? null, media: r.media ?? [] };
     } catch (e) {
       if (!(e instanceof FalhaConta)) throw e;
       erro = e.message.replace(/ O radar tenta de novo sozinho\.$/, " Tente de novo em instantes.");

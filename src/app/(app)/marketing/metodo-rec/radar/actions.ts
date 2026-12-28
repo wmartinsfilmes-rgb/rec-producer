@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { zodErrors, type FormState } from "@/lib/form";
 import { analisePrompt, codigoDoPost, modeloPrompt, tipoDaMidia, normalizeProfile, parseHashtags, parseModelo, parsePostUrl, parseProfiles } from "@/lib/radar";
 import { generateText, iaConfigured, IaError, transcribe } from "@/lib/ia";
+import { lerAte } from "@/lib/ler-ate";
 import { assertPermission } from "@/lib/session";
 import { acharPost, buscarTemas, temasParaBuscar } from "@/lib/radar-busca";
 import { optionalText } from "@/lib/validators";
@@ -168,29 +169,6 @@ export async function itemToIdea(_: FormState, formData: FormData): Promise<Form
 
 /** Quanto do vídeo o sistema baixa para transcrever (vídeo maior: só o começo, onde ficam o gancho e a fala principal). */
 const VIDEO_MAX = 20 * 1024 * 1024;
-
-/** Lê até `max` bytes da resposta e corta o resto. */
-async function lerAte(res: Response, max: number) {
-  const reader = res.body!.getReader();
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  while (total < max) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    partes.push(value);
-    total += value.byteLength;
-  }
-  if (total >= max) await reader.cancel().catch(() => {});
-  const out = new Uint8Array(Math.min(total, max));
-  let pos = 0;
-  for (const p of partes) {
-    const n = Math.min(p.byteLength, out.byteLength - pos);
-    out.set(p.subarray(0, n), pos);
-    pos += n;
-    if (pos >= out.byteLength) break;
-  }
-  return { data: out.buffer, cortado: total >= max };
-}
 
 /** O Instagram não entrega o arquivo de vídeos com música licenciada para nenhum sistema de fora (nem pela API oficial). */
 const AVISO_SEM_ARQUIVO =
