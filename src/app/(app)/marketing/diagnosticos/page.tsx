@@ -22,7 +22,7 @@ export default async function DiagnosticosPage({ searchParams }: { searchParams:
     db.diagnostico.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }),
     db.diagnostico.count({ where }),
   ]);
-  const url = `${process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}/diagnostico`;
+  const url = process.env.DIAGNOSTICO_URL?.trim() || `${process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}/diagnostico`;
   const editar = can(me, "marketing", "editar");
   const excluir = can(me, "marketing", "excluir");
   return (
