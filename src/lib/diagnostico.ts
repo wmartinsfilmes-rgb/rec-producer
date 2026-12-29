@@ -21,13 +21,13 @@ export const NICHOS: Opcao[] = [
   { key: "financas", label: "Finanças" }, { key: "educacao", label: "Educação e cursos" }, { key: "moda", label: "Moda" }, { key: "comida", label: "Restaurante e comida" },
   { key: "imoveis", label: "Imóveis e arquitetura" }, { key: "turismo", label: "Turismo e eventos" }, { key: "servicos", label: "Serviços e comércio local" }, { key: "outro", label: "Outro" },
 ];
-/** nos: o que a produtora faz no lugar da pessoa, no fechamento (só serviço que existe, sem prometer resultado). */
-export const DORES: (Opcao & { nos: string })[] = [
-  { key: "ideias", label: "Saber o que gravar", nos: "Nós estudamos o seu público e entregamos os temas prontos." },
-  { key: "roteiro", label: "Escrever o roteiro", nos: "Nós escrevemos tudo. Você só grava." },
-  { key: "camera", label: "Falar para a câmera", nos: "Nós dirigimos a gravação com você." },
-  { key: "edicao", label: "Editar os vídeos", nos: "Nós entregamos o vídeo pronto para postar." },
-  { key: "constancia", label: "Manter a frequência", nos: "Nós gravamos vários vídeos em um dia e deixamos os posts programados." },
+/** servico e texto: o que o fechamento mostra para cada dificuldade marcada. Textos do Wellington (29/12), em primeira pessoa. */
+export const DORES: (Opcao & { servico: string; texto: string })[] = [
+  { key: "ideias", label: "Saber o que gravar", servico: "Planejar o que gravar", texto: "Eu estudo seu público e seu mercado para definir os assuntos que vão atrair a atenção dos seus potenciais clientes." },
+  { key: "roteiro", label: "Escrever o roteiro", servico: "Criar os roteiros", texto: "Eu preparo os roteiros e organizo suas ideias. Você não precisa se preocupar com o que falar." },
+  { key: "camera", label: "Falar para a câmera", servico: "Conduzir as gravações", texto: "Eu te oriento diante das câmeras, ajudando você a transmitir confiança e autoridade." },
+  { key: "edicao", label: "Editar os vídeos", servico: "Editar os vídeos", texto: "Eu cuido de toda a edição e entrego seus vídeos prontos para publicar." },
+  { key: "constancia", label: "Manter a frequência", servico: "Manter a frequência", texto: "Organizo as gravações para produzir vários conteúdos em um único dia e manter suas redes sociais sempre ativas." },
 ];
 export const RENDAS: Opcao[] = [
   { key: "ate-5k", label: "Até R$ 5 mil" },

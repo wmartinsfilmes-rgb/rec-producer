@@ -144,7 +144,7 @@ export function Conversa() {
     if (fase === "notas") return r.reel ? <>Nota do seu <B>reel</B></> : <>Nota do seu <B>perfil</B></>;
     if (fase === "enviando") return <>Só um <B>instante</B></>;
     if (fase === "falhou") return <>Quase <B>lá</B></>;
-    if (fase === "fim") return <>{nome}, você <B>aparece para gravar</B> e nós <B>cuidamos do resto.</B></>;
+    if (fase === "fim") return <>Você <B>aparece para gravar.</B> Eu <B>cuido de todo o resto.</B></>;
     switch (passo!) {
       case "nome": return <>O que <B>trava</B> o seu <B>Instagram?</B></>;
       case "whatsapp": return <>{nome}, qual é o seu <B>WhatsApp?</B></>;
@@ -157,7 +157,7 @@ export function Conversa() {
     }
   };
   const apoio = !pronto ? null
-    : passo === "whatsapp" ? "É por lá que falamos com você sobre o resultado."
+    : passo === "whatsapp" ? "É por lá que eu falo com você sobre o resultado."
     : passo === "instagram" ? "Vou abrir ele aqui."
     : passo === "reel" && !perfil ? "Não consegui abrir esse perfil. Isso acontece com perfis pessoais ou privados. Vamos seguir assim mesmo."
     : passo === "reel" && !reels.length ? "Não achei reels recentes nele."
@@ -326,9 +326,14 @@ function Fechamento({ r }: { r: Respostas }) {
   return (
     <div data-testid="fechamento" className="flex flex-1 flex-col">
       <ul className="mt-9 border-t border-white/25">
-        {DORES.filter((d) => r.dores?.includes(d.key)).map((d) => <li key={d.key} className="border-b border-white/25 py-5"><p className="text-xl font-semibold tracking-tight">{d.label}</p><p className="mt-1 text-[17px] leading-normal text-[#d9f1fc]">{d.nos}</p></li>)}
+        {DORES.filter((d) => r.dores?.includes(d.key)).map((d) => <li key={d.key} className="border-b border-white/25 py-5"><p className="text-xl font-semibold tracking-tight">{d.servico}</p><p className="mt-1 text-[17px] leading-normal text-[#d9f1fc]">{d.texto}</p></li>)}
       </ul>
-      <p className="mt-auto pt-10 text-lg leading-normal">Vamos chamar você no WhatsApp <span className="whitespace-nowrap">{mostrarWhatsapp(r.whatsapp ?? "")}.</span></p>
+      <div className="mt-auto pt-12">
+        <h2 className="text-balance text-[34px] font-medium leading-[1.12] tracking-[-.04em] text-[#a9dff7]">Agora só falta uma coisa: <B>começar!</B></h2>
+        <p className="mt-4 text-[17px] leading-normal text-[#d9f1fc]">Você cuida do seu negócio. Eu cuido da sua produção de conteúdo.</p>
+        <p className="mt-6 text-xl font-semibold tracking-tight">Vamos tirar esse projeto do papel?</p>
+        <p className="mt-2 text-[17px] leading-normal text-[#d9f1fc]">Vou chamar você no WhatsApp <span className="whitespace-nowrap">{mostrarWhatsapp(r.whatsapp ?? "")}.</span></p>
+      </div>
     </div>
   );
 }
