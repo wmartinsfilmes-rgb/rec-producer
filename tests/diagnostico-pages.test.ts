@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-// @ts-expect-error arquivo .js do Cloudflare Pages, sem tipos
 import proxy from "../cloudflare/diagnostico-pages/_worker.js";
 
 const pedir = (caminho: string, init?: RequestInit) => proxy.fetch(new Request(`https://neutro.pages.dev${caminho}`, init)) as Promise<Response>;
