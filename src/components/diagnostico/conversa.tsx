@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Check, ChevronLeft } from "lucide-react";
 import {
-  conferir, DORES, DORES_MAX, mostrarWhatsapp, NICHOS, numero, PASSOS, PILAR_KEYS, PILARES, primeiroNome, RENDAS, SEGUIDORES,
+  conferir, DORES, mostrarWhatsapp, NICHOS, numero, PASSOS, PILAR_KEYS, PILARES, primeiroNome, RENDAS, SEGUIDORES,
   type AnalisePublica, type ChavePasso, type Opcao, type Perfil, type Reel, type Respostas,
 } from "@/lib/diagnostico";
 import { cn } from "@/lib/utils";
@@ -161,7 +161,7 @@ export function Conversa() {
     : passo === "instagram" ? "Vou abrir ele aqui."
     : passo === "reel" && !perfil ? "Não consegui abrir esse perfil. Isso acontece com perfis pessoais ou privados. Vamos seguir assim mesmo."
     : passo === "reel" && !reels.length ? "Não achei reels recentes nele."
-    : passo === "dores" ? `Escolha até ${DORES_MAX}.` : null;
+    : passo === "dores" ? "Escolha quantas quiser." : null;
   const abertura = pronto && passo === "nome";
   const campoAtual = pronto ? CAMPOS[passo] : undefined;
 
@@ -213,7 +213,7 @@ export function Conversa() {
               {DORES.map((d) => {
                 const on = dores.includes(d.key);
                 return (
-                  <button key={d.key} type="button" aria-pressed={on} disabled={!on && dores.length >= DORES_MAX} onClick={() => setDores(on ? dores.filter((x) => x !== d.key) : [...dores, d.key])} className={cn(LINHA, on && "font-semibold text-white")}>
+                  <button key={d.key} type="button" aria-pressed={on} onClick={() => setDores(on ? dores.filter((x) => x !== d.key) : [...dores, d.key])} className={cn(LINHA, on && "font-semibold text-white")}>
                     {d.label}{on && <Check aria-hidden className="size-5 shrink-0" />}
                   </button>
                 );

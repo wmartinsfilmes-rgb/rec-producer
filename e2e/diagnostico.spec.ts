@@ -80,7 +80,7 @@ test("diagnóstico: lê o perfil, dá nota ao reel e aparece na lista", async ({
   await expect(page.getByRole("button", { name: "Corrigir a resposta anterior" })).toHaveCount(0);
   await page.getByRole("button", { name: "Editar os vídeos" }).click();
   await page.getByRole("button", { name: "Manter a frequência" }).click();
-  await expect(page.getByRole("button", { name: "Saber o que gravar" })).toBeDisabled();
+  for (const n of ["Saber o que gravar", "Escrever o roteiro", "Falar para a câmera"]) await page.getByRole("button", { name: n }).click(); // sem limite
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // o último envio falha uma vez: nada se perde e dá para tentar de novo
@@ -90,6 +90,7 @@ test("diagnóstico: lê o perfil, dá nota ao reel e aparece na lista", async ({
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.getByTestId("fechamento")).toContainText("(11) 98888-7777");
   await expect(page.getByTestId("fechamento")).toContainText("Nós entregamos o vídeo pronto para postar.");
+  await expect(page.getByTestId("fechamento").getByRole("listitem")).toHaveCount(5);
   if (PRINTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${PRINTS}/4-fechamento.png` }); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 
