@@ -22,6 +22,9 @@
   // Fotos e vídeos dos posts ficam no Supabase Storage (bucket "midia"); a chave SUPABASE_SECRET_KEY é um segredo do painel.
   "vars": {
     "BETTER_AUTH_URL": "https://app.recproducer.com.br",
+    // Endereço público do diagnóstico, sem o nome do sistema (projeto Cloudflare Pages "diagnostico-de-perfil",
+    // pasta cloudflare/diagnostico-pages). Apagar esta linha faz o diagnóstico voltar para app.../diagnostico.
+    "DIAGNOSTICO_URL": "https://diagnostico-de-perfil.pages.dev",
     "SUPABASE_URL": "https://squofpkktouuejrjohzv.supabase.co",
     // Google Agenda: o ID do cliente não é segredo; a chave GOOGLE_CLIENT_SECRET é um segredo do painel.
     "GOOGLE_CLIENT_ID": "1085694997839-srnvki319e7ilbmipube3niin65q4be9.apps.googleusercontent.com",

@@ -891,6 +891,44 @@ model Anotacao {
   @@map("anotacoes_marketing")
 }
 
+/// Marketing > Diagnósticos: respostas da página pública /diagnostico (captação de clientes).
+/// A linha nasce no passo do WhatsApp e vai sendo completada: quem para no meio também aparece.
+model Diagnostico {
+  id          String    @id @default(cuid())
+  /// Código sorteado no navegador da pessoa: só com ele dá para completar a mesma conversa
+  ref         String    @unique
+  nome        String
+  /// Só dígitos, com DDD
+  whatsapp    String
+  email       String?
+  instagram   String?
+  seguidores  String?
+  nicho       String?
+  dores       String[]
+  renda       String?
+  /// Quantos passos foram respondidos (de 8)
+  etapa       Int
+  /// Dados públicos lidos do Instagram (nome, bio, números e últimos reels)
+  perfil      Json?
+  reelId      String?
+  /// Notas e textos dos 3 pilares (formato em src/lib/diagnostico.ts)
+  analise     Json?
+  /// Consultas ao Instagram feitas nesta conversa (limite contra abuso)
+  consultas   Int       @default(0)
+  /// Quando a IA foi usada (limite por dia, para não gastar a cota grátis dos roteiros)
+  iaEm        DateTime?
+  /// De onde a pessoa veio (utm_source, utm_campaign...)
+  origem      Json?
+  concluidoEm DateTime?
+  contatadoEm DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([deletedAt, createdAt])
+  @@map("diagnosticos")
+}
+
 // ---------------- Planejamento ----------------
 
 /// Planejamento estratégico de um ano (SWOT, pilar, objetivos SMART, KPIs e ações).

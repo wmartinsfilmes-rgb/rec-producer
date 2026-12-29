@@ -23,6 +23,8 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       MAIL_TRANSPORT: console
       AUTH_SIGNIN_LIMIT: "100"
+      # Zernio simulado pelo próprio teste (e2e/diagnostico.spec.ts); nenhum teste fala com o Zernio de verdade.
+      ZERNIO_API_URL: http://127.0.0.1:4011/api/v1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
