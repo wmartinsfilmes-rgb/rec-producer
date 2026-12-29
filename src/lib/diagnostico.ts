@@ -21,7 +21,6 @@ export const NICHOS: Opcao[] = [
   { key: "financas", label: "Finanças" }, { key: "educacao", label: "Educação e cursos" }, { key: "moda", label: "Moda" }, { key: "comida", label: "Restaurante e comida" },
   { key: "imoveis", label: "Imóveis e arquitetura" }, { key: "turismo", label: "Turismo e eventos" }, { key: "servicos", label: "Serviços e comércio local" }, { key: "outro", label: "Outro" },
 ];
-export const DORES_MAX = 2;
 /** nos: o que a produtora faz no lugar da pessoa, no fechamento (só serviço que existe, sem prometer resultado). */
 export const DORES: (Opcao & { nos: string })[] = [
   { key: "ideias", label: "Saber o que gravar", nos: "Nós estudamos o seu público e entregamos os temas prontos." },
@@ -81,14 +80,14 @@ const ERROS: Record<keyof Respostas, string> = {
   reel: "Escolha um reel.",
   seguidores: "Escolha uma das opções.",
   nicho: "Escolha uma das opções.",
-  dores: `Escolha até ${DORES_MAX} opções.`,
+  dores: "Escolha pelo menos uma opção.",
   renda: "Escolha uma das opções.",
 };
 
 function limpar(k: keyof Respostas, v: unknown): string | string[] | null {
   if (k === "dores") {
     const l = Array.isArray(v) ? Array.from(new Set(v)).filter((x): x is string => DORES.some((d) => d.key === x)) : [];
-    return l.length >= 1 && l.length <= DORES_MAX && l.length === (v as unknown[]).length ? l : null;
+    return l.length >= 1 && l.length === (v as unknown[]).length ? l : null;
   }
   const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
   switch (k) {

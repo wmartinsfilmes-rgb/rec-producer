@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { altoPotencial, analisarNumeros, analisePublica, completo, conferirParcial, lerAnalise, limparInstagram, limparOrigem, limparWhatsapp, PASSOS, promptAnalise, type Perfil, type Reel } from "../src/lib/diagnostico";
+import { altoPotencial, analisarNumeros, analisePublica, completo, conferirParcial, DORES, lerAnalise, limparInstagram, limparOrigem, limparWhatsapp, PASSOS, promptAnalise, type Perfil, type Reel } from "../src/lib/diagnostico";
 
 const base = { nome: "Ana Lima", whatsapp: "(11) 98888-7777", email: "Ana@Email.com", instagram: "@Ana.Lima", nicho: "moda", dores: ["edicao", "camera"], renda: "ate-5k" };
 const reel = (x: Partial<Reel> = {}): Reel => ({ id: "1", link: "https://www.instagram.com/reel/1/", legenda: "Comente EU QUERO", views: 500, curtidas: 20, comentarios: 5, data: null, ...x });
@@ -25,7 +25,8 @@ describe("diagnóstico: respostas", () => {
   });
   it("recusa opção inventada, repetida ou demais", () => {
     expect(conferirParcial({ ...base, nicho: "xyz" })).toBeNull();
-    expect(conferirParcial({ ...base, dores: ["edicao", "camera", "ideias"] })).toBeNull();
+    expect(conferirParcial({ ...base, dores: DORES.map((d) => d.key) })?.dores).toHaveLength(5);
+    expect(conferirParcial({ ...base, dores: [] })).toBeNull();
     expect(conferirParcial({ ...base, dores: ["edicao", "edicao"] })).toBeNull();
     expect(conferirParcial({ ...base, dores: "edicao" })).toBeNull();
   });

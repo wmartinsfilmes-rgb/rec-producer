@@ -48,7 +48,7 @@ export default async function DiagnosticosPage({ searchParams }: { searchParams:
               const reel = (d.perfil as Perfil | null)?.reels?.find((r) => r.id === d.reelId);
               const respostas = [
                 ["Área", rotulo(NICHOS, d.nicho)], ["Seguidores", rotulo(SEGUIDORES, d.seguidores)], ["Faturamento por mês", rotulo(RENDAS, d.renda)],
-                ["O que mais pesa na produção", d.dores.map((x) => rotulo(DORES, x)).join(" e ")], ["E-mail", d.email ?? ""],
+                ["O que mais pesa na produção", d.dores.map((x) => rotulo(DORES, x)).join(", ")], ["E-mail", d.email ?? ""],
               ].filter(([, v]) => v);
               const origem = d.origem as Record<string, string> | null;
               const veio = origem ? [origem.utm_source, origem.utm_campaign].filter(Boolean).join(" · ") : "";
