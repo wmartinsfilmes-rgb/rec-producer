@@ -16,6 +16,10 @@ describe("diagnóstico: respostas", () => {
     expect(limparWhatsapp("(55) 98888-7777")).toBe("55988887777");
     expect(limparWhatsapp("98888-7777")).toBeNull();
   });
+  it("escreve o nome com a primeira letra maiúscula", () => {
+    const nome = (n: string) => conferirParcial({ nome: n, whatsapp: base.whatsapp })?.nome;
+    expect(["wellington", "ANA DA SILVA", "érica de souza", "Ronald McDonald"].map(nome)).toEqual(["Wellington", "Ana da Silva", "Érica de Souza", "Ronald McDonald"]);
+  });
   it("aceita conversa pela metade, desde que tenha nome e WhatsApp", () => {
     const r = conferirParcial({ nome: base.nome, whatsapp: base.whatsapp })!;
     expect(r).toEqual({ nome: "Ana Lima", whatsapp: "11988887777" });

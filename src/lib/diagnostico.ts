@@ -39,6 +39,15 @@ export const RENDAS: Opcao[] = [
 ];
 
 export const rotulo = (lista: Opcao[], key?: string | null) => lista.find((o) => o.key === key)?.label ?? "";
+/** "wellington DA silva" vira "Wellington da Silva"; nome já escrito com maiúsculas no meio (McDonald) fica como está. */
+export function nomeProprio(nome: string) {
+  return nome.split(" ").map((p, i) => {
+    const min = p.toLocaleLowerCase("pt-BR");
+    if (i > 0 && ["de", "da", "do", "das", "dos", "e"].includes(min)) return min;
+    const resto = p.length > 1 && p === p.toLocaleUpperCase("pt-BR") && !/\d/.test(p) ? min : p;
+    return resto.replace(/\p{L}/u, (l) => l.toLocaleUpperCase("pt-BR"));
+  }).join(" ");
+}
 export const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? "";
 
 export function faixaSeguidores(n: number) {
@@ -91,7 +100,7 @@ function limpar(k: keyof Respostas, v: unknown): string | string[] | null {
   }
   const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
   switch (k) {
-    case "nome": return t.length >= 2 && t.length <= 80 && /\p{L}/u.test(t) ? t : null;
+    case "nome": return t.length >= 2 && t.length <= 80 && /\p{L}/u.test(t) ? nomeProprio(t) : null;
     case "whatsapp": return limparWhatsapp(t);
     case "email": return t.length <= 120 && /^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(t) ? t.toLowerCase() : null;
     case "instagram": return limparInstagram(t);
