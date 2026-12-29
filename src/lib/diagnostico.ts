@@ -22,12 +22,13 @@ export const NICHOS: Opcao[] = [
   { key: "imoveis", label: "Imóveis e arquitetura" }, { key: "turismo", label: "Turismo e eventos" }, { key: "servicos", label: "Serviços e comércio local" }, { key: "outro", label: "Outro" },
 ];
 export const DORES_MAX = 2;
-export const DORES: (Opcao & { dica: string })[] = [
-  { key: "ideias", label: "Saber o que gravar", dica: "Anote as 10 perguntas que os seus clientes mais fazem. Cada uma é um vídeo, e a lista acaba com a semana começando do zero." },
-  { key: "roteiro", label: "Escrever o roteiro", dica: "Use sempre a mesma ordem: a frase que prende, o conteúdo e um pedido no fim. Só o assunto muda, e o roteiro sai bem mais rápido." },
-  { key: "camera", label: "Falar para a câmera", dica: "Grave em partes curtas, uma frase por vez, já sabendo a primeira fala. A segurança vem do roteiro, não do improviso." },
-  { key: "edicao", label: "Editar os vídeos", dica: "Fixe um padrão de corte, legenda e capa e repita. O que segura quem assiste é o ritmo, não o efeito." },
-  { key: "constancia", label: "Manter a frequência", dica: "Junte as gravações em um dia só e deixe os posts da semana prontos. Assim o perfil não depende de sobrar tempo." },
+/** nos: o que a produtora faz no lugar da pessoa, no fechamento (só serviço que existe, sem prometer resultado). */
+export const DORES: (Opcao & { nos: string })[] = [
+  { key: "ideias", label: "Saber o que gravar", nos: "Nós estudamos o seu público e entregamos os temas prontos." },
+  { key: "roteiro", label: "Escrever o roteiro", nos: "Nós escrevemos tudo. Você só grava." },
+  { key: "camera", label: "Falar para a câmera", nos: "Nós dirigimos a gravação com você." },
+  { key: "edicao", label: "Editar os vídeos", nos: "Nós entregamos o vídeo pronto para postar." },
+  { key: "constancia", label: "Manter a frequência", nos: "Nós gravamos vários vídeos em um dia e deixamos os posts programados." },
 ];
 export const RENDAS: Opcao[] = [
   { key: "ate-5k", label: "Até R$ 5 mil" },

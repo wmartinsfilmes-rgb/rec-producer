@@ -89,7 +89,7 @@ test("diagnóstico: lê o perfil, dá nota ao reel e aparece na lista", async ({
   await page.getByRole("button", { name: "De R$ 10 mil a R$ 20 mil" }).click();
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.getByTestId("fechamento")).toContainText("(11) 98888-7777");
-  await expect(page.getByTestId("progresso")).toHaveText("8 de 8");
+  await expect(page.getByTestId("fechamento")).toContainText("Nós entregamos o vídeo pronto para postar.");
   if (PRINTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${PRINTS}/4-fechamento.png` }); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 
