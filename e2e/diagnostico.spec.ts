@@ -115,7 +115,7 @@ test("diagnóstico: lê o perfil, dá nota ao reel e aparece na lista", async ({
 
 test("diagnóstico: perfil que o Instagram não mostra segue sem a leitura, e quem para no meio fica guardado", async ({ page }) => {
   await page.goto("/diagnostico");
-  await comecar(page, "Pessoa E2E Privada", "perfil.fechado");
+  await comecar(page, "pessoa E2E privada", "perfil.fechado");
   await expect(page.getByText("Não consegui abrir esse perfil")).toBeVisible();
   await page.getByRole("button", { name: "Até 1 mil" }).click();
   await page.getByRole("button", { name: "Moda" }).click();

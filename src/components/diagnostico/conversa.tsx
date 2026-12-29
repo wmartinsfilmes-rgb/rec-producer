@@ -146,7 +146,7 @@ export function Conversa() {
     if (fase === "falhou") return <>Quase <B>lá</B></>;
     if (fase === "fim") return <>Você <B>aparece para gravar.</B> Eu <B>cuido de todo o resto.</B></>;
     switch (passo!) {
-      case "nome": return <>O que <B>trava</B> o seu <B>Instagram?</B></>;
+      case "nome": return <>Descubra o que está <B>impedindo seu perfil de crescer.</B></>;
       case "whatsapp": return <>{nome}, qual é o seu <B>WhatsApp?</B></>;
       case "email": return <>E o seu melhor <B>e-mail?</B></>;
       case "instagram": return <>Qual é o <B>@ do perfil?</B></>;
@@ -174,13 +174,15 @@ export function Conversa() {
         </div>
 
         <div key={`${atual}-${fase}`} className="flex flex-1 flex-col motion-safe:animate-[diag-entra_.35s_ease-out] sm:flex-none">
-          <h1 ref={topo} tabIndex={-1} className={cn("text-balance break-words font-medium tracking-[-.04em] text-[#a9dff7] outline-none", abertura ? "text-[44px] leading-[1.06]" : "text-[34px] leading-[1.12]")}>{titulo()}</h1>
+          {abertura && <div className="mb-9 space-y-4 text-lg leading-normal text-[#d9f1fc]">
+            <p>Perfis que utilizam uma estratégia de conteúdo conseguem ampliar seu alcance, atrair pessoas certas e transformar seguidores em <strong className="font-semibold text-white">clientes</strong> — sem depender de anúncios pagos.</p>
+            <p>Mas será que seu perfil está aproveitando todo esse potencial?</p>
+          </div>}
+          <h1 ref={topo} tabIndex={-1} className={cn("text-balance break-words font-medium tracking-[-.04em] text-[#a9dff7] outline-none", abertura ? "text-[38px] leading-[1.08]" : "text-[34px] leading-[1.12]")}>{titulo()}</h1>
           {apoio && <p className="mt-3 text-[17px] leading-normal text-[#d9f1fc]">{apoio}</p>}
 
-          {abertura && <div className="grid flex-1 place-items-center py-10"><Ilustracao /></div>}
-
           {campoAtual && (
-            <form noValidate className={cn(!abertura && "mt-9")} onSubmit={(e) => { e.preventDefault(); responder(passo as "nome", texto); }}>
+            <form noValidate className={abertura ? "mt-auto pt-9" : "mt-9"} onSubmit={(e) => { e.preventDefault(); responder(passo as "nome", texto); }}>
               <label htmlFor="resposta" className="sr-only">{campoAtual.label}</label>
               <div className="flex h-16 items-center gap-2 rounded-full border border-white/50 bg-[#045a8c]/40 pl-6 pr-2 focus-within:border-white focus-within:ring-1 focus-within:ring-white">
                 <input ref={campo} id="resposta" value={texto} onChange={(e) => { setTexto(e.target.value); setErro(""); }} placeholder={campoAtual.placeholder} type={campoAtual.type}
@@ -246,17 +248,6 @@ const B = ({ children }: { children: ReactNode }) => <span className="text-white
 
 /** Botão no pé da tela no celular; logo abaixo do conteúdo no computador. */
 const Rodape = ({ children }: { children: ReactNode }) => <div className="mt-auto pt-10 text-center">{children}</div>;
-
-/** A única imagem da página: um reel com uma curtida, sem o logotipo do Instagram. */
-function Ilustracao() {
-  return (
-    <svg aria-hidden viewBox="0 0 184 260" className="h-[min(260px,32dvh)]">
-      <rect x="2" y="2" width="152" height="256" rx="32" fill="#fff" fillOpacity=".1" stroke="#fff" strokeOpacity=".55" strokeWidth="1.5" />
-      <path d="M63 106q0-5 5-2.500l32 21.500q4 3 0 6l-32 21q-5 3-5-2z" fill="#fff" />
-      <path transform="translate(154 38) scale(.62)" d="M0 34C-13 24-36 8-36-13C-36-26-27-34-17-34C-9-34-3-30 0-23C3-30 9-34 17-34C27-34 36-26 36-13C36 8 13 24 0 34Z" fill="#ff4d74" />
-    </svg>
-  );
-}
 
 function Opcoes({ label, lista, onPick, colunas }: { label: string; lista: Opcao[]; onPick: (key: string) => void; colunas?: boolean }) {
   return (
