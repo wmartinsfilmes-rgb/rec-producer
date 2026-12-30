@@ -53,7 +53,7 @@ export default async function DiagnosticosPage({ searchParams }: { searchParams:
               const origem = d.origem as Record<string, string> | null;
               const veio = origem ? [origem.utm_source, origem.utm_campaign].filter(Boolean).join(" · ") : "";
               return (
-                <li key={d.id} className="p-5" data-testid="diagnostico">
+                <li key={d.id} id={d.id} className="scroll-mt-24 p-5" data-testid="diagnostico">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">

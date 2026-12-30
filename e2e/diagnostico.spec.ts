@@ -106,8 +106,19 @@ test("diagnóstico: lê o perfil, dá nota ao reel e aparece na lista", async ({
   await expect(item.getByRole("link", { name: "Três erros" })).toHaveAttribute("href", "https://www.instagram.com/reel/dg2/");
   await expect(item.getByRole("link", { name: "Chamar no WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5511988887777\?/);
   if (PRINTS) await page.screenshot({ path: `${PRINTS}/5-lista-no-sistema.png` });
+  // fica nas urgências do Dashboard até marcar "Já falei"
+  const urgente = page.getByTestId("urgencias").getByRole("link", { name: /Contato do diagnóstico: Pessoa E2E Lima/ });
+  await page.goto("/");
+  await expect(urgente).toContainText("(11) 98888-7777 · @cafe.exemplo");
+  if (PRINTS) await page.getByTestId("urgencias").screenshot({ path: `${PRINTS}/6-urgencias.png` });
+  await urgente.click();
+  await expect(page).toHaveURL(/\/marketing\/diagnosticos#/);
   await item.getByRole("button", { name: "Já falei" }).click();
   await expect(item.getByRole("button", { name: "Desfazer" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByTestId("urgencias")).toBeVisible();
+  await expect(urgente).toHaveCount(0);
+  await page.goto("/marketing/diagnosticos");
   page.once("dialog", (d) => d.accept());
   await item.getByRole("button", { name: "Excluir" }).click();
   await expect(item).toHaveCount(0);
