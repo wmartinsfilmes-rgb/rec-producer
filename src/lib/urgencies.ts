@@ -1,6 +1,7 @@
 import "server-only";
 import { brDayRange } from "./agenda";
 import { db } from "./db";
+import { mostrarWhatsapp } from "./diagnostico";
 import { todayBR } from "./finance";
 import { quoteCode, contractCode } from "./labels";
 import { can, type CurrentUser } from "./session";
@@ -8,6 +9,8 @@ import { can, type CurrentUser } from "./session";
 export type Urgency = { key: string; level: "alta" | "media"; title: string; detail: string; cents?: number; href: string };
 
 const DAY = 86400_000;
+/** Contatos do diagnóstico mostrados um a um; o resto vira uma linha só, para não esconder as outras urgências. */
+const MAX_CONTATOS = 5;
 const fmtDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const fmtTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -50,6 +53,16 @@ export async function getUrgencies(me: CurrentUser): Promise<Urgency[]> {
       const start = brDayRange(today.toISOString().slice(0, 10)).start;
       const posts = await db.socialPost.findMany({ where: { deletedAt: null, status: { in: ["IDEIA", "PRODUCAO"] }, scheduledAt: { gte: start, lt: new Date(start.getTime() + 2 * DAY) } }, orderBy: { scheduledAt: "asc" } });
       for (const p of posts) out.push({ key: `post-${p.id}`, level: "media", title: `Post ainda não pronto: ${p.title}`, detail: `Sai ${fmtTime.format(p.scheduledAt!)}`, href: `/marketing/instagram/${p.id}` });
+    })());
+    // Quem respondeu o diagnóstico fica aqui até alguém marcar "Já falei" (ou excluir) em Marketing > Diagnósticos.
+    jobs.push((async () => {
+      const where = { deletedAt: null, contatadoEm: null };
+      const [contatos, total] = await Promise.all([
+        db.diagnostico.findMany({ where, orderBy: { createdAt: "desc" }, take: MAX_CONTATOS, select: { id: true, nome: true, whatsapp: true, instagram: true, createdAt: true } }),
+        db.diagnostico.count({ where }),
+      ]);
+      for (const c of contatos) out.push({ key: `diag-${c.id}`, level: "alta", title: `Contato do diagnóstico: ${c.nome}`, detail: `${mostrarWhatsapp(c.whatsapp)}${c.instagram ? ` · @${c.instagram}` : ""} · ${fmtTime.format(c.createdAt)}`, href: `/marketing/diagnosticos#${c.id}` });
+      if (total > contatos.length) out.push({ key: "diag-mais", level: "alta", title: `Mais ${total - contatos.length} contato(s) do diagnóstico`, detail: "Ver a lista completa", href: "/marketing/diagnosticos" });
     })());
   }
 
